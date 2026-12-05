@@ -1,0 +1,76 @@
+cloud_id  = "replace-cloud-id"
+folder_id = "replace-prod-folder-id"
+name      = "amlens-prod"
+
+# Confirm every selected service/zone combination and quota in this cloud before approval.
+zones = {
+  ru-central1-a = { public_cidr = "10.21.0.0/24", private_cidr = "10.21.16.0/24" }
+  ru-central1-d = { public_cidr = "10.21.1.0/24", private_cidr = "10.21.17.0/24" }
+  ru-central1-b = { public_cidr = "10.21.2.0/24", private_cidr = "10.21.18.0/24" }
+}
+placement = {
+  masters  = ["ru-central1-a", "ru-central1-b", "ru-central1-d"]
+  workers  = ["ru-central1-a", "ru-central1-b", "ru-central1-d"]
+  database = ["ru-central1-a", "ru-central1-d"]
+  alb      = ["ru-central1-a", "ru-central1-d"]
+  # Set functions to all zones required for Cloud Functions VPC networking before enabling receipts.
+}
+
+trusted_admin_cidrs = [] # Set to actual VPN or privately routed runner CIDRs.
+pod_cidr            = "10.104.0.0/16"
+service_cidr        = "10.120.0.0/16"
+
+worker = {
+  platform_id   = "standard-v3"
+  cores         = 4
+  memory_gib    = 8
+  boot_disk_gib = 64
+  autoscaling   = { min = 1, max = 3, initial = 1 }
+}
+
+database = {
+  version                = "17"
+  resource_preset_id     = "s3-c2-m8"
+  disk_type_id           = "network-ssd"
+  disk_size_gib          = 50
+  backup_retention_days  = 28
+  backup_hour_utc        = 0
+  maintenance_day        = "SUN"
+  maintenance_start_utc  = "03:00:00"
+  owner_password_version = 1
+}
+
+bucket_names = {
+  raw       = "replace-amlens-prod-raw-uploads"
+  processed = "replace-amlens-prod-processed-data"
+}
+retention_days = {
+  raw       = 30
+  processed = 90
+  versions  = 30
+}
+cors_origins = []
+
+# Supply the PostgreSQL owner password via TF_VAR_pg_owner_password from a secure session.
+# For approved ingress only. An existing certificate can be used in place of DNS issuance.
+# edge = {
+#   domain       = "prod.example.test"
+#   client_cidrs = ["203.0.113.32/28"]
+#   dns_zone_id  = "replace-authoritative-cloud-dns-zone-id"
+# }
+#
+# Keep receipts unset until the agreed artifact, DB role/schema and Lockbox secret exist.
+# receipts = {
+#   runtime            = "replace-yandex-supported-runtime"
+#   entrypoint         = "replace-package-entrypoint"
+#   memory_mb          = 256
+#   timeout_seconds    = 30
+#   zip_path           = "replace-with-absolute-zip-path"
+#   pg_user            = "replace-receipt-runtime-db-user"
+#   pg_password_secret = {
+#     id         = "replace-lockbox-secret-id"
+#     version_id = "replace-lockbox-version-id"
+#     key        = "replace-lockbox-entry-key"
+#   }
+#   use_vision = true
+# }

@@ -1,0 +1,75 @@
+cloud_id  = "replace-cloud-id"
+folder_id = "replace-dev-folder-id"
+name      = "amlens-dev"
+
+# Confirm every selected service/zone combination and quota in this cloud before approval.
+zones = {
+  ru-central1-a = { public_cidr = "10.20.0.0/24", private_cidr = "10.20.16.0/24" }
+  ru-central1-d = { public_cidr = "10.20.1.0/24", private_cidr = "10.20.17.0/24" }
+}
+placement = {
+  masters  = ["ru-central1-d"]
+  workers  = ["ru-central1-d"]
+  database = ["ru-central1-d"]
+  alb      = ["ru-central1-a", "ru-central1-d"]
+  # Set functions to all zones required for Cloud Functions VPC networking before enabling receipts.
+}
+
+trusted_admin_cidrs = [] # Set to actual VPN or privately routed runner CIDRs.
+pod_cidr            = "10.96.0.0/16"
+service_cidr        = "10.112.0.0/16"
+
+worker = {
+  platform_id   = "standard-v3"
+  cores         = 2
+  memory_gib    = 4
+  boot_disk_gib = 32
+  fixed_size    = 1
+}
+
+database = {
+  version                = "17"
+  resource_preset_id     = "b2.medium"
+  disk_type_id           = "network-ssd"
+  disk_size_gib          = 10
+  backup_retention_days  = 7
+  backup_hour_utc        = 0
+  maintenance_day        = "WED"
+  maintenance_start_utc  = "03:00:00"
+  owner_password_version = 1
+}
+
+bucket_names = {
+  raw       = "replace-amlens-dev-raw-uploads"
+  processed = "replace-amlens-dev-processed-data"
+}
+retention_days = {
+  raw       = 7
+  processed = 14
+  versions  = 7
+}
+cors_origins = []
+
+# Supply the PostgreSQL owner password via TF_VAR_pg_owner_password from a secure session.
+# For approved ingress only. An existing certificate can be used in place of DNS issuance.
+# edge = {
+#   domain       = "dev.example.test"
+#   client_cidrs = ["203.0.113.32/28"]
+#   dns_zone_id  = "replace-authoritative-cloud-dns-zone-id"
+# }
+#
+# Keep receipts unset until the agreed artifact, DB role/schema and Lockbox secret exist.
+# receipts = {
+#   runtime            = "replace-yandex-supported-runtime"
+#   entrypoint         = "replace-package-entrypoint"
+#   memory_mb          = 256
+#   timeout_seconds    = 30
+#   zip_path           = "replace-with-absolute-zip-path"
+#   pg_user            = "replace-receipt-runtime-db-user"
+#   pg_password_secret = {
+#     id         = "replace-lockbox-secret-id"
+#     version_id = "replace-lockbox-version-id"
+#     key        = "replace-lockbox-entry-key"
+#   }
+#   use_vision = true
+# }
