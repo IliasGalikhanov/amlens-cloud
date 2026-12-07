@@ -4,6 +4,7 @@ import { AccountPage } from '../features/accounts/AccountPage.tsx';
 import { AccountsPage } from '../features/accounts/AccountsPage.tsx';
 import { LoginPage } from '../features/auth/LoginPage.tsx';
 import { QueuePage } from '../features/queue/QueuePage.tsx';
+import { TransactionPage } from '../features/transactions/TransactionPage.tsx';
 import { RequireAuth } from '../features/auth/RequireAuth.tsx';
 import { Layout } from './Layout.tsx';
 import { NotFound } from './NotFound.tsx';
@@ -23,7 +24,7 @@ export const router = createBrowserRouter([
           { path: 'queue/:transactionId?', element: <QueuePage /> },
           { path: 'accounts', element: <AccountsPage /> },
           { path: 'accounts/:accountId', element: <AccountPage /> },
-          { path: 'transactions/:transactionId', element: <Placeholder title="Операция" /> },
+          { path: 'transactions/:transactionId', element: <TransactionPage /> },
           { path: 'rules', element: <Placeholder title="Правила скоринга" /> },
           { path: 'transfers', element: <Placeholder title="Схема переводов" /> },
           { path: '*', element: <NotFound /> },

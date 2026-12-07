@@ -33,7 +33,6 @@
 .queue__detail { display: flex; flex-direction: column; gap: var(--space-5); padding: var(--space-5) var(--space-6); min-width: 0; }
 .queue__detail-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-4); }
 .queue__detail-head p { font-size: var(--text-sm); }
-.amount { font-size: var(--text-amount); font-weight: 600; letter-spacing: -0.02em; margin-top: var(--space-1); }
 .queue__description { color: var(--ink-2); font-size: var(--text-sm); }
 .queue__section { display: grid; gap: var(--space-3); }
 .queue__section > h3 { font-size: var(--text-sm); font-weight: 500; color: var(--ink-3); }
