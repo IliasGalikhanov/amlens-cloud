@@ -55,5 +55,30 @@ const (
 	ReasonDailyLimitExceeded    = "daily_limit_exceeded"
 )
 
-// SystemActor is recorded in decided_by when no person made the decision.
-const SystemActor = "system"
+// Reasons recorded when scoring decides.
+const (
+	ReasonRiskTooHigh        = "risk_score_too_high"
+	ReviewRiskScore          = "risk_score"
+	ReviewScoringUnavailable = "scoring_unavailable"
+)
+
+// Actors recorded in decided_by when no person made the decision.
+const (
+	SystemActor  = "system"
+	ScoringActor = "scoring"
+)
+
+// RiskDecision is scoring-service's recommendation.
+type RiskDecision string
+
+const (
+	RiskApprove RiskDecision = "approve"
+	RiskReview  RiskDecision = "review"
+	RiskDecline RiskDecision = "decline"
+)
+
+// RiskAssessment is the result of scoring one transaction.
+type RiskAssessment struct {
+	Score    int
+	Decision RiskDecision
+}

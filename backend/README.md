@@ -21,7 +21,7 @@ services/
       infra/         adapters: PostgreSQL, external clients
       transport/http routes, handlers, DTOs
   transactions/      payments, transfers, withdrawals, analyst decisions
-  scoring/           (planned)
+  scoring/           fraud rules, risk score and its explanation
 functions/
   receipt-ocr/       (planned) Cloud Function: Vision OCR of receipts
 ```
@@ -41,8 +41,8 @@ DATABASE_URL=postgres://postgres:dev@localhost:55432/postgres JWT_SECRET=local-d
 curl localhost:8080/readyz
 ```
 
-transactions-service also needs `ACCOUNTS_URL=http://127.0.0.1:8080` and its own
-`HTTP_ADDR` when run next to accounts-service.
+Run the other services the same way, each with its own `HTTP_ADDR`.
+transactions-service also needs `ACCOUNTS_URL` and `SCORING_URL`.
 
 Each service creates and migrates its own schema on start (`accounts`, ...).
 Migrations are SQL files embedded in the binary; an advisory lock lets several
@@ -67,7 +67,10 @@ replicas start at once safely.
 | `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` | empty | First admin, created once if the email is free (accounts-service) |
 | `ACCOUNTS_URL` | required | accounts-service base URL (transactions-service) |
 | `ACCOUNTS_TIMEOUT` | `2s` | Timeout of one call to accounts-service |
-| `BANK_TIME_ZONE` | `Asia/Almaty` | When the bank day, and the daily limit, starts |
+| `SCORING_URL` | required | scoring-service base URL (transactions-service) |
+| `SCORING_TIMEOUT` | `2s` | Timeout of one call to scoring-service |
+| `BANK_TIME_ZONE` | `Asia/Almaty` | Bank day for the daily limit; hours for night rules |
+| `REVIEW_THRESHOLD`, `DECLINE_THRESHOLD` | `40`, `80` | Risk score that sends to review / declines (scoring-service) |
 
 ## Endpoints common to every service
 
@@ -133,18 +136,53 @@ Kinds: `purchase` (needs `merchant_name`), `transfer` (needs
 Statuses: `pending` → `approved` / `review` / `declined`; `review` → `approved` /
 `declined`. Approved and declined are final; `decided_by` records who decided.
 
-On create, transactions-service asks accounts-service for the account:
+On create, transactions-service decides in this order and writes the
+transaction once, with its decision:
 
-- unknown account or wrong currency: 422, nothing stored;
-- account blocked/closed: stored as `declined`, reason `account_not_active`;
-- today's pending + approved amount plus this one above the daily limit:
-  stored as `declined`, reason `daily_limit_exceeded`. A per-account database
-  lock makes the check hold under parallel requests on any number of replicas;
-- accounts-service unreachable: 503 `dependency_unavailable` with
-  `Retry-After`, nothing stored. Reads keep working and `/readyz` stays green.
+1. accounts-service: unknown account or wrong currency is 422, nothing stored;
+   a blocked/closed account is stored as `declined` (`account_not_active`);
+   if accounts-service is unreachable it is 503 `dependency_unavailable` with
+   `Retry-After`, nothing stored (reads keep working, `/readyz` stays green);
+2. scoring-service: `approve` -> `approved`, `review` -> `review`
+   (`review_reason: risk_score`), `decline` -> `declined`
+   (`risk_score_too_high`). If scoring is unreachable the transaction goes to
+   `review` with `scoring_unavailable`: unchecked money is never approved;
+3. daily limit: today's non-declined amount plus this one above the limit is
+   `declined` (`daily_limit_exceeded`). A per-account database lock makes the
+   check hold under parallel requests on any number of replicas.
 
 The same `Idempotency-Key` for the same account returns the original
 transaction; with a different body it is 409 `idempotency_conflict`.
+
+## scoring-service API
+
+Rules are data: administrators change them at run time, no redeploy. The
+scores of the rules that fire are added up (capped at 100); the thresholds
+turn the score into `approve`, `review` or `decline`. Every evaluation is
+stored with the rules that fired, so each decision can be explained.
+
+| Kind | Params | Fires when |
+|---|---|---|
+| `amount_above` | `{"min_amount": "500000.00", "currency": "KZT"}` | amount in that currency is at least `min_amount` |
+| `velocity` | `{"max_count": 5, "window_minutes": 10}` | the account already made `max_count` transactions in the window |
+| `night_time` | `{"from_hour": 0, "to_hour": 6}` | local bank time is in `[from_hour, to_hour)`; may wrap midnight |
+| `merchant_keywords` | `{"keywords": ["casino", "bet"]}` | merchant name contains a keyword (case-insensitive) |
+
+The first migration seeds four rules: Large amount (40), Burst of
+transactions (50), Night time (15), High-risk merchant (60).
+
+| Method and path | Access | Body | Result |
+|---|---|---|---|
+| `GET /api/v1/rules` | admin, analyst | | 200 `{items}` |
+| `GET /api/v1/rules/{id}` | admin, analyst | | 200 rule |
+| `POST /api/v1/rules` | admin | `name`, `kind`, `params`, `score` (1-100), `enabled` (default true) | 201 rule |
+| `PUT /api/v1/rules/{id}` | admin | same as create | 200 rule |
+| `GET /api/v1/policy` | all roles | | 200 `{review_at, decline_at, max_score}` |
+| `POST /api/v1/evaluations` | admin, service | `transaction_id`, `account_id`, `kind`, `amount`, `currency`, `merchant_name`, `counterparty_account_id`, `occurred_at` | 200 `{score, decision, hits}` |
+| `GET /api/v1/evaluations/{transaction_id}` | all roles | | 200 evaluation with `hits[].detail` |
+
+`POST /api/v1/evaluations` is idempotent per `transaction_id`: a repeated call
+returns the stored result even if rules changed in between.
 
 ## Checks
 

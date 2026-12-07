@@ -87,3 +87,32 @@ func TestDayOfUsesBankTimeZone(t *testing.T) {
 		t.Fatalf("day = %+v", d)
 	}
 }
+
+func TestApplyRisk(t *testing.T) {
+	cases := map[RiskDecision]Status{RiskApprove: StatusApproved, RiskReview: StatusReview, RiskDecline: StatusDeclined}
+	for decision, want := range cases {
+		tx := purchase(t)
+		if _, scored := tx.RiskScore(); scored {
+			t.Fatal("new transaction already scored")
+		}
+		if err := tx.ApplyRisk(RiskAssessment{Score: 55, Decision: decision}, now); err != nil || tx.Status() != want {
+			t.Errorf("%s: %v %s", decision, err, tx.Status())
+		}
+		if score, scored := tx.RiskScore(); !scored || score != 55 {
+			t.Errorf("%s: score %d", decision, score)
+		}
+		if err := tx.ApplyRisk(RiskAssessment{Score: 1, Decision: RiskApprove}, now); !errors.Is(err, ErrAlreadyDecided) {
+			t.Errorf("%s: second scoring: %v", decision, err)
+		}
+	}
+}
+
+func TestSendToReviewThenAnalystDecides(t *testing.T) {
+	tx := purchase(t)
+	if err := tx.SendToReview(ReviewScoringUnavailable, now); err != nil || tx.Status() != StatusReview {
+		t.Fatal(err)
+	}
+	if err := tx.Approve("analyst-1", now); err != nil || tx.Status() != StatusApproved || tx.ReviewReason() != ReviewScoringUnavailable {
+		t.Fatalf("approve from review: %v", err)
+	}
+}

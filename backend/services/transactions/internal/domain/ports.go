@@ -57,3 +57,9 @@ type AccountDirectory interface {
 	// GetAccount returns ErrAccountNotFound for an unknown account.
 	GetAccount(ctx context.Context, id ID) (AccountInfo, error)
 }
+
+// Scorer asks scoring-service to assess a transaction. Calls for the same
+// transaction id return the same result, so retries are safe.
+type Scorer interface {
+	Score(ctx context.Context, t *Transaction) (RiskAssessment, error)
+}

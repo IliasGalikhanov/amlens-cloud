@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/auth"
+	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/httpserver"
 	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/httpx"
 	"github.com/IliasGalikhanov/amlens-cloud/backend/services/transactions/internal/app"
 	"github.com/IliasGalikhanov/amlens-cloud/backend/services/transactions/internal/domain"
@@ -38,6 +39,12 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeError(w, r, h.log, err)
 		return
+	}
+	if res.ScoringErr != nil {
+		h.log.WarnContext(r.Context(), "scoring unavailable, transaction sent to review",
+			slog.String("transaction_id", string(res.Transaction.ID())),
+			slog.Any("error", res.ScoringErr),
+			slog.String("request_id", httpserver.RequestIDFrom(r.Context())))
 	}
 	w.Header().Set("Location", "/api/v1/transactions/"+string(res.Transaction.ID()))
 	if res.Replayed {

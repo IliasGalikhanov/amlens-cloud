@@ -151,3 +151,27 @@ func TestUpdateDecision(t *testing.T) {
 		t.Fatalf("missing: %v", err)
 	}
 }
+
+func TestRiskFieldsRoundTrip(t *testing.T) {
+	repo := newRepo(t)
+	ctx := context.Background()
+	scored := purchase(t, domain.NewID(), "10", "")
+	if err := repo.Add(ctx, scored, day, func(tx *domain.Transaction, _ int64) {
+		_ = tx.ApplyRisk(domain.RiskAssessment{Score: 55, Decision: domain.RiskReview}, time.Now())
+	}); err != nil {
+		t.Fatal(err)
+	}
+	unscored := purchase(t, domain.NewID(), "10", "")
+	if err := repo.Add(ctx, unscored, day, noDecision); err != nil {
+		t.Fatal(err)
+	}
+
+	got, _ := repo.Get(ctx, scored.ID())
+	if score, ok := got.RiskScore(); !ok || score != 55 || got.Status() != domain.StatusReview || got.ReviewReason() != domain.ReviewRiskScore {
+		t.Fatalf("scored: %d %v %s %q", score, ok, got.Status(), got.ReviewReason())
+	}
+	got, _ = repo.Get(ctx, unscored.ID())
+	if _, ok := got.RiskScore(); ok {
+		t.Fatal("unscored transaction has a score")
+	}
+}

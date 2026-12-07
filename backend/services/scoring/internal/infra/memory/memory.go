@@ -1,0 +1,114 @@
+// Package memory has in-memory repositories for tests.
+package memory
+
+import (
+	"context"
+	"sort"
+	"sync"
+	"time"
+
+	"github.com/IliasGalikhanov/amlens-cloud/backend/services/scoring/internal/domain"
+)
+
+// Rules is an in-memory RuleRepository.
+type Rules struct {
+	mu    sync.Mutex
+	rules map[domain.ID]domain.Rule
+}
+
+// NewRules returns an empty rule repository.
+func NewRules() *Rules { return &Rules{rules: map[domain.ID]domain.Rule{}} }
+
+func (r *Rules) Create(_ context.Context, rule *domain.Rule) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, x := range r.rules {
+		if x.Name() == rule.Name() {
+			return domain.ErrRuleNameTaken
+		}
+	}
+	r.rules[rule.ID()] = *rule
+	return nil
+}
+
+func (r *Rules) Get(_ context.Context, id domain.ID) (*domain.Rule, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	x, ok := r.rules[id]
+	if !ok {
+		return nil, domain.ErrRuleNotFound
+	}
+	return &x, nil
+}
+
+func (r *Rules) List(context.Context) ([]*domain.Rule, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := []*domain.Rule{}
+	for _, x := range r.rules {
+		out = append(out, &x)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name() < out[j].Name() })
+	return out, nil
+}
+
+func (r *Rules) Update(_ context.Context, id domain.ID, change func(*domain.Rule) error) (*domain.Rule, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	x, ok := r.rules[id]
+	if !ok {
+		return nil, domain.ErrRuleNotFound
+	}
+	if err := change(&x); err != nil {
+		return nil, err
+	}
+	for otherID, other := range r.rules {
+		if otherID != id && other.Name() == x.Name() {
+			return nil, domain.ErrRuleNameTaken
+		}
+	}
+	r.rules[id] = x
+	return &x, nil
+}
+
+// Evaluations is an in-memory EvaluationRepository.
+type Evaluations struct {
+	mu    sync.Mutex
+	evals map[string]domain.Evaluation
+}
+
+// NewEvaluations returns an empty evaluation repository.
+func NewEvaluations() *Evaluations { return &Evaluations{evals: map[string]domain.Evaluation{}} }
+
+func (e *Evaluations) Save(_ context.Context, ev domain.Evaluation) (domain.Evaluation, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if existing, ok := e.evals[ev.TransactionID]; ok {
+		return existing, nil
+	}
+	e.evals[ev.TransactionID] = ev
+	return ev, nil
+}
+
+func (e *Evaluations) Get(_ context.Context, txID string) (domain.Evaluation, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	ev, ok := e.evals[txID]
+	if !ok {
+		return domain.Evaluation{}, domain.ErrEvaluationNotFound
+	}
+	return ev, nil
+}
+
+func (e *Evaluations) CountRecent(_ context.Context, accountID string, since, until time.Time, exclude string) (int, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	n := 0
+	for _, ev := range e.evals {
+		if ev.AccountID == accountID && ev.TransactionID != exclude &&
+			!ev.OccurredAt.Before(since) && ev.OccurredAt.Before(until) {
+			n++
+		}
+	}
+	return n, nil
+}

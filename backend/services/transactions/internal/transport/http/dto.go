@@ -36,6 +36,8 @@ type transactionResponse struct {
 	Status                string        `json:"status"`
 	DeclineReason         string        `json:"decline_reason,omitempty"`
 	DecidedBy             string        `json:"decided_by,omitempty"`
+	RiskScore             *int          `json:"risk_score,omitempty"`
+	ReviewReason          string        `json:"review_reason,omitempty"`
 	CreatedAt             time.Time     `json:"created_at"`
 	UpdatedAt             time.Time     `json:"updated_at"`
 }
@@ -47,7 +49,13 @@ type listResponse struct {
 }
 
 func toResponse(t *domain.Transaction) transactionResponse {
+	var risk *int
+	if score, scored := t.RiskScore(); scored {
+		risk = &score
+	}
 	return transactionResponse{
+		RiskScore:             risk,
+		ReviewReason:          t.ReviewReason(),
 		ID:                    string(t.ID()),
 		AccountID:             string(t.AccountID()),
 		Kind:                  string(t.Kind()),

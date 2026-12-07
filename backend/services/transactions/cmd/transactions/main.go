@@ -22,6 +22,7 @@ import (
 	"github.com/IliasGalikhanov/amlens-cloud/backend/services/transactions/internal/app"
 	"github.com/IliasGalikhanov/amlens-cloud/backend/services/transactions/internal/infra/accounts"
 	"github.com/IliasGalikhanov/amlens-cloud/backend/services/transactions/internal/infra/postgres"
+	"github.com/IliasGalikhanov/amlens-cloud/backend/services/transactions/internal/infra/scoring"
 	txhttp "github.com/IliasGalikhanov/amlens-cloud/backend/services/transactions/internal/transport/http"
 )
 
@@ -40,6 +41,8 @@ type settings struct {
 
 	AccountsURL     string
 	AccountsTimeout time.Duration
+	ScoringURL      string
+	ScoringTimeout  time.Duration
 	BankTimeZone    *time.Location
 }
 
@@ -62,6 +65,8 @@ func loadSettings() (settings, error) {
 
 		AccountsURL:     r.Required("ACCOUNTS_URL"),
 		AccountsTimeout: r.Duration("ACCOUNTS_TIMEOUT", 2*time.Second),
+		ScoringURL:      r.Required("SCORING_URL"),
+		ScoringTimeout:  r.Duration("SCORING_TIMEOUT", 2*time.Second),
 	}
 	zone := r.String("BANK_TIME_ZONE", "Asia/Almaty")
 	if s.BankTimeZone, err = time.LoadLocation(zone); err != nil {
@@ -115,13 +120,14 @@ func run() error {
 	probes := health.NewRegistry(2 * time.Second)
 	probes.Add("postgres", pool.Ping)
 
-	accountsClient := accounts.New(svcclient.New(cfg.AccountsURL,
-		auth.NewServiceToken(tokens, cfg.ServiceName), cfg.AccountsTimeout))
+	serviceToken := auth.NewServiceToken(tokens, cfg.ServiceName)
+	accountsClient := accounts.New(svcclient.New(cfg.AccountsURL, serviceToken, cfg.AccountsTimeout))
+	scoringClient := scoring.New(svcclient.New(cfg.ScoringURL, serviceToken, cfg.ScoringTimeout))
 
 	router := txhttp.NewRouter(txhttp.Deps{
 		Log:          log,
 		Probes:       probes,
-		Transactions: app.NewService(postgres.NewRepository(pool), accountsClient, cfg.BankTimeZone),
+		Transactions: app.NewService(postgres.NewRepository(pool), accountsClient, scoringClient, cfg.BankTimeZone),
 		Tokens:       tokens,
 	})
 

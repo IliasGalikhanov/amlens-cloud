@@ -2,6 +2,7 @@ package svcclient
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -76,5 +77,30 @@ func TestGetJSONUnreachable(t *testing.T) {
 		GetJSON(context.Background(), "/", &struct{}{})
 	if !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("got %v", err)
+	}
+}
+
+func TestPostJSONSendsBodyAndRetries(t *testing.T) {
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var in struct{ ID string }
+		_ = json.NewDecoder(r.Body).Decode(&in)
+		if calls.Add(1) == 1 {
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
+		if r.Method != http.MethodPost || r.Header.Get("Content-Type") != "application/json" {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		_, _ = w.Write([]byte(`{"echo":"` + in.ID + `"}`))
+	}))
+	defer srv.Close()
+
+	var out struct{ Echo string }
+	err := New(srv.URL, staticToken("t"), time.Second, WithRetries(2, time.Millisecond)).
+		PostJSON(context.Background(), "/", map[string]string{"id": "tx-1"}, &out)
+	if err != nil || out.Echo != "tx-1" || calls.Load() != 2 {
+		t.Fatalf("err=%v out=%+v calls=%d", err, out, calls.Load())
 	}
 }

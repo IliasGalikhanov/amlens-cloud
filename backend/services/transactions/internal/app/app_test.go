@@ -17,13 +17,14 @@ var almaty = time.FixedZone("ALA", 5*3600)
 type fixture struct {
 	svc      *app.Service
 	accounts *memory.Accounts
+	scorer   *memory.Scorer
 	clock    time.Time
 }
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
-	f := &fixture{accounts: memory.NewAccounts(), clock: time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)}
-	f.svc = app.NewService(memory.New(), f.accounts, almaty, app.WithClock(func() time.Time { return f.clock }))
+	f := &fixture{accounts: memory.NewAccounts(), scorer: &memory.Scorer{}, clock: time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)}
+	f.svc = app.NewService(memory.New(), f.accounts, f.scorer, almaty, app.WithClock(func() time.Time { return f.clock }))
 	return f
 }
 
@@ -52,10 +53,10 @@ func (f *fixture) create(t *testing.T, in app.CreateInput) *domain.Transaction {
 	return res.Transaction
 }
 
-func TestCreatePendingPurchase(t *testing.T) {
+func TestCreateApprovedPurchase(t *testing.T) {
 	f := newFixture(t)
 	tx := f.create(t, buy(f.account(t, "100000", true), "1500"))
-	if tx.Status() != domain.StatusPending || tx.Amount().Amount() != "1500.00" {
+	if tx.Status() != domain.StatusApproved || tx.Amount().Amount() != "1500.00" {
 		t.Fatalf("unexpected %+v", tx)
 	}
 }
@@ -108,12 +109,12 @@ func TestDailyLimit(t *testing.T) {
 		t.Fatalf("over limit: %s %q", tx.Status(), tx.DeclineReason())
 	}
 	// Declined attempts do not use up the limit.
-	if tx := f.create(t, buy(acc, "400")); tx.Status() != domain.StatusPending {
+	if tx := f.create(t, buy(acc, "400")); tx.Status() != domain.StatusApproved {
 		t.Fatalf("exactly at limit: %s", tx.Status())
 	}
 	// The next bank day (Almaty midnight = 19:00 UTC) starts from zero.
 	f.clock = time.Date(2026, 12, 7, 19, 0, 0, 0, time.UTC)
-	if tx := f.create(t, buy(acc, "900")); tx.Status() != domain.StatusPending {
+	if tx := f.create(t, buy(acc, "900")); tx.Status() != domain.StatusApproved {
 		t.Fatalf("next day: %s", tx.Status())
 	}
 }
@@ -138,14 +139,14 @@ func TestDailyLimitHoldsUnderParallelRequests(t *testing.T) {
 	}
 	wg.Wait()
 	close(results)
-	pending := 0
+	approved := 0
 	for st := range results {
-		if st == domain.StatusPending {
-			pending++
+		if st == domain.StatusApproved {
+			approved++
 		}
 	}
-	if pending != 3 {
-		t.Fatalf("%d payments of 300 passed a 1000 limit, want 3", pending)
+	if approved != 3 {
+		t.Fatalf("%d payments of 300 passed a 1000 limit, want 3", approved)
 	}
 }
 
@@ -181,6 +182,7 @@ func TestAccountsOutageIsReported(t *testing.T) {
 
 func TestAnalystDecisions(t *testing.T) {
 	f := newFixture(t)
+	f.scorer.Fn = review(50)
 	ctx := context.Background()
 	acc := f.account(t, "100000", true)
 	id := string(f.create(t, buy(acc, "10")).ID())
@@ -199,5 +201,60 @@ func TestAnalystDecisions(t *testing.T) {
 	list, err := f.svc.ListTransactions(ctx, app.ListInput{AccountID: acc, Status: "declined"})
 	if err != nil || len(list) != 1 {
 		t.Fatalf("list: %v %d", err, len(list))
+	}
+}
+
+func review(score int) func(*domain.Transaction) (domain.RiskAssessment, error) {
+	return func(*domain.Transaction) (domain.RiskAssessment, error) {
+		return domain.RiskAssessment{Score: score, Decision: domain.RiskReview}, nil
+	}
+}
+
+func TestScoringDecides(t *testing.T) {
+	cases := map[domain.RiskDecision]domain.Status{
+		domain.RiskApprove: domain.StatusApproved,
+		domain.RiskReview:  domain.StatusReview,
+		domain.RiskDecline: domain.StatusDeclined,
+	}
+	for decision, want := range cases {
+		f := newFixture(t)
+		f.scorer.Fn = func(*domain.Transaction) (domain.RiskAssessment, error) {
+			return domain.RiskAssessment{Score: 70, Decision: decision}, nil
+		}
+		tx := f.create(t, buy(f.account(t, "100000", true), "10"))
+		score, scored := tx.RiskScore()
+		if tx.Status() != want || !scored || score != 70 {
+			t.Errorf("%s: status %s score %d", decision, tx.Status(), score)
+		}
+	}
+}
+
+func TestScoringOutageSendsToReview(t *testing.T) {
+	f := newFixture(t)
+	f.scorer.Fn = func(*domain.Transaction) (domain.RiskAssessment, error) {
+		return domain.RiskAssessment{}, errors.New("scoring down")
+	}
+	res, err := f.svc.CreateTransaction(context.Background(), buy(f.account(t, "100000", true), "10"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tx := res.Transaction; tx.Status() != domain.StatusReview || tx.ReviewReason() != domain.ReviewScoringUnavailable || res.ScoringErr == nil {
+		t.Fatalf("got %s %q %v", tx.Status(), tx.ReviewReason(), res.ScoringErr)
+	}
+}
+
+func TestHardChecksWinOverScoring(t *testing.T) {
+	f := newFixture(t)
+	f.scorer.Fn = review(50)
+
+	// A blocked account is declined without asking scoring.
+	if tx := f.create(t, buy(f.account(t, "100000", false), "10")); tx.Status() != domain.StatusDeclined || f.scorer.Calls() != 0 {
+		t.Fatalf("blocked: %s calls=%d", tx.Status(), f.scorer.Calls())
+	}
+	// Over the limit is declined even though scoring said review.
+	acc := f.account(t, "100", true)
+	f.create(t, buy(acc, "90"))
+	if tx := f.create(t, buy(acc, "20")); tx.DeclineReason() != domain.ReasonDailyLimitExceeded {
+		t.Fatalf("limit: %s %q", tx.Status(), tx.DeclineReason())
 	}
 }

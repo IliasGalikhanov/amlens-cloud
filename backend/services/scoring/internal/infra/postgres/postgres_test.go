@@ -1,0 +1,125 @@
+package postgres_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	pg "github.com/IliasGalikhanov/amlens-cloud/backend/platform/postgres"
+	"github.com/IliasGalikhanov/amlens-cloud/backend/services/scoring/internal/app"
+	"github.com/IliasGalikhanov/amlens-cloud/backend/services/scoring/internal/domain"
+	"github.com/IliasGalikhanov/amlens-cloud/backend/services/scoring/internal/infra/postgres"
+)
+
+// Needs TEST_DATABASE_URL, see the accounts repository tests.
+func newRepos(t *testing.T) (*postgres.Rules, *postgres.Evaluations) {
+	t.Helper()
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("TEST_DATABASE_URL not set")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	pool, err := pg.Open(ctx, pg.Config{URL: url})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	if _, err := pool.Exec(ctx, `DROP SCHEMA IF EXISTS scoring CASCADE`); err != nil {
+		t.Fatal(err)
+	}
+	if err := pg.Migrate(ctx, pool, postgres.Schema, postgres.Migrations()); err != nil {
+		t.Fatal(err)
+	}
+	return postgres.NewRules(pool), postgres.NewEvaluations(pool)
+}
+
+func TestSeededRulesLoad(t *testing.T) {
+	rules, _ := newRepos(t)
+	list, err := rules.List(context.Background())
+	if err != nil || len(list) != 4 {
+		t.Fatalf("seeded rules: %v %d", err, len(list))
+	}
+	for _, r := range list {
+		if !r.Enabled() || r.Score() < 1 {
+			t.Errorf("rule %s: %+v", r.Name(), r)
+		}
+	}
+}
+
+func TestRuleCreateUpdate(t *testing.T) {
+	rules, _ := newRepos(t)
+	ctx := context.Background()
+	spec := domain.RuleSpec{Name: "Night owl", Kind: domain.KindNightTime, Params: json.RawMessage(`{"from_hour":1,"to_hour":5}`), Score: 20, Enabled: true}
+	r, _ := domain.NewRule(domain.NewID(), spec, time.Now())
+	if err := rules.Create(ctx, r); err != nil {
+		t.Fatal(err)
+	}
+	dup, _ := domain.NewRule(domain.NewID(), spec, time.Now())
+	if err := rules.Create(ctx, dup); !errors.Is(err, domain.ErrRuleNameTaken) {
+		t.Fatalf("duplicate: %v", err)
+	}
+
+	spec.Enabled, spec.Score = false, 35
+	if _, err := rules.Update(ctx, r.ID(), func(x *domain.Rule) error { return x.Change(spec, time.Now()) }); err != nil {
+		t.Fatal(err)
+	}
+	got, err := rules.Get(ctx, r.ID())
+	if err != nil || got.Enabled() || got.Score() != 35 || string(got.Condition().Params()) != `{"from_hour":1,"to_hour":5}` {
+		t.Fatalf("after update: %v %+v", err, got)
+	}
+
+	spec.Name = "Large amount" // seeded name
+	if _, err := rules.Update(ctx, r.ID(), func(x *domain.Rule) error { return x.Change(spec, time.Now()) }); !errors.Is(err, domain.ErrRuleNameTaken) {
+		t.Fatalf("rename to taken name: %v", err)
+	}
+}
+
+func TestEvaluateWithSeededRules(t *testing.T) {
+	rules, evals := newRepos(t)
+	ctx := context.Background()
+	policy, _ := domain.NewPolicy(40, 80)
+	almaty := time.FixedZone("ALA", 5*3600)
+	s := app.NewService(rules, evals, policy, almaty)
+
+	acc := uuid.NewString()
+	noon := time.Date(2026, 12, 7, 7, 0, 0, 0, time.UTC) // 12:00 Almaty
+	in := func(amount, merchant string, at time.Time) app.EvaluateInput {
+		return app.EvaluateInput{TransactionID: uuid.NewString(), AccountID: acc, Kind: "purchase",
+			Amount: amount, Currency: "KZT", MerchantName: merchant, OccurredAt: at}
+	}
+
+	clean, err := s.Evaluate(ctx, in("1000", "Magnum", noon))
+	if err != nil || clean.Decision != domain.DecisionApprove {
+		t.Fatalf("clean: %v %+v", err, clean)
+	}
+	casinoBig, _ := s.Evaluate(ctx, in("600000", "Royal Casino", noon.Add(time.Minute)))
+	if casinoBig.Decision != domain.DecisionDecline || casinoBig.Score != 100 || len(casinoBig.Hits) != 2 {
+		t.Fatalf("casino: %+v", casinoBig)
+	}
+	stored, err := evals.Get(ctx, casinoBig.TransactionID)
+	if err != nil || stored.Hits[0].RuleName != "High-risk merchant" || !stored.OccurredAt.Equal(casinoBig.OccurredAt) {
+		t.Fatalf("stored: %v %+v", err, stored)
+	}
+
+	// Four more quick purchases: the sixth within 10 minutes trips velocity.
+	var last domain.Evaluation
+	for i := 2; i <= 5; i++ {
+		last, _ = s.Evaluate(ctx, in("100", "Magnum", noon.Add(time.Duration(i)*time.Minute)))
+	}
+	if last.Decision != domain.DecisionReview || last.Hits[0].Kind != domain.KindVelocity {
+		t.Fatalf("velocity: %+v", last)
+	}
+
+	// Saving the same transaction twice keeps the first result.
+	again, err := evals.Save(ctx, domain.Evaluation{TransactionID: clean.TransactionID, AccountID: acc,
+		Amount: clean.Amount, OccurredAt: noon, Score: 99, Decision: domain.DecisionDecline, Hits: []domain.Hit{}, CreatedAt: time.Now()})
+	if err != nil || again.Score != 0 || again.Decision != domain.DecisionApprove {
+		t.Fatalf("second save: %v %+v", err, again)
+	}
+}

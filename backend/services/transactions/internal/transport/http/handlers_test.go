@@ -23,6 +23,7 @@ type api struct {
 	handler  http.Handler
 	tokens   *auth.Tokens
 	accounts *memory.Accounts
+	scorer   *memory.Scorer
 }
 
 func newAPI(t *testing.T) *api {
@@ -31,11 +32,11 @@ func newAPI(t *testing.T) *api {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a := &api{t: t, tokens: tokens, accounts: memory.NewAccounts()}
+	a := &api{t: t, tokens: tokens, accounts: memory.NewAccounts(), scorer: &memory.Scorer{}}
 	a.handler = txhttp.NewRouter(txhttp.Deps{
 		Log:          slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Probes:       health.NewRegistry(time.Second),
-		Transactions: app.NewService(memory.New(), a.accounts, time.UTC),
+		Transactions: app.NewService(memory.New(), a.accounts, a.scorer, time.UTC),
 		Tokens:       tokens,
 	})
 	return a
@@ -84,14 +85,18 @@ func TestCreateReviewFlow(t *testing.T) {
 	gateway := a.token("payment-gateway", auth.RoleService)
 	analyst := a.token("analyst-7", auth.RoleAnalyst)
 	acc := a.account("100000", true)
+	a.scorer.Fn = func(*domain.Transaction) (domain.RiskAssessment, error) {
+		return domain.RiskAssessment{Score: 55, Decision: domain.RiskReview}, nil
+	}
 
 	rec, tx := a.do(gateway, "POST", "/api/v1/transactions", purchaseBody(acc, "1500"))
-	if rec.Code != http.StatusCreated || tx["status"] != "pending" || tx["merchant_name"] != "Magnum" {
+	if rec.Code != http.StatusCreated || tx["status"] != "review" || tx["risk_score"] != float64(55) ||
+		tx["review_reason"] != "risk_score" || tx["merchant_name"] != "Magnum" {
 		t.Fatalf("create: %d %v", rec.Code, tx)
 	}
 	id := tx["id"].(string)
 
-	if rec, got := a.do(analyst, "GET", "/api/v1/transactions?account_id="+acc+"&status=pending", ""); rec.Code != 200 ||
+	if rec, got := a.do(analyst, "GET", "/api/v1/transactions?account_id="+acc+"&status=review", ""); rec.Code != 200 ||
 		len(got["items"].([]any)) != 1 {
 		t.Fatalf("list: %d %v", rec.Code, got)
 	}

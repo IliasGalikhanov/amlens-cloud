@@ -1,12 +1,13 @@
 // Package svcclient calls other services over REST.
 //
 // It adds the service token and X-Request-ID, bounds every call with a
-// timeout and retries GET requests on network errors and 502/503/504. A
+// timeout and retries on network errors and 502/503/504. A
 // retry usually lands on another pod, so deleting one pod during the
 // failover demo does not surface as an error to the user.
 package svcclient
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -74,6 +75,21 @@ var ErrUnavailable = errors.New("service unavailable")
 
 // GetJSON fetches path and decodes the JSON answer into out.
 func (c *Client) GetJSON(ctx context.Context, path string, out any) error {
+	return c.call(ctx, http.MethodGet, path, nil, out)
+}
+
+// PostJSON sends in as JSON and decodes the answer into out. It is retried
+// like GET, so only use it for endpoints that are idempotent (for example
+// keyed by a transaction id).
+func (c *Client) PostJSON(ctx context.Context, path string, in, out any) error {
+	body, err := json.Marshal(in)
+	if err != nil {
+		return err
+	}
+	return c.call(ctx, http.MethodPost, path, body, out)
+}
+
+func (c *Client) call(ctx context.Context, method, path string, body []byte, out any) error {
 	delay := c.backoff
 	var lastErr error
 	for attempt := 0; attempt <= c.retries; attempt++ {
@@ -85,7 +101,7 @@ func (c *Client) GetJSON(ctx context.Context, path string, out any) error {
 			}
 			delay *= 3
 		}
-		err := c.get(ctx, path, out)
+		err := c.do(ctx, method, path, body, out)
 		if err == nil || !retryable(err) {
 			return err
 		}
@@ -94,10 +110,17 @@ func (c *Client) GetJSON(ctx context.Context, path string, out any) error {
 	return fmt.Errorf("%w: %v", ErrUnavailable, lastErr)
 }
 
-func (c *Client) get(ctx context.Context, path string, out any) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+path, nil)
+func (c *Client) do(ctx context.Context, method, path string, body []byte, out any) error {
+	var reader io.Reader
+	if body != nil {
+		reader = bytes.NewReader(body)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, reader)
 	if err != nil {
 		return err
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
 	}
 	token, err := c.tokens.Token()
 	if err != nil {
@@ -114,7 +137,7 @@ func (c *Client) get(ctx context.Context, path string, out any) error {
 		return &networkError{err}
 	}
 	defer resp.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	respBody, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
 		return &networkError{err}
 	}
@@ -125,10 +148,10 @@ func (c *Client) get(ctx context.Context, path string, out any) error {
 				Code string `json:"code"`
 			} `json:"error"`
 		}
-		_ = json.Unmarshal(body, &e)
+		_ = json.Unmarshal(respBody, &e)
 		return &StatusError{Status: resp.StatusCode, Code: e.Error.Code}
 	}
-	if err := json.Unmarshal(body, out); err != nil {
+	if err := json.Unmarshal(respBody, out); err != nil {
 		return fmt.Errorf("decode response: %w", err)
 	}
 	return nil

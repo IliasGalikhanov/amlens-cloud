@@ -24,17 +24,24 @@ type CreateInput struct {
 type CreateResult struct {
 	Transaction *domain.Transaction
 	Replayed    bool
+	// ScoringErr is set when scoring-service failed and the transaction was
+	// sent to review instead; the caller logs it.
+	ScoringErr error
 }
 
 // ErrIdempotencyConflict: the key was used for a different request.
 var ErrIdempotencyConflict = errors.New("idempotency key was used for a different request")
 
-// CreateTransaction registers a transaction.
+// CreateTransaction registers a transaction and decides on it.
 //
 // Requests that cannot describe a valid operation (unknown account, wrong
 // currency) are rejected and not stored. Valid operations that the bank
 // refuses (blocked account, daily limit) are stored as declined: for
 // anti-fraud, refused attempts are as telling as accepted ones.
+//
+// The order of checks: account state, then scoring-service, then the daily
+// limit inside the storage lock. Scoring runs before the write, so each
+// transaction is written once, already with its decision.
 func (s *Service) CreateTransaction(ctx context.Context, in CreateInput) (CreateResult, error) {
 	p, err := s.parse(in)
 	if err != nil {
@@ -78,9 +85,28 @@ func (s *Service) CreateTransaction(ctx context.Context, in CreateInput) (Create
 		_ = t.Decline(domain.ReasonCounterpartyNotActive, domain.SystemActor, now)
 	}
 
+	var (
+		risk       domain.RiskAssessment
+		scoringErr error
+	)
+	if t.Status() == domain.StatusPending {
+		risk, scoringErr = s.scorer.Score(ctx, t)
+	}
+
 	err = s.repo.Add(ctx, t, domain.DayOf(now, s.bankZone), func(t *domain.Transaction, spentMinor int64) {
-		if t.Status() == domain.StatusPending && spentMinor+t.Amount().Minor() > account.DailyLimit.Minor() {
+		if t.Status() != domain.StatusPending {
+			return
+		}
+		switch {
+		case spentMinor+t.Amount().Minor() > account.DailyLimit.Minor():
 			_ = t.Decline(domain.ReasonDailyLimitExceeded, domain.SystemActor, now)
+		case scoringErr != nil:
+			_ = t.SendToReview(domain.ReviewScoringUnavailable, now)
+		default:
+			if err := t.ApplyRisk(risk, now); err != nil {
+				scoringErr = err
+				_ = t.SendToReview(domain.ReviewScoringUnavailable, now)
+			}
 		}
 	})
 	if errors.Is(err, domain.ErrDuplicateKey) {
@@ -92,7 +118,7 @@ func (s *Service) CreateTransaction(ctx context.Context, in CreateInput) (Create
 	if err != nil {
 		return CreateResult{}, err
 	}
-	return CreateResult{Transaction: t}, nil
+	return CreateResult{Transaction: t, ScoringErr: scoringErr}, nil
 }
 
 func (s *Service) parse(in CreateInput) (domain.NewParams, error) {

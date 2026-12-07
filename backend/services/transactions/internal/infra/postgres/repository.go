@@ -29,7 +29,7 @@ func (r *Repository) Pool() *pgxpool.Pool { return r.pool }
 
 const columns = `id, account_id, kind, amount_minor, currency, merchant_name,
 	counterparty_account_id, description, status, decline_reason, decided_by,
-	idempotency_key, created_at, updated_at`
+	risk_score, review_reason, idempotency_key, created_at, updated_at`
 
 // Add takes a transaction-scoped advisory lock on the account, so additions
 // for one account run one at a time across all replicas while other
@@ -49,10 +49,10 @@ func (r *Repository) Add(ctx context.Context, t *domain.Transaction, day domain.
 		decide(t, spent)
 
 		_, err = tx.Exec(ctx, `INSERT INTO transactions.transactions (`+columns+`)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
 			t.ID(), t.AccountID(), t.Kind(), t.Amount().Minor(), t.Amount().Currency(), t.MerchantName(),
 			nullable(string(t.CounterpartyID())), t.Description(), t.Status(), t.DeclineReason(), t.DecidedBy(),
-			nullable(t.IdempotencyKey()), t.CreatedAt(), t.UpdatedAt())
+			riskScore(t), t.ReviewReason(), nullable(t.IdempotencyKey()), t.CreatedAt(), t.UpdatedAt())
 		if pg.IsUniqueViolation(err, "transactions_idempotency_key") {
 			return domain.ErrDuplicateKey
 		}
@@ -115,8 +115,9 @@ func (r *Repository) Update(ctx context.Context, id domain.ID, change func(*doma
 			return err
 		}
 		_, err = tx.Exec(ctx, `UPDATE transactions.transactions
-			SET status = $2, decline_reason = $3, decided_by = $4, updated_at = $5 WHERE id = $1`,
-			t.ID(), t.Status(), t.DeclineReason(), t.DecidedBy(), t.UpdatedAt())
+			SET status = $2, decline_reason = $3, decided_by = $4, risk_score = $5, review_reason = $6,
+			    updated_at = $7 WHERE id = $1`,
+			t.ID(), t.Status(), t.DeclineReason(), t.DecidedBy(), riskScore(t), t.ReviewReason(), t.UpdatedAt())
 		if err != nil {
 			return fmt.Errorf("update transaction: %w", err)
 		}
@@ -127,6 +128,13 @@ func (r *Repository) Update(ctx context.Context, id domain.ID, change func(*doma
 		return nil, err
 	}
 	return updated, nil
+}
+
+func riskScore(t *domain.Transaction) *int {
+	if score, scored := t.RiskScore(); scored {
+		return &score
+	}
+	return nil
 }
 
 func nullable(s string) *string {
@@ -150,14 +158,15 @@ func collectOne(rows pgx.Rows) (*domain.Transaction, error) {
 func scan(row pgx.CollectableRow) (*domain.Transaction, error) {
 	var (
 		id, accountID, kind, currency, merchant, description string
-		status, reason, decidedBy                            string
+		status, reason, decidedBy, reviewReason              string
+		risk                                                 *int
 		counterparty                                         pgtype.UUID
 		key                                                  pgtype.Text
 		amountMinor                                          int64
 		createdAt, updatedAt                                 time.Time
 	)
 	if err := row.Scan(&id, &accountID, &kind, &amountMinor, &currency, &merchant,
-		&counterparty, &description, &status, &reason, &decidedBy, &key, &createdAt, &updatedAt); err != nil {
+		&counterparty, &description, &status, &reason, &decidedBy, &risk, &reviewReason, &key, &createdAt, &updatedAt); err != nil {
 		return nil, err
 	}
 	amount, err := domain.NewMoney(amountMinor, domain.Currency(currency))
@@ -172,6 +181,7 @@ func scan(row pgx.CollectableRow) (*domain.Transaction, error) {
 		ID: domain.ID(id), AccountID: domain.ID(accountID), Kind: domain.Kind(kind), Amount: amount,
 		MerchantName: merchant, CounterpartyID: counterpartyID, Description: description,
 		Status: domain.Status(status), DeclineReason: reason, DecidedBy: decidedBy,
+		RiskScore: risk, ReviewReason: reviewReason,
 		IdempotencyKey: key.String, CreatedAt: createdAt, UpdatedAt: updatedAt,
 	}), nil
 }

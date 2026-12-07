@@ -11,6 +11,7 @@ import (
 type Service struct {
 	repo     domain.Repository
 	accounts domain.AccountDirectory
+	scorer   domain.Scorer
 	bankZone *time.Location
 	now      func() time.Time
 	newID    func() domain.ID
@@ -24,8 +25,8 @@ func WithClock(now func() time.Time) Option { return func(s *Service) { s.now = 
 
 // NewService creates the service. bankZone defines when the bank day,
 // and so the daily limit, starts.
-func NewService(repo domain.Repository, accounts domain.AccountDirectory, bankZone *time.Location, opts ...Option) *Service {
-	s := &Service{repo: repo, accounts: accounts, bankZone: bankZone, now: time.Now, newID: domain.NewID}
+func NewService(repo domain.Repository, accounts domain.AccountDirectory, scorer domain.Scorer, bankZone *time.Location, opts ...Option) *Service {
+	s := &Service{repo: repo, accounts: accounts, scorer: scorer, bankZone: bankZone, now: time.Now, newID: domain.NewID}
 	for _, o := range opts {
 		o(s)
 	}

@@ -130,3 +130,28 @@ func (a *Accounts) GetAccount(_ context.Context, id domain.ID) (domain.AccountIn
 	}
 	return info, nil
 }
+
+// Scorer is a configurable domain.Scorer. With Fn unset it approves
+// everything with score 0.
+type Scorer struct {
+	mu    sync.Mutex
+	Fn    func(*domain.Transaction) (domain.RiskAssessment, error)
+	calls int
+}
+
+func (s *Scorer) Score(_ context.Context, t *domain.Transaction) (domain.RiskAssessment, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.calls++
+	if s.Fn == nil {
+		return domain.RiskAssessment{Score: 0, Decision: domain.RiskApprove}, nil
+	}
+	return s.Fn(t)
+}
+
+// Calls returns how many times Score was called.
+func (s *Scorer) Calls() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.calls
+}
