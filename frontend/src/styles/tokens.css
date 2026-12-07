@@ -1,36 +1,36 @@
 /*
  * Design tokens of the analyst console.
- * Ink and canvas are cool and quiet; colour is reserved for meaning:
- * the accent for what you can act on, three state colours for decisions.
+ * Minimal and neutral: greys carry the structure, one cobalt accent marks
+ * what you can act on, and muted state colours appear only where a decision is shown.
  */
 :root {
   color-scheme: light;
 
   /* Base */
-  --ink: #14213D;            /* text, navigation rail */
-  --ink-2: #3E4A63;          /* secondary text */
-  --ink-3: #5E6983;          /* hints, captions (4.6:1 on canvas) */
-  --canvas: #EDF0F5;
+  --ink: #101828;            /* text */
+  --ink-2: #475467;          /* secondary text */
+  --ink-3: #667085;          /* hints, captions */
+  --canvas: #F8F9FB;
   --surface: #FFFFFF;
-  --surface-sunk: #F5F7FA;
-  --line: #D8DDE6;
-  --line-strong: #AEB7C7;
+  --surface-sunk: #F9FAFB;
+  --line: #EAECF0;
+  --line-strong: #D0D5DD;
 
-  /* Action: "steppe sky" */
-  --accent: #0B7EA8;
-  --accent-strong: #086588;
-  --accent-wash: #E3F2F8;
-  --focus: #0B7EA8;
+  /* Action */
+  --accent: #1849A9;
+  --accent-strong: #133A87;
+  --accent-wash: #EFF4FF;
+  --focus: #1849A9;
 
-  /* Decisions */
-  --approve: #2F7D4F;
-  --approve-wash: #E6F2EA;
-  --review: #B7791F;
-  --review-ink: #84540E;
-  --review-wash: #FBF1DF;
-  --decline: #B3261E;
-  --decline-wash: #FBE9E7;
-  --neutral-wash: #E7EAF0;
+  /* Decisions, muted */
+  --approve: #067647;
+  --approve-wash: #ECFDF3;
+  --review: #B54708;
+  --review-ink: #93370D;
+  --review-wash: #FFFAEB;
+  --decline: #B42318;
+  --decline-wash: #FEF3F2;
+  --neutral-wash: #F2F4F7;
 
   /* Type */
   --font-ui: "Golos Text", "Segoe UI", system-ui, sans-serif;
@@ -38,12 +38,12 @@
   --text-xs: 12px;
   --text-sm: 13px;
   --text-base: 14px;
-  --text-md: 16px;
-  --text-lg: 20px;
-  --text-xl: 28px;
-  --text-amount: 34px;
+  --text-md: 15px;
+  --text-lg: 18px;
+  --text-xl: 22px;
+  --text-amount: 30px;
   --leading: 1.5;
-  --leading-tight: 1.2;
+  --leading-tight: 1.25;
 
   /* Space and shape */
   --space-1: 4px;
@@ -55,10 +55,10 @@
   --space-7: 48px;
   --radius-sm: 4px;
   --radius: 6px;
-  --rail-width: 232px;
+  --rail-width: 220px;
   --control-height: 36px;
 
-  --motion: 160ms cubic-bezier(0.2, 0, 0, 1);
+  --motion: 140ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {

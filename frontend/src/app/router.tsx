@@ -1,5 +1,7 @@
 import { createBrowserRouter, Navigate, Outlet } from 'react-router';
 import { AuthProvider } from '../features/auth/AuthProvider.tsx';
+import { AccountPage } from '../features/accounts/AccountPage.tsx';
+import { AccountsPage } from '../features/accounts/AccountsPage.tsx';
 import { LoginPage } from '../features/auth/LoginPage.tsx';
 import { RequireAuth } from '../features/auth/RequireAuth.tsx';
 import { Layout } from './Layout.tsx';
@@ -16,7 +18,9 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <Navigate to="/queue" replace /> },
           { path: 'queue/:transactionId?', element: <Placeholder title="Очередь на проверку" /> },
-          { path: 'accounts', element: <Placeholder title="Счета" /> },
+          { path: 'accounts', element: <AccountsPage /> },
+          { path: 'accounts/:accountId', element: <AccountPage /> },
+          { path: 'transactions/:transactionId', element: <Placeholder title="Операция" /> },
           { path: 'rules', element: <Placeholder title="Правила скоринга" /> },
           { path: 'transfers', element: <Placeholder title="Схема переводов" /> },
           { path: '*', element: <NotFound /> },

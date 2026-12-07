@@ -1,0 +1,2 @@
+.score { color: var(--ink-3); }
+.score--hit { color: var(--ink); font-weight: 600; }

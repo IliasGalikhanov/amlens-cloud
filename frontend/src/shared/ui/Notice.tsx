@@ -1,13 +1,19 @@
 import type { ReactNode } from 'react';
+import { ApiError } from '../api/http.ts';
 import { errorMessage } from '../lib/errors.ts';
 import './ui.css';
 
-/** An error with what to do about it, and an optional retry. */
+/** Only network trouble and server faults can go away on their own. */
+function retryable(error: unknown) {
+  return !(error instanceof ApiError) || error.status === 0 || error.status >= 500;
+}
+
+/** An error with what to do about it, and a retry when retrying can help. */
 export function ErrorNotice({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   return (
     <div className="notice notice--error" role="alert">
       <span>{errorMessage(error)}</span>
-      {onRetry && <button type="button" className="button button--quiet" onClick={onRetry}>Повторить</button>}
+      {onRetry && retryable(error) && <button type="button" className="button button--quiet" onClick={onRetry}>Повторить</button>}
     </div>
   );
 }

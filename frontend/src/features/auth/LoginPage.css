@@ -1,36 +1,12 @@
-.login {
-  display: grid;
-  grid-template-columns: minmax(320px, 5fr) 7fr;
-  min-height: 100%;
+.login { display: grid; place-items: center; min-height: 100%; padding: var(--space-6) var(--space-4); }
+.login__box { width: min(380px, 100%); display: grid; gap: var(--space-5); }
+.login__brand { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-md); font-weight: 600; }
+.login__form {
+  display: grid; gap: var(--space-4); padding: var(--space-6);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
 }
-
-.login__intro {
-  display: flex; flex-direction: column; justify-content: space-between;
-  padding: var(--space-6);
-  background: var(--ink); color: #DCE3EF;
-}
-.login__brand { display: flex; align-items: center; gap: var(--space-2); color: #fff; font-size: var(--text-md); font-weight: 600; }
-
-.login__scale { display: grid; gap: var(--space-3); max-width: 440px; }
-.login__tagline { font-size: var(--text-lg); line-height: 1.4; color: #fff; max-width: 26ch; margin-bottom: var(--space-4); }
-/* The policy as a ruler: widths follow the default thresholds 40 and 80 */
-.login__track { display: grid; grid-template-columns: 40fr 40fr 20fr; height: 36px; }
-.login__zone { display: flex; align-items: flex-end; padding: 0 var(--space-2) 6px; font-size: var(--text-xs); color: #fff; }
-.login__zone--approve { background: #2F7D4F; }
-.login__zone--review { background: #B7791F; }
-.login__zone--decline { background: #B3261E; }
-.login__ticks { display: grid; grid-template-columns: 40fr 40fr 20fr 0; font-size: var(--text-xs); color: #9AA8C0; }
-.login__ticks span:last-child { justify-self: end; }
-
-.login__panel { display: grid; place-items: center; padding: var(--space-6) var(--space-4); }
-.login__form { width: min(360px, 100%); display: grid; gap: var(--space-4); }
-.login__form h1 { font-size: var(--text-xl); margin-bottom: var(--space-2); }
-.login__note { padding: var(--space-2) var(--space-3); background: var(--review-wash); border-left: 3px solid var(--review); color: var(--review-ink); font-size: var(--text-sm); }
-.login__submit { width: 100%; margin-top: var(--space-2); }
-.login__help { color: var(--ink-3); font-size: var(--text-sm); }
-
-@media (max-width: 760px) {
-  .login { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
-  .login__intro { padding: var(--space-4); gap: var(--space-4); }
-  .login__tagline { font-size: var(--text-md); margin-bottom: 0; }
-}
+.login__heading { display: grid; gap: var(--space-1); margin-bottom: var(--space-1); }
+.login__heading p { font-size: var(--text-sm); }
+.login__note { padding: var(--space-2) var(--space-3); background: var(--review-wash); border-radius: var(--radius-sm); color: var(--review-ink); font-size: var(--text-sm); }
+.login__submit { width: 100%; margin-top: var(--space-1); }
+.login__help { color: var(--ink-3); font-size: var(--text-sm); text-align: center; }

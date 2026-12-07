@@ -33,23 +33,14 @@ export function LoginPage() {
   }
 
   return (
-    <div className="login">
-      <section className="login__intro" aria-hidden="true">
-        <div className="login__brand"><span className="brand-mark" />Антифрод</div>
-        <div className="login__scale">
-          <p className="login__tagline">Каждая операция получает балл риска. Всё, что выше порога, попадает к вам.</p>
-          <div className="login__track">
-            <span className="login__zone login__zone--approve">одобрить</span>
-            <span className="login__zone login__zone--review">на проверку</span>
-            <span className="login__zone login__zone--decline">отклонить</span>
-          </div>
-          <div className="login__ticks"><span>0</span><span>40</span><span>80</span><span>100</span></div>
-        </div>
-      </section>
-
-      <main className="login__panel">
+    <main className="login">
+      <div className="login__box">
+        <div className="login__brand"><span className="brand-mark" aria-hidden="true" />Антифрод</div>
         <form className="login__form" onSubmit={submit} noValidate>
-          <h1>Вход в консоль</h1>
+          <div className="login__heading">
+            <h1>Вход в консоль</h1>
+            <p className="muted">Проверка операций и управление правилами скоринга</p>
+          </div>
           {signOutReason === 'expired' && !error && (
             <p className="login__note">Сессия закончилась. Войдите снова, чтобы продолжить.</p>
           )}
@@ -71,9 +62,9 @@ export function LoginPage() {
           <button className="button button--primary login__submit" type="submit" disabled={busy || !email || !password}>
             {busy ? 'Входим…' : 'Войти'}
           </button>
-          <p className="login__help">Нет доступа? Учётные записи аналитиков заводит администратор.</p>
         </form>
-      </main>
-    </div>
+        <p className="login__help">Нет доступа? Учётные записи аналитиков заводит администратор.</p>
+      </div>
+    </main>
   );
 }
