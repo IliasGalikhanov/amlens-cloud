@@ -10,6 +10,7 @@ import (
 	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/health"
 	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/httpserver"
 	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/httpx"
+	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/metrics"
 	"github.com/IliasGalikhanov/amlens-cloud/backend/services/accounts/internal/app"
 )
 
@@ -20,6 +21,8 @@ type Deps struct {
 	Accounts *app.Service
 	Auth     *app.AuthService
 	Tokens   *auth.Tokens
+	// Metrics is optional; tests may leave it nil.
+	Metrics *metrics.Registry
 }
 
 // Who may call what.
@@ -36,12 +39,19 @@ var (
 
 // NewRouter builds the service's HTTP handler.
 func NewRouter(d Deps) http.Handler {
-	acc := &handlers{svc: d.Accounts, log: d.Log}
-	usr := &authHandlers{svc: d.Auth, log: d.Log}
+	m := d.Metrics
+	if m == nil {
+		m = metrics.New("accounts-service")
+	}
+	bm := newBusinessMetrics(m)
+	acc := &handlers{svc: d.Accounts, log: d.Log, bm: bm}
+	usr := &authHandlers{svc: d.Auth, log: d.Log, bm: bm}
 	need := d.Tokens.Require
 
 	mux := http.NewServeMux()
 	d.Probes.Register(mux)
+	mux.Handle("GET /metrics", m.Handler())
+	mux.HandleFunc("GET /openapi.yaml", serveOpenAPI)
 
 	mux.HandleFunc("POST /api/v1/auth/login", usr.login)
 	mux.HandleFunc("GET /api/v1/auth/me", need(usr.me, people...))
@@ -63,5 +73,6 @@ func NewRouter(d Deps) http.Handler {
 		httpserver.RequestID,
 		httpserver.AccessLog(d.Log),
 		httpserver.Recover(d.Log),
+		m.Middleware, // innermost: reads the route the mux matched
 	)
 }

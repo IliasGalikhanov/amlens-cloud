@@ -32,6 +32,7 @@ type Client struct {
 	tokens  TokenSource
 	retries int
 	backoff time.Duration
+	observe func(status int, err error, d time.Duration)
 }
 
 // Option customises a Client.
@@ -40,6 +41,12 @@ type Option func(*Client)
 // WithRetries sets how many times a failed GET is repeated and the first pause.
 func WithRetries(n int, backoff time.Duration) Option {
 	return func(c *Client) { c.retries, c.backoff = n, backoff }
+}
+
+// WithObserver is called after every attempt, e.g. to count calls in
+// metrics. status is 0 when no answer arrived.
+func WithObserver(f func(status int, err error, d time.Duration)) Option {
+	return func(c *Client) { c.observe = f }
 }
 
 // WithHTTPClient replaces the HTTP client; used in tests.
@@ -101,7 +108,20 @@ func (c *Client) call(ctx context.Context, method, path string, body []byte, out
 			}
 			delay *= 3
 		}
+		start := time.Now()
 		err := c.do(ctx, method, path, body, out)
+		if c.observe != nil {
+			status := 200
+			var se *StatusError
+			var ne *networkError
+			switch {
+			case errors.As(err, &se):
+				status = se.Status
+			case errors.As(err, &ne):
+				status = 0
+			}
+			c.observe(status, err, time.Since(start))
+		}
 		if err == nil || !retryable(err) {
 			return err
 		}

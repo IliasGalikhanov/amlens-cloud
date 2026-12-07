@@ -18,6 +18,7 @@ const IdempotencyKeyHeader = "Idempotency-Key"
 type handlers struct {
 	svc *app.Service
 	log *slog.Logger
+	bm  *businessMetrics
 }
 
 // POST /api/v1/transactions
@@ -45,6 +46,14 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 			slog.String("transaction_id", string(res.Transaction.ID())),
 			slog.Any("error", res.ScoringErr),
 			slog.String("request_id", httpserver.RequestIDFrom(r.Context())))
+	}
+	if !res.Replayed {
+		t := res.Transaction
+		reason := t.DeclineReason()
+		if reason == "" {
+			reason = t.ReviewReason()
+		}
+		h.bm.decisions.WithLabelValues(string(t.Status()), reason).Inc()
 	}
 	w.Header().Set("Location", "/api/v1/transactions/"+string(res.Transaction.ID()))
 	if res.Replayed {
@@ -87,13 +96,13 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 
 // GET /api/v1/transactions/{id}
 func (h *handlers) get(w http.ResponseWriter, r *http.Request) {
-	h.respond(w, r)(h.svc.GetTransaction(r.Context(), r.PathValue("id")))
+	h.respond(w, r, "")(h.svc.GetTransaction(r.Context(), r.PathValue("id")))
 }
 
 // POST /api/v1/transactions/{id}/approve
 func (h *handlers) approve(w http.ResponseWriter, r *http.Request) {
 	p, _ := auth.PrincipalFrom(r.Context())
-	h.respond(w, r)(h.svc.ApproveTransaction(r.Context(), r.PathValue("id"), p.Subject))
+	h.respond(w, r, "approved")(h.svc.ApproveTransaction(r.Context(), r.PathValue("id"), p.Subject))
 }
 
 // POST /api/v1/transactions/{id}/decline
@@ -103,14 +112,17 @@ func (h *handlers) decline(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p, _ := auth.PrincipalFrom(r.Context())
-	h.respond(w, r)(h.svc.DeclineTransaction(r.Context(), r.PathValue("id"), p.Subject, req.Reason))
+	h.respond(w, r, "declined")(h.svc.DeclineTransaction(r.Context(), r.PathValue("id"), p.Subject, req.Reason))
 }
 
-func (h *handlers) respond(w http.ResponseWriter, r *http.Request) func(*domain.Transaction, error) {
+func (h *handlers) respond(w http.ResponseWriter, r *http.Request, review string) func(*domain.Transaction, error) {
 	return func(t *domain.Transaction, err error) {
 		if err != nil {
 			writeError(w, r, h.log, err)
 			return
+		}
+		if review != "" {
+			h.bm.reviews.WithLabelValues(review).Inc()
 		}
 		httpx.WriteJSON(w, http.StatusOK, toResponse(t))
 	}

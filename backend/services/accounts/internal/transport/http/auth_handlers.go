@@ -1,6 +1,7 @@
 package http
 
 import (
+	"errors"
 	"log/slog"
 	"net/http"
 	"time"
@@ -44,6 +45,7 @@ func toUserResponse(u *domain.User) userResponse {
 type authHandlers struct {
 	svc *app.AuthService
 	log *slog.Logger
+	bm  *businessMetrics
 }
 
 // POST /api/v1/auth/login
@@ -53,10 +55,14 @@ func (h *authHandlers) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	res, err := h.svc.Login(r.Context(), req.Email, req.Password)
+	if errors.Is(err, domain.ErrInvalidCredentials) {
+		h.bm.logins.WithLabelValues("failure").Inc()
+	}
 	if err != nil {
 		writeError(w, r, h.log, err)
 		return
 	}
+	h.bm.logins.WithLabelValues("success").Inc()
 	// Tokens must not be cached by proxies or the browser.
 	w.Header().Set("Cache-Control", "no-store")
 	httpx.WriteJSON(w, http.StatusOK, loginResponse{

@@ -17,6 +17,7 @@ import (
 	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/health"
 	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/httpserver"
 	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/logger"
+	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/metrics"
 	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/objectstore"
 	pg "github.com/IliasGalikhanov/amlens-cloud/backend/platform/postgres"
 	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/svcclient"
@@ -137,9 +138,15 @@ func run() error {
 	probes := health.NewRegistry(2 * time.Second)
 	probes.Add("postgres", pool.Ping)
 
+	m := metrics.New(cfg.ServiceName)
+	m.WatchPool(pool)
+
 	serviceToken := auth.NewServiceToken(tokens, cfg.ServiceName)
-	accountsClient := accounts.New(svcclient.New(cfg.AccountsURL, serviceToken, cfg.AccountsTimeout))
-	scoringClient := scoring.New(svcclient.New(cfg.ScoringURL, serviceToken, cfg.ScoringTimeout))
+	observe := func(target string) svcclient.Option {
+		return svcclient.WithObserver(func(status int, err error, d time.Duration) { m.ObserveOutbound(target, status, err, d) })
+	}
+	accountsClient := accounts.New(svcclient.New(cfg.AccountsURL, serviceToken, cfg.AccountsTimeout, observe("accounts-service")))
+	scoringClient := scoring.New(svcclient.New(cfg.ScoringURL, serviceToken, cfg.ScoringTimeout, observe("scoring-service")))
 
 	store, err := objectstore.New(cfg.Storage)
 	if err != nil {
@@ -159,7 +166,8 @@ func run() error {
 		Receipts: app.NewReceiptService(txRepo, postgres.NewReceipts(pool), store, app.ReceiptConfig{
 			UploadTTL: cfg.ReceiptUploadTTL, DownloadTTL: cfg.ReceiptDownloadTTL,
 		}),
-		Tokens: tokens,
+		Tokens:  tokens,
+		Metrics: m,
 	})
 
 	err = httpserver.Run(ctx, httpserver.Config{

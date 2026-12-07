@@ -169,3 +169,22 @@ func TestAccountsOutageIs503(t *testing.T) {
 		t.Fatalf("got %d %v", rec.Code, body)
 	}
 }
+
+func TestMetricsEndpoint(t *testing.T) {
+	a := newAPI(t)
+	gw := a.token("gw", auth.RoleService)
+	a.do(gw, "POST", "/api/v1/transactions", purchaseBody(a.account("100", true), "1"))
+	a.do(gw, "POST", "/api/v1/transactions", purchaseBody(a.account("100", false), "1"))
+
+	rec, _ := a.do("", "GET", "/metrics", "")
+	body := rec.Body.String()
+	for _, want := range []string{
+		`antifraud_transactions_total{reason="",service="transactions-service",status="approved"} 1`,
+		`antifraud_transactions_total{reason="account_not_active",service="transactions-service",status="declined"} 1`,
+		`http_requests_total{code="201",method="POST",route="/api/v1/transactions",service="transactions-service"} 2`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("missing %s", want)
+		}
+	}
+}

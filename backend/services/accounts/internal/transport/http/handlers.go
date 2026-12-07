@@ -13,6 +13,7 @@ import (
 type handlers struct {
 	svc *app.Service
 	log *slog.Logger
+	bm  *businessMetrics
 }
 
 // POST /api/v1/accounts
@@ -31,6 +32,7 @@ func (h *handlers) openAccount(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, h.log, err)
 		return
 	}
+	h.bm.actions.WithLabelValues("open").Inc()
 	w.Header().Set("Location", "/api/v1/accounts/"+string(a.ID()))
 	httpx.WriteJSON(w, http.StatusCreated, toAccountResponse(a))
 }
@@ -67,7 +69,7 @@ func (h *handlers) listAccounts(w http.ResponseWriter, r *http.Request) {
 
 // GET /api/v1/accounts/{id}
 func (h *handlers) getAccount(w http.ResponseWriter, r *http.Request) {
-	h.respond(w, r)(h.svc.GetAccount(r.Context(), r.PathValue("id")))
+	h.respond(w, r, "")(h.svc.GetAccount(r.Context(), r.PathValue("id")))
 }
 
 // POST /api/v1/accounts/{id}/block
@@ -76,17 +78,17 @@ func (h *handlers) blockAccount(w http.ResponseWriter, r *http.Request) {
 	if !httpx.DecodeJSON(w, r, &req) {
 		return
 	}
-	h.respond(w, r)(h.svc.BlockAccount(r.Context(), r.PathValue("id"), req.Reason))
+	h.respond(w, r, "block")(h.svc.BlockAccount(r.Context(), r.PathValue("id"), req.Reason))
 }
 
 // POST /api/v1/accounts/{id}/unblock
 func (h *handlers) unblockAccount(w http.ResponseWriter, r *http.Request) {
-	h.respond(w, r)(h.svc.UnblockAccount(r.Context(), r.PathValue("id")))
+	h.respond(w, r, "unblock")(h.svc.UnblockAccount(r.Context(), r.PathValue("id")))
 }
 
 // POST /api/v1/accounts/{id}/close
 func (h *handlers) closeAccount(w http.ResponseWriter, r *http.Request) {
-	h.respond(w, r)(h.svc.CloseAccount(r.Context(), r.PathValue("id")))
+	h.respond(w, r, "close")(h.svc.CloseAccount(r.Context(), r.PathValue("id")))
 }
 
 // PUT /api/v1/accounts/{id}/daily-limit
@@ -95,15 +97,18 @@ func (h *handlers) changeDailyLimit(w http.ResponseWriter, r *http.Request) {
 	if !httpx.DecodeJSON(w, r, &req) {
 		return
 	}
-	h.respond(w, r)(h.svc.ChangeDailyLimit(r.Context(), r.PathValue("id"), req.Amount))
+	h.respond(w, r, "change_limit")(h.svc.ChangeDailyLimit(r.Context(), r.PathValue("id"), req.Amount))
 }
 
-// respond writes one account or the error.
-func (h *handlers) respond(w http.ResponseWriter, r *http.Request) func(*domain.Account, error) {
+// respond writes one account or the error; action, if set, is counted.
+func (h *handlers) respond(w http.ResponseWriter, r *http.Request, action string) func(*domain.Account, error) {
 	return func(a *domain.Account, err error) {
 		if err != nil {
 			writeError(w, r, h.log, err)
 			return
+		}
+		if action != "" {
+			h.bm.actions.WithLabelValues(action).Inc()
 		}
 		httpx.WriteJSON(w, http.StatusOK, toAccountResponse(a))
 	}

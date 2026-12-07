@@ -14,6 +14,7 @@ import (
 type handlers struct {
 	svc *app.Service
 	log *slog.Logger
+	bm  *businessMetrics
 }
 
 // GET /api/v1/rules
@@ -79,6 +80,10 @@ func (h *handlers) evaluate(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		h.fail(w, r, err)
 		return
+	}
+	h.bm.evaluations.WithLabelValues(string(ev.Decision)).Inc()
+	for _, hit := range ev.Hits {
+		h.bm.ruleHits.WithLabelValues(string(hit.Kind), hit.RuleName).Inc()
 	}
 	httpx.WriteJSON(w, http.StatusOK, toEvaluationResponse(ev))
 }

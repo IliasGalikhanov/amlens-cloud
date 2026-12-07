@@ -15,6 +15,7 @@ import (
 	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/health"
 	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/httpserver"
 	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/logger"
+	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/metrics"
 	pg "github.com/IliasGalikhanov/amlens-cloud/backend/platform/postgres"
 	"github.com/IliasGalikhanov/amlens-cloud/backend/services/accounts/internal/app"
 	"github.com/IliasGalikhanov/amlens-cloud/backend/services/accounts/internal/infra/postgres"
@@ -111,6 +112,9 @@ func run() error {
 	probes := health.NewRegistry(2 * time.Second)
 	probes.Add("postgres", pool.Ping)
 
+	m := metrics.New(cfg.ServiceName)
+	m.WatchPool(pool)
+
 	authSvc, err := app.NewAuthService(postgres.NewUsers(pool),
 		security.NewBcrypt(cfg.BcryptCost), security.TokenIssuer{Tokens: tokens})
 	if err != nil {
@@ -133,6 +137,7 @@ func run() error {
 		Accounts: app.NewService(postgres.NewRepository(pool)),
 		Auth:     authSvc,
 		Tokens:   tokens,
+		Metrics:  m,
 	})
 
 	err = httpserver.Run(ctx, httpserver.Config{

@@ -1,6 +1,10 @@
 # Backend: FinTech anti-fraud
 
-Go 1.25, one module, three independent services.
+Go 1.25, one module, three independent services and one Cloud Function.
+
+For infrastructure and operations (ports, probes, variables, secrets,
+PostgreSQL, buckets, service accounts, metrics, alerts) see
+[docs/contracts.md](docs/contracts.md).
 
 ```
 platform/            shared code with no business logic
@@ -13,6 +17,7 @@ platform/            shared code with no business logic
   postgres/          pool, migrations with advisory lock
   svcclient/         REST calls between services: token, request id, retries
   objectstore/       presigned links to private S3 objects (Yandex Object Storage, any S3)
+  metrics/           Prometheus metrics: HTTP by route, calls between services, DB pool
 services/
   accounts/          clients, accounts, sign-in
     cmd/accounts/    entry point
@@ -86,6 +91,8 @@ replicas start at once safely.
 |---|---|
 | `GET /healthz` | Liveness probe: process is alive, dependencies are not checked |
 | `GET /readyz` | Readiness probe: 503 while any dependency is unavailable |
+| `GET /metrics` | Prometheus metrics (keep it off the public load balancer) |
+| `GET /openapi.yaml` | OpenAPI 3 description of the service's API |
 
 Every response carries `X-Request-ID`; pass it on when calling another service.
 Errors use one format: `{"error": {"code": "...", "message": "..."}}`.

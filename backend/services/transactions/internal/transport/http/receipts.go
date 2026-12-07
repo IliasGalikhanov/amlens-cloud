@@ -13,6 +13,7 @@ import (
 type receiptHandlers struct {
 	svc *app.ReceiptService
 	log *slog.Logger
+	bm  *businessMetrics
 }
 
 type uploadRequest struct {
@@ -138,5 +139,6 @@ func (h *receiptHandlers) recordResult(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, h.log, err)
 		return
 	}
+	h.bm.receipts.WithLabelValues(string(rc.Status())).Inc()
 	httpx.WriteJSON(w, http.StatusOK, toReceiptResponse(rc))
 }

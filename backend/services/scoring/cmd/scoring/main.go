@@ -17,6 +17,7 @@ import (
 	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/health"
 	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/httpserver"
 	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/logger"
+	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/metrics"
 	pg "github.com/IliasGalikhanov/amlens-cloud/backend/platform/postgres"
 	"github.com/IliasGalikhanov/amlens-cloud/backend/services/scoring/internal/app"
 	"github.com/IliasGalikhanov/amlens-cloud/backend/services/scoring/internal/domain"
@@ -114,8 +115,11 @@ func run() error {
 	probes := health.NewRegistry(2 * time.Second)
 	probes.Add("postgres", pool.Ping)
 
+	m := metrics.New(cfg.ServiceName)
+	m.WatchPool(pool)
+
 	svc := app.NewService(postgres.NewRules(pool), postgres.NewEvaluations(pool), cfg.Policy, cfg.BankTimeZone)
-	router := scoringhttp.NewRouter(scoringhttp.Deps{Log: log, Probes: probes, Scoring: svc, Tokens: tokens})
+	router := scoringhttp.NewRouter(scoringhttp.Deps{Log: log, Probes: probes, Scoring: svc, Tokens: tokens, Metrics: m})
 
 	log.Info("scoring policy", slog.Int("review_at", cfg.Policy.ReviewAt), slog.Int("decline_at", cfg.Policy.DeclineAt))
 	err = httpserver.Run(ctx, httpserver.Config{

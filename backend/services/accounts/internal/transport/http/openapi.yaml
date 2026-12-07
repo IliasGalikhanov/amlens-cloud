@@ -1,0 +1,245 @@
+openapi: 3.0.3
+info:
+  title: accounts-service
+  version: "1.0"
+  description: |
+    Bank accounts of clients, sign-in and users of the anti-fraud system.
+    Money is a decimal string with up to two fraction digits ("1500.50").
+    All errors use `{"error": {"code", "message"}}`; 422 also has `field`.
+servers:
+  - url: /
+security:
+  - bearer: []
+tags:
+  - name: auth
+  - name: accounts
+  - name: probes
+paths:
+  /api/v1/auth/login:
+    post:
+      tags: [auth]
+      summary: Sign in and get an access token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email, example: analyst@bank.kz }
+                password: { type: string, format: password }
+      responses:
+        "200":
+          description: Token issued
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Login" }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/v1/auth/me:
+    get:
+      tags: [auth]
+      summary: Current user (admin, analyst)
+      responses:
+        "200":
+          description: User
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /api/v1/users:
+    post:
+      tags: [auth]
+      summary: Create a user (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, role]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 10, maxLength: 72 }
+                role: { type: string, enum: [admin, analyst] }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Validation" }
+  /api/v1/accounts:
+    post:
+      tags: [accounts]
+      summary: Open an account (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [holder_name, holder_iin, currency, daily_limit]
+              properties:
+                holder_name: { type: string, minLength: 2, maxLength: 200, example: Aigerim Sadykova }
+                holder_iin: { type: string, pattern: '^\d{12}$', description: Kazakhstan IIN with a valid checksum }
+                currency: { $ref: "#/components/schemas/Currency" }
+                daily_limit: { type: string, example: "500000" }
+      responses:
+        "201":
+          description: Opened
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Account" }
+        "422": { $ref: "#/components/responses/Validation" }
+    get:
+      tags: [accounts]
+      summary: List accounts, newest first (all roles)
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [active, blocked, closed] } }
+        - { name: holder_iin, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        "200":
+          description: Page of accounts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Account" } }
+                  limit: { type: integer }
+                  offset: { type: integer }
+        "422": { $ref: "#/components/responses/Validation" }
+  /api/v1/accounts/{id}:
+    parameters: [{ $ref: "#/components/parameters/AccountID" }]
+    get:
+      tags: [accounts]
+      summary: Get an account (all roles)
+      responses:
+        "200": { $ref: "#/components/responses/Account" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/accounts/{id}/block:
+    parameters: [{ $ref: "#/components/parameters/AccountID" }]
+    post:
+      tags: [accounts]
+      summary: Block an account (all roles)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        "200": { $ref: "#/components/responses/Account" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/v1/accounts/{id}/unblock:
+    parameters: [{ $ref: "#/components/parameters/AccountID" }]
+    post:
+      tags: [accounts]
+      summary: Unblock an account (admin)
+      responses:
+        "200": { $ref: "#/components/responses/Account" }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/v1/accounts/{id}/close:
+    parameters: [{ $ref: "#/components/parameters/AccountID" }]
+    post:
+      tags: [accounts]
+      summary: Close an account for good (admin)
+      responses:
+        "200": { $ref: "#/components/responses/Account" }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/v1/accounts/{id}/daily-limit:
+    parameters: [{ $ref: "#/components/parameters/AccountID" }]
+    put:
+      tags: [accounts]
+      summary: Change the daily limit in the account currency (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount]
+              properties:
+                amount: { type: string, example: "250000.00" }
+      responses:
+        "200": { $ref: "#/components/responses/Account" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Validation" }
+  /healthz:
+    get: { tags: [probes], summary: Liveness probe, security: [], responses: { "200": { description: Alive } } }
+  /readyz:
+    get: { tags: [probes], summary: Readiness probe (checks PostgreSQL), security: [], responses: { "200": { description: Ready }, "503": { description: Not ready } } }
+  /metrics:
+    get: { tags: [probes], summary: Prometheus metrics, security: [], responses: { "200": { description: Text exposition format } } }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    AccountID: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+  schemas:
+    Currency: { type: string, enum: [KZT, USD, EUR, RUB] }
+    Money:
+      type: object
+      properties:
+        amount: { type: string, example: "500000.00" }
+        currency: { $ref: "#/components/schemas/Currency" }
+    Account:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, example: AF172730562626342814 }
+        holder_name: { type: string }
+        holder_iin: { type: string }
+        currency: { $ref: "#/components/schemas/Currency" }
+        status: { type: string, enum: [active, blocked, closed] }
+        block_reason: { type: string }
+        daily_limit: { $ref: "#/components/schemas/Money" }
+        can_transact: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string }
+        role: { type: string, enum: [admin, analyst] }
+        created_at: { type: string, format: date-time }
+    Login:
+      type: object
+      properties:
+        access_token: { type: string }
+        token_type: { type: string, example: Bearer }
+        expires_in: { type: integer, description: Seconds }
+        expires_at: { type: string, format: date-time }
+        user: { $ref: "#/components/schemas/User" }
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string, example: account_already_blocked }
+            message: { type: string }
+            field: { type: string, description: Only for validation_failed }
+  responses:
+    Account:
+      description: Account
+      content: { application/json: { schema: { $ref: "#/components/schemas/Account" } } }
+    Error:
+      description: Error
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Validation:
+      description: A field is invalid; error.field names it
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }

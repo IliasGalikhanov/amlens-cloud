@@ -1,0 +1,188 @@
+openapi: 3.0.3
+info:
+  title: scoring-service
+  version: "1.0"
+  description: |
+    Fraud rules and the risk score of transactions. Rules are data: the
+    scores of rules that fire are added (max 100) and the policy turns the
+    score into approve, review or decline. Every evaluation is stored with
+    the rules that fired. Errors use `{"error": {"code", "message"}}`.
+servers:
+  - url: /
+security:
+  - bearer: []
+tags:
+  - name: rules
+  - name: evaluations
+  - name: probes
+paths:
+  /api/v1/rules:
+    get:
+      tags: [rules]
+      summary: All rules (admin, analyst)
+      responses:
+        "200":
+          description: Rules
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Rule" } }
+    post:
+      tags: [rules]
+      summary: Create a rule (admin)
+      requestBody: { $ref: "#/components/requestBodies/Rule" }
+      responses:
+        "201": { $ref: "#/components/responses/Rule" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /api/v1/rules/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [rules]
+      summary: One rule (admin, analyst)
+      responses:
+        "200": { $ref: "#/components/responses/Rule" }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      tags: [rules]
+      summary: Replace a rule; enabled=false switches it off (admin)
+      requestBody: { $ref: "#/components/requestBodies/Rule" }
+      responses:
+        "200": { $ref: "#/components/responses/Rule" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /api/v1/policy:
+    get:
+      tags: [rules]
+      summary: Decision thresholds (all roles)
+      responses:
+        "200":
+          description: Thresholds
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  review_at: { type: integer, example: 40 }
+                  decline_at: { type: integer, example: 80 }
+                  max_score: { type: integer, example: 100 }
+  /api/v1/evaluations:
+    post:
+      tags: [evaluations]
+      summary: Score a transaction; idempotent per transaction_id (admin, service)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [transaction_id, account_id, kind, amount, currency, occurred_at]
+              properties:
+                transaction_id: { type: string, format: uuid }
+                account_id: { type: string, format: uuid }
+                kind: { type: string, enum: [purchase, transfer, withdrawal] }
+                amount: { type: string, example: "1500.00" }
+                currency: { type: string, enum: [KZT, USD, EUR, RUB] }
+                merchant_name: { type: string }
+                counterparty_account_id: { type: string, format: uuid }
+                occurred_at: { type: string, format: date-time }
+      responses:
+        "200": { $ref: "#/components/responses/Evaluation" }
+        "422": { $ref: "#/components/responses/Error" }
+  /api/v1/evaluations/{transaction_id}:
+    parameters:
+      - { name: transaction_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [evaluations]
+      summary: Why a transaction got its score (all roles)
+      responses:
+        "200": { $ref: "#/components/responses/Evaluation" }
+        "404": { $ref: "#/components/responses/Error" }
+  /healthz:
+    get: { tags: [probes], summary: Liveness probe, security: [], responses: { "200": { description: Alive } } }
+  /readyz:
+    get: { tags: [probes], summary: Readiness probe (checks PostgreSQL), security: [], responses: { "200": { description: Ready }, "503": { description: Not ready } } }
+  /metrics:
+    get: { tags: [probes], summary: Prometheus metrics, security: [], responses: { "200": { description: Text exposition format } } }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  schemas:
+    RuleKind:
+      type: string
+      enum: [amount_above, velocity, night_time, merchant_keywords, transfer_cycle, fraud_ring]
+      description: |
+        Parameters per kind:
+        amount_above {min_amount, currency};
+        velocity {max_count, window_minutes};
+        night_time {from_hour, to_hour};
+        merchant_keywords {keywords};
+        transfer_cycle {max_length 2-6, window_hours};
+        fraud_ring {min_members, min_transfers, window_hours}.
+    Rule:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        kind: { $ref: "#/components/schemas/RuleKind" }
+        params: { type: object, example: { max_count: 5, window_minutes: 10 } }
+        score: { type: integer, minimum: 1, maximum: 100 }
+        enabled: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    Evaluation:
+      type: object
+      properties:
+        transaction_id: { type: string, format: uuid }
+        account_id: { type: string, format: uuid }
+        score: { type: integer, minimum: 0, maximum: 100 }
+        decision: { type: string, enum: [approve, review, decline] }
+        hits:
+          type: array
+          items:
+            type: object
+            properties:
+              rule_id: { type: string, format: uuid }
+              rule_name: { type: string }
+              kind: { $ref: "#/components/schemas/RuleKind" }
+              score: { type: integer }
+              detail: { type: string, example: "money returns to the sender in 3 steps: 6ea1fcd0 -> f238fb24 -> 492c477a -> 6ea1fcd0 (last 168 h)" }
+        occurred_at: { type: string, format: date-time }
+        evaluated_at: { type: string, format: date-time }
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }
+            field: { type: string }
+  requestBodies:
+    Rule:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [name, kind, params, score]
+            properties:
+              name: { type: string, minLength: 3, maxLength: 100 }
+              kind: { $ref: "#/components/schemas/RuleKind" }
+              params: { type: object }
+              score: { type: integer, minimum: 1, maximum: 100 }
+              enabled: { type: boolean, default: true }
+  responses:
+    Rule:
+      description: Rule
+      content: { application/json: { schema: { $ref: "#/components/schemas/Rule" } } }
+    Evaluation:
+      description: Evaluation
+      content: { application/json: { schema: { $ref: "#/components/schemas/Evaluation" } } }
+    Error:
+      description: Error
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }

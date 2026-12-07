@@ -1,0 +1,268 @@
+openapi: 3.0.3
+info:
+  title: transactions-service
+  version: "1.0"
+  description: |
+    Purchases, transfers and withdrawals with their anti-fraud decision, and
+    cash receipts that confirm purchases.
+
+    Creating a transaction checks the account in accounts-service, asks
+    scoring-service for a risk score and checks the daily limit; the
+    transaction is stored once, already decided. Errors use
+    `{"error": {"code", "message"}}`; 422 also has `field`.
+servers:
+  - url: /
+security:
+  - bearer: []
+tags:
+  - name: transactions
+  - name: receipts
+  - name: probes
+paths:
+  /api/v1/transactions:
+    post:
+      tags: [transactions]
+      summary: Create a transaction (admin, service)
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          description: Repeat a request safely; the same key for the same account returns the first transaction.
+          schema: { type: string, maxLength: 100 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [account_id, kind, amount, currency]
+              properties:
+                account_id: { type: string, format: uuid }
+                kind: { type: string, enum: [purchase, transfer, withdrawal] }
+                amount: { type: string, example: "1500.00" }
+                currency: { type: string, enum: [KZT, USD, EUR, RUB] }
+                merchant_name: { type: string, description: Required for purchase }
+                counterparty_account_id: { type: string, format: uuid, description: Required for transfer }
+                description: { type: string, maxLength: 500 }
+      responses:
+        "201":
+          description: Created and decided
+          content: { application/json: { schema: { $ref: "#/components/schemas/Transaction" } } }
+        "200":
+          description: Repeat of an earlier request (header Idempotency-Replayed true)
+          content: { application/json: { schema: { $ref: "#/components/schemas/Transaction" } } }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Validation" }
+        "503":
+          description: accounts-service unavailable; nothing stored, retry after Retry-After
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    get:
+      tags: [transactions]
+      summary: List transactions, newest first (all roles)
+      parameters:
+        - { name: account_id, in: query, schema: { type: string, format: uuid } }
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/Status" } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        "200":
+          description: Page
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Transaction" } }
+                  limit: { type: integer }
+                  offset: { type: integer }
+  /api/v1/transactions/{id}:
+    parameters: [{ $ref: "#/components/parameters/TransactionID" }]
+    get:
+      tags: [transactions]
+      summary: Get a transaction (all roles)
+      responses:
+        "200": { $ref: "#/components/responses/Transaction" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/transactions/{id}/approve:
+    parameters: [{ $ref: "#/components/parameters/TransactionID" }]
+    post:
+      tags: [transactions]
+      summary: Analyst approves a pending or review transaction (admin, analyst)
+      responses:
+        "200": { $ref: "#/components/responses/Transaction" }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/v1/transactions/{id}/decline:
+    parameters: [{ $ref: "#/components/parameters/TransactionID" }]
+    post:
+      tags: [transactions]
+      summary: Analyst declines a pending or review transaction (admin, analyst)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        "200": { $ref: "#/components/responses/Transaction" }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/v1/transactions/{id}/receipts:
+    parameters: [{ $ref: "#/components/parameters/TransactionID" }]
+    post:
+      tags: [receipts]
+      summary: Get a signed link to upload the receipt of a purchase (all roles)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content_type]
+              properties:
+                content_type: { type: string, enum: [image/jpeg, image/png, application/pdf] }
+      responses:
+        "201":
+          description: PUT the file to upload.url with the given headers before expires_at
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  receipt: { $ref: "#/components/schemas/Receipt" }
+                  upload:
+                    type: object
+                    properties:
+                      method: { type: string, example: PUT }
+                      url: { type: string }
+                      headers: { type: object, additionalProperties: { type: string } }
+                      expires_at: { type: string, format: date-time }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Validation" }
+  /api/v1/transactions/{id}/receipt:
+    parameters: [{ $ref: "#/components/parameters/TransactionID" }]
+    get:
+      tags: [receipts]
+      summary: Receipt verdict and a short-lived download link (all roles)
+      responses:
+        "200":
+          description: Receipt
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Receipt"
+                  - type: object
+                    properties:
+                      download_url: { type: string }
+                      download_expires_at: { type: string, format: date-time }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/receipts/{id}/result:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [receipts]
+      summary: OCR result from the receipt-ocr function (service)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [object_key, readable]
+              properties:
+                object_key: { type: string }
+                readable: { type: boolean }
+                total: { type: string }
+                currency: { type: string }
+                issued_at: { type: string, format: date-time }
+                fiscal_sign: { type: string }
+                seller_bin: { type: string }
+                merchant_name: { type: string }
+      responses:
+        "200":
+          description: Verdict stored
+          content: { application/json: { schema: { $ref: "#/components/schemas/Receipt" } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409":
+          description: Already processed (receipt_already_processed); the function treats it as done
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422": { $ref: "#/components/responses/Validation" }
+  /healthz:
+    get: { tags: [probes], summary: Liveness probe, security: [], responses: { "200": { description: Alive } } }
+  /readyz:
+    get: { tags: [probes], summary: Readiness probe (checks PostgreSQL only), security: [], responses: { "200": { description: Ready }, "503": { description: Not ready } } }
+  /metrics:
+    get: { tags: [probes], summary: Prometheus metrics, security: [], responses: { "200": { description: Text exposition format } } }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    TransactionID: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+  schemas:
+    Status: { type: string, enum: [pending, review, approved, declined] }
+    Transaction:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        account_id: { type: string, format: uuid }
+        kind: { type: string, enum: [purchase, transfer, withdrawal] }
+        amount:
+          type: object
+          properties:
+            amount: { type: string, example: "1500.00" }
+            currency: { type: string }
+        merchant_name: { type: string }
+        counterparty_account_id: { type: string, format: uuid }
+        description: { type: string }
+        status: { $ref: "#/components/schemas/Status" }
+        decline_reason:
+          type: string
+          description: account_not_active, counterparty_not_active, daily_limit_exceeded, risk_score_too_high or an analyst's text
+        decided_by: { type: string, description: system, scoring or the analyst's user id }
+        risk_score: { type: integer, minimum: 0, maximum: 100 }
+        review_reason: { type: string, enum: [risk_score, scoring_unavailable] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    Receipt:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        transaction_id: { type: string, format: uuid }
+        status: { type: string, enum: [awaiting_upload, verified, mismatch, unreadable] }
+        object_key: { type: string, example: "receipts/<transaction_id>/<receipt_id>-ab12cd34.jpg" }
+        content_type: { type: string }
+        extracted:
+          type: object
+          properties:
+            total: { type: object, properties: { amount: { type: string }, currency: { type: string } } }
+            issued_at: { type: string, format: date-time }
+            fiscal_sign: { type: string }
+            seller_bin: { type: string }
+            merchant_name: { type: string }
+        mismatches:
+          type: array
+          items: { type: string, enum: [amount_mismatch, currency_mismatch, date_mismatch, fiscal_sign_missing, seller_bin_invalid] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        processed_at: { type: string, format: date-time }
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string, example: idempotency_conflict }
+            message: { type: string }
+            field: { type: string, description: Only for validation_failed }
+  responses:
+    Transaction:
+      description: Transaction
+      content: { application/json: { schema: { $ref: "#/components/schemas/Transaction" } } }
+    Error:
+      description: Error
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Validation:
+      description: A field is invalid; error.field names it
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
