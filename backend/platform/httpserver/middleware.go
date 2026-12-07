@@ -62,7 +62,7 @@ func AccessLog(log *slog.Logger) Middleware {
 				slog.String("method", r.Method),
 				slog.String("path", r.URL.Path),
 				slog.Int("status", sw.status),
-				slog.Duration("duration", time.Since(start)),
+				slog.Float64("duration_ms", float64(time.Since(start).Microseconds())/1000),
 				slog.String("request_id", RequestIDFrom(r.Context())),
 			)
 		})

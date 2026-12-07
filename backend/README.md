@@ -29,11 +29,18 @@ service from importing another service's code; services talk only over HTTP.
 
 ## Run
 
+Needs PostgreSQL. For local development:
+
 ```sh
+docker run --rm -d --name pg -p 55432:5432 -e POSTGRES_PASSWORD=dev postgres:17
 cd backend
-go run ./services/accounts/cmd/accounts
-curl localhost:8080/healthz
+DATABASE_URL=postgres://postgres:dev@localhost:55432/postgres go run ./services/accounts/cmd/accounts
+curl localhost:8080/readyz
 ```
+
+Each service creates and migrates its own schema on start (`accounts`, ...).
+Migrations are SQL files embedded in the binary; an advisory lock lets several
+replicas start at once safely.
 
 ## Configuration
 
@@ -43,6 +50,10 @@ curl localhost:8080/healthz
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 | `SHUTDOWN_TIMEOUT` | `10s` | Time to finish in-flight requests after SIGTERM |
 | `SERVICE_NAME` | service name | Value of the `service` field in logs |
+| `DATABASE_URL` | required | PostgreSQL URL; from a Kubernetes Secret |
+| `DB_MAX_CONNS` | `10` | Pool size per pod |
+| `MIGRATE_ON_START` | `true` | Apply migrations at startup |
+| `STARTUP_TIMEOUT` | `60s` | How long to wait for the database at startup |
 
 ## Endpoints common to every service
 
@@ -54,9 +65,29 @@ curl localhost:8080/healthz
 Every response carries `X-Request-ID`; pass it on when calling another service.
 Errors use one format: `{"error": {"code": "...", "message": "..."}}`.
 
+## accounts-service API
+
+Money is a decimal string with up to 2 fraction digits; stored as minor units.
+
+| Method and path | Body | Result |
+|---|---|---|
+| `POST /api/v1/accounts` | `holder_name`, `holder_iin`, `currency` (KZT/USD/EUR/RUB), `daily_limit` | 201 account |
+| `GET /api/v1/accounts` | query: `status`, `holder_iin`, `limit` (≤200), `offset` | 200 `{items, limit, offset}` |
+| `GET /api/v1/accounts/{id}` | | 200 account |
+| `POST /api/v1/accounts/{id}/block` | `reason` | 200 account |
+| `POST /api/v1/accounts/{id}/unblock` | | 200 account |
+| `POST /api/v1/accounts/{id}/close` | | 200 account |
+| `PUT /api/v1/accounts/{id}/daily-limit` | `amount` | 200 account |
+
+Status codes: 400 malformed JSON, 404 unknown account, 409 not allowed in the
+current status (`account_closed`, `account_already_blocked`, ...), 422 invalid
+field (the response names it in `error.field`).
+
 ## Checks
 
 ```sh
 go vet ./...
 go test -race ./...
+# repository tests against a real database:
+TEST_DATABASE_URL=postgres://postgres:dev@localhost:55432/postgres go test ./...
 ```

@@ -14,10 +14,37 @@ import (
 	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/health"
 	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/httpserver"
 	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/logger"
+	pg "github.com/IliasGalikhanov/amlens-cloud/backend/platform/postgres"
+	"github.com/IliasGalikhanov/amlens-cloud/backend/services/accounts/internal/app"
+	"github.com/IliasGalikhanov/amlens-cloud/backend/services/accounts/internal/infra/postgres"
 	accountshttp "github.com/IliasGalikhanov/amlens-cloud/backend/services/accounts/internal/transport/http"
 )
 
 const serviceName = "accounts-service"
+
+type settings struct {
+	config.Base
+	DatabaseURL    string
+	DBMaxConns     int
+	MigrateOnStart bool
+	StartupTimeout time.Duration
+}
+
+func loadSettings() (settings, error) {
+	base, err := config.LoadBase(serviceName)
+	if err != nil {
+		return settings{}, err
+	}
+	r := config.NewReader()
+	s := settings{
+		Base:           base,
+		DatabaseURL:    r.Required("DATABASE_URL"),
+		DBMaxConns:     r.Int("DB_MAX_CONNS", 10),
+		MigrateOnStart: r.String("MIGRATE_ON_START", "true") == "true",
+		StartupTimeout: r.Duration("STARTUP_TIMEOUT", 60*time.Second),
+	}
+	return s, r.Err()
+}
 
 func main() {
 	if err := run(); err != nil {
@@ -27,7 +54,7 @@ func main() {
 }
 
 func run() error {
-	cfg, err := config.LoadBase(serviceName)
+	cfg, err := loadSettings()
 	if err != nil {
 		return err
 	}
@@ -37,8 +64,28 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	startCtx, cancel := context.WithTimeout(ctx, cfg.StartupTimeout)
+	defer cancel()
+	pool, err := pg.Open(startCtx, pg.Config{URL: cfg.DatabaseURL, MaxConns: int32(cfg.DBMaxConns)})
+	if err != nil {
+		log.Error("database unavailable", slog.Any("error", err))
+		return err
+	}
+	defer pool.Close()
+
+	if cfg.MigrateOnStart {
+		if err := pg.Migrate(startCtx, pool, postgres.Schema, postgres.Migrations()); err != nil {
+			log.Error("migration failed", slog.Any("error", err))
+			return err
+		}
+		log.Info("migrations applied")
+	}
+
 	probes := health.NewRegistry(2 * time.Second)
-	router := accountshttp.NewRouter(log, probes)
+	probes.Add("postgres", pool.Ping)
+
+	svc := app.NewService(postgres.NewRepository(pool))
+	router := accountshttp.NewRouter(log, probes, svc)
 
 	err = httpserver.Run(ctx, httpserver.Config{
 		Addr:            cfg.HTTPAddr,
