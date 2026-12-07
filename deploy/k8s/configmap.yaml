@@ -1,0 +1,37 @@
+# Plain (non-secret) settings shared by all three services.
+# Variable names and defaults come from backend/docs/contracts.md.
+# Secrets (DATABASE_URL, JWT_SECRET, S3 keys) are NOT here: see secret.example.yaml.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: antifraud-config
+  labels:
+    app.kubernetes.io/part-of: antifraud
+data:
+  HTTP_ADDR: ":8080"
+  LOG_LEVEL: "info"
+  SHUTDOWN_TIMEOUT: "10s"
+  JWT_ISSUER: "antifraud"
+  JWT_TTL: "1h"
+  DB_MAX_CONNS: "10"            # per pod: 5 pods x 10 = 50 connections per service
+  MIGRATE_ON_START: "true"      # advisory lock makes parallel starts safe
+  STARTUP_TIMEOUT: "60s"
+  BANK_TIME_ZONE: "Asia/Almaty"
+
+  # accounts-service
+  BCRYPT_COST: "12"
+
+  # transactions-service: calls the other services by their Service DNS names
+  ACCOUNTS_URL: "http://accounts-service:8080"
+  ACCOUNTS_TIMEOUT: "2s"
+  SCORING_URL: "http://scoring-service:8080"
+  SCORING_TIMEOUT: "2s"
+  S3_ENDPOINT: "storage.yandexcloud.net"
+  S3_REGION: "ru-central1"
+  RECEIPTS_BUCKET: "raw-uploads"   # PARAM (Almas): real bucket name from Terraform output
+  RECEIPT_UPLOAD_TTL: "15m"
+  RECEIPT_DOWNLOAD_TTL: "5m"
+
+  # scoring-service
+  REVIEW_THRESHOLD: "40"
+  DECLINE_THRESHOLD: "80"
