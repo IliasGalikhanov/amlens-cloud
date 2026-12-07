@@ -1,9 +1,6 @@
 package http
 
 import (
-	"encoding/json"
-	"errors"
-	"io"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -13,8 +10,6 @@ import (
 	"github.com/IliasGalikhanov/amlens-cloud/backend/services/accounts/internal/domain"
 )
 
-const maxBodyBytes = 64 << 10
-
 type handlers struct {
 	svc *app.Service
 	log *slog.Logger
@@ -23,7 +18,7 @@ type handlers struct {
 // POST /api/v1/accounts
 func (h *handlers) openAccount(w http.ResponseWriter, r *http.Request) {
 	var req openAccountRequest
-	if !decode(w, r, &req) {
+	if !httpx.DecodeJSON(w, r, &req) {
 		return
 	}
 	a, err := h.svc.OpenAccount(r.Context(), app.OpenAccountInput{
@@ -78,7 +73,7 @@ func (h *handlers) getAccount(w http.ResponseWriter, r *http.Request) {
 // POST /api/v1/accounts/{id}/block
 func (h *handlers) blockAccount(w http.ResponseWriter, r *http.Request) {
 	var req blockAccountRequest
-	if !decode(w, r, &req) {
+	if !httpx.DecodeJSON(w, r, &req) {
 		return
 	}
 	h.respond(w, r)(h.svc.BlockAccount(r.Context(), r.PathValue("id"), req.Reason))
@@ -97,7 +92,7 @@ func (h *handlers) closeAccount(w http.ResponseWriter, r *http.Request) {
 // PUT /api/v1/accounts/{id}/daily-limit
 func (h *handlers) changeDailyLimit(w http.ResponseWriter, r *http.Request) {
 	var req changeDailyLimitRequest
-	if !decode(w, r, &req) {
+	if !httpx.DecodeJSON(w, r, &req) {
 		return
 	}
 	h.respond(w, r)(h.svc.ChangeDailyLimit(r.Context(), r.PathValue("id"), req.Amount))
@@ -112,27 +107,6 @@ func (h *handlers) respond(w http.ResponseWriter, r *http.Request) func(*domain.
 		}
 		httpx.WriteJSON(w, http.StatusOK, toAccountResponse(a))
 	}
-}
-
-// decode reads a JSON body strictly: unknown fields and trailing data are
-// rejected so client typos surface immediately.
-func decode(w http.ResponseWriter, r *http.Request, dst any) bool {
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBodyBytes))
-	dec.DisallowUnknownFields()
-	err := dec.Decode(dst)
-	if err == nil && dec.Decode(&struct{}{}) != io.EOF {
-		err = errors.New("body must contain a single JSON object")
-	}
-	if err != nil {
-		var tooBig *http.MaxBytesError
-		if errors.As(err, &tooBig) {
-			httpx.WriteError(w, http.StatusRequestEntityTooLarge, "body_too_large", "request body is too large")
-			return false
-		}
-		httpx.WriteError(w, http.StatusBadRequest, "invalid_json", err.Error())
-		return false
-	}
-	return true
 }
 
 func intParam(s, name string) (int, error) {

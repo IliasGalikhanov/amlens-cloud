@@ -49,7 +49,7 @@ type authHandlers struct {
 // POST /api/v1/auth/login
 func (h *authHandlers) login(w http.ResponseWriter, r *http.Request) {
 	var req loginRequest
-	if !decode(w, r, &req) {
+	if !httpx.DecodeJSON(w, r, &req) {
 		return
 	}
 	res, err := h.svc.Login(r.Context(), req.Email, req.Password)
@@ -82,7 +82,7 @@ func (h *authHandlers) me(w http.ResponseWriter, r *http.Request) {
 // POST /api/v1/users
 func (h *authHandlers) createUser(w http.ResponseWriter, r *http.Request) {
 	var req createUserRequest
-	if !decode(w, r, &req) {
+	if !httpx.DecodeJSON(w, r, &req) {
 		return
 	}
 	u, err := h.svc.CreateUser(r.Context(), app.CreateUserInput{Email: req.Email, Password: req.Password, Role: req.Role})

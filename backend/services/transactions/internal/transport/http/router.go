@@ -1,0 +1,55 @@
+// Package http is the HTTP transport of transactions-service.
+package http
+
+import (
+	"log/slog"
+	"net/http"
+
+	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/auth"
+	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/health"
+	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/httpserver"
+	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/httpx"
+	"github.com/IliasGalikhanov/amlens-cloud/backend/services/transactions/internal/app"
+)
+
+// Deps are what the router needs.
+type Deps struct {
+	Log          *slog.Logger
+	Probes       *health.Registry
+	Transactions *app.Service
+	Tokens       *auth.Tokens
+}
+
+var (
+	// Creating: a payment gateway or another service, or an admin by hand.
+	creators = []auth.Role{auth.RoleAdmin, auth.RoleService}
+	// Reading: everyone.
+	readers = []auth.Role{auth.RoleAdmin, auth.RoleAnalyst, auth.RoleService}
+	// Manual decisions are made by people, recorded with their user id.
+	reviewers = []auth.Role{auth.RoleAdmin, auth.RoleAnalyst}
+)
+
+// NewRouter builds the service's HTTP handler.
+func NewRouter(d Deps) http.Handler {
+	h := &handlers{svc: d.Transactions, log: d.Log}
+	need := d.Tokens.Require
+
+	mux := http.NewServeMux()
+	d.Probes.Register(mux)
+
+	mux.HandleFunc("POST /api/v1/transactions", need(h.create, creators...))
+	mux.HandleFunc("GET /api/v1/transactions", need(h.list, readers...))
+	mux.HandleFunc("GET /api/v1/transactions/{id}", need(h.get, readers...))
+	mux.HandleFunc("POST /api/v1/transactions/{id}/approve", need(h.approve, reviewers...))
+	mux.HandleFunc("POST /api/v1/transactions/{id}/decline", need(h.decline, reviewers...))
+
+	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
+		httpx.WriteError(w, http.StatusNotFound, "not_found", "route not found")
+	})
+
+	return httpserver.Chain(mux,
+		httpserver.RequestID,
+		httpserver.AccessLog(d.Log),
+		httpserver.Recover(d.Log),
+	)
+}

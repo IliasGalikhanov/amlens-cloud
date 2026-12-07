@@ -8,7 +8,10 @@ platform/            shared code with no business logic
   logger/            JSON logs to stdout (Cloud Logging)
   httpserver/        server, graceful shutdown, request id, access log, panic recovery
   health/            /healthz (liveness) and /readyz (readiness)
-  httpx/             JSON responses and the common error format
+  httpx/             JSON responses, strict JSON decoding, common error format
+  auth/              JWT issue/verify, role middleware, service tokens
+  postgres/          pool, migrations with advisory lock
+  svcclient/         REST calls between services: token, request id, retries
 services/
   accounts/          clients, accounts, sign-in
     cmd/accounts/    entry point
@@ -17,7 +20,7 @@ services/
       app/           use cases, one file per action
       infra/         adapters: PostgreSQL, external clients
       transport/http routes, handlers, DTOs
-  transactions/      (planned)
+  transactions/      payments, transfers, withdrawals, analyst decisions
   scoring/           (planned)
 functions/
   receipt-ocr/       (planned) Cloud Function: Vision OCR of receipts
@@ -37,6 +40,9 @@ cd backend
 DATABASE_URL=postgres://postgres:dev@localhost:55432/postgres JWT_SECRET=local-dev-secret-at-least-32-bytes-long BOOTSTRAP_ADMIN_EMAIL=admin@bank.kz BOOTSTRAP_ADMIN_PASSWORD=change-me-please go run ./services/accounts/cmd/accounts
 curl localhost:8080/readyz
 ```
+
+transactions-service also needs `ACCOUNTS_URL=http://127.0.0.1:8080` and its own
+`HTTP_ADDR` when run next to accounts-service.
 
 Each service creates and migrates its own schema on start (`accounts`, ...).
 Migrations are SQL files embedded in the binary; an advisory lock lets several
@@ -59,6 +65,9 @@ replicas start at once safely.
 | `JWT_TTL` | `1h` | Access token lifetime |
 | `BCRYPT_COST` | `12` | Password hashing cost (accounts-service) |
 | `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` | empty | First admin, created once if the email is free (accounts-service) |
+| `ACCOUNTS_URL` | required | accounts-service base URL (transactions-service) |
+| `ACCOUNTS_TIMEOUT` | `2s` | Timeout of one call to accounts-service |
+| `BANK_TIME_ZONE` | `Asia/Almaty` | When the bank day, and the daily limit, starts |
 
 ## Endpoints common to every service
 
@@ -108,6 +117,34 @@ Money is a decimal string with up to 2 fraction digits; stored as minor units.
 Status codes: 400 malformed JSON, 404 unknown account, 409 not allowed in the
 current status (`account_closed`, `account_already_blocked`, ...), 422 invalid
 field (the response names it in `error.field`).
+
+## transactions-service API
+
+| Method and path | Access | Body | Result |
+|---|---|---|---|
+| `POST /api/v1/transactions` | admin, service | `account_id`, `kind`, `amount`, `currency`, `merchant_name` (purchase), `counterparty_account_id` (transfer), `description`; header `Idempotency-Key` optional | 201 transaction; 200 + `Idempotency-Replayed: true` on a repeat |
+| `GET /api/v1/transactions` | all roles | query: `account_id`, `status`, `limit`, `offset` | 200 `{items, limit, offset}` |
+| `GET /api/v1/transactions/{id}` | all roles | | 200 transaction |
+| `POST /api/v1/transactions/{id}/approve` | admin, analyst | | 200 transaction |
+| `POST /api/v1/transactions/{id}/decline` | admin, analyst | `reason` | 200 transaction |
+
+Kinds: `purchase` (needs `merchant_name`), `transfer` (needs
+`counterparty_account_id`, same currency), `withdrawal`.
+Statuses: `pending` → `approved` / `review` / `declined`; `review` → `approved` /
+`declined`. Approved and declined are final; `decided_by` records who decided.
+
+On create, transactions-service asks accounts-service for the account:
+
+- unknown account or wrong currency: 422, nothing stored;
+- account blocked/closed: stored as `declined`, reason `account_not_active`;
+- today's pending + approved amount plus this one above the daily limit:
+  stored as `declined`, reason `daily_limit_exceeded`. A per-account database
+  lock makes the check hold under parallel requests on any number of replicas;
+- accounts-service unreachable: 503 `dependency_unavailable` with
+  `Retry-After`, nothing stored. Reads keep working and `/readyz` stays green.
+
+The same `Idempotency-Key` for the same account returns the original
+transaction; with a different body it is 409 `idempotency_conflict`.
 
 ## Checks
 
