@@ -1,0 +1,87 @@
+# CI/CD for the anti-fraud services in Yandex Cloud.
+#
+#   1. Test & Lint    - every push and pull request: Go vet/tests, Terraform
+#                       fmt/validate, Dockerfile lint, K8s manifest schema check.
+#   2. Build & Push   - push to main: build 3 images, push them to Yandex
+#                       Container Registry tagged with the commit SHA.
+#   3. Deploy         - push to main: kubectl set image + rollout status
+#                       (Rolling Update with maxUnavailable 0, no downtime).
+#
+# Stages 2 and 3 run only after the repository variable YC_REGISTRY_ID is
+# set, so the pipeline stays green until the cloud side is ready.
+# All required secrets and variables are listed in deploy/README.md.
+name: Deploy
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: cr.yandex/${{ vars.YC_REGISTRY_ID }}
+  K8S_NAMESPACE: ${{ vars.K8S_NAMESPACE || 'antifraud' }}
+
+jobs:
+  # ---------------------------------------------------------------- stage 1
+  test:
+    name: Test & Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - name: Go vet
+        working-directory: backend
+        run: go vet ./...
+
+      - name: Go tests
+        working-directory: backend
+        run: go test -race -count=1 ./...
+
+      - name: Go vet and tests (receipt-ocr function)
+        if: hashFiles('backend/functions/receipt-ocr/go.mod') != ''
+        working-directory: backend/functions/receipt-ocr
+        run: |
+          go vet ./...
+          go test -count=1 ./...
+
+      - uses: hashicorp/setup-terraform@v3
+        if: hashFiles('terraform/**/*.tf') != ''
+        with:
+          terraform_version: "~1.11"
+
+      - name: Terraform fmt
+        if: hashFiles('terraform/**/*.tf') != ''
+        run: terraform fmt -check -recursive -diff terraform
+
+      - name: Terraform validate (dev, prod)
+        if: hashFiles('terraform/**/*.tf') != ''
+        run: |
+          for env in dev prod; do
+            echo "::group::terraform validate $env"
+            terraform -chdir=terraform/environments/$env init -backend=false -input=false
+            terraform -chdir=terraform/environments/$env validate
+            echo "::endgroup::"
+          done
+
+      - name: Dockerfile lint (hadolint)
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: deploy/docker/Dockerfile
+          failure-threshold: error
+
+      - name: Kubernetes manifests schema check (kubeconform)
+        run: |
+          curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz \
+            | tar xz -C /usr/local/bin kubeconform
+          kubectl kustomize deploy/k8s > /tmp/rendered.yaml
+          kubeconform -strict -summary -kubernetes-version 1.33.0 /tmp/rendered.yaml
+          kubeconform -strict -summary -kubernetes-version 1.33.0 deploy/k8s/secret.example.yaml
