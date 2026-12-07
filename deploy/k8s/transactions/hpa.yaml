@@ -1,0 +1,35 @@
+# Scales transactions-service from 2 to 5 pods when average CPU passes 60 % of requests.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: transactions-service
+  labels:
+    app.kubernetes.io/name: transactions-service
+    app.kubernetes.io/part-of: antifraud
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: transactions-service
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 60
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0     # react fast during the load test
+      policies:
+        - type: Pods
+          value: 2
+          periodSeconds: 30
+    scaleDown:
+      stabilizationWindowSeconds: 120   # scale down slowly, avoid flapping
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 60
