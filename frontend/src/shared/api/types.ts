@@ -1,118 +1,186 @@
-import type { Role } from '../contracts';
+// Shapes from the OpenAPI specs in backend/services/*/internal/transport/http/openapi.yaml.
 
-export interface HealthResponse {
-  status: 'ok';
-  analysis_ready: boolean;
-  ai_configured: boolean;
-  demo_mode?: boolean;
+export type Currency = 'KZT' | 'USD' | 'EUR' | 'RUB';
+export const currencies: Currency[] = ['KZT', 'USD', 'EUR', 'RUB'];
+
+/** Decimal string with up to two fraction digits, e.g. "1500.50". */
+export interface Money {
+  amount: string;
+  currency: Currency;
 }
 
-export interface AnalysisRecord {
-  analysis_id: string;
+export interface Page<T> {
+  items: T[];
+  limit: number;
+  offset: number;
+}
+
+// accounts-service
+
+export type Role = 'admin' | 'analyst';
+
+export interface User {
+  id: string;
+  email: string;
+  role: Role;
   created_at: string;
-  n_nodes: number;
-  n_edges: number;
 }
 
-export interface SummaryResponse {
-  n_nodes: number;
-  n_edges: number;
-  n_transactions: number;
-  n_seed: number;
-  n_clusters: number;
-  edge_volume_kzt: number;
+export interface LoginResponse {
+  access_token: string;
+  token_type: string;
+  expires_in: number;
+  expires_at: string;
+  user: User;
 }
 
-/** Wire DTOs preserve every int64 identifier as its exact decimal string. */
-export interface NodeResponse {
-  gid: string;
-  depth: number;
-  is_seed: boolean;
-  role: Role;
-  role_score: number;
-  cluster_id: number;
-  priority_score: number;
-  evidence: string;
-  in_deg: number;
-  out_deg: number;
-  in_kzt: number;
-  out_kzt: number;
-  truncated_by_depth: boolean;
+export type AccountStatus = 'active' | 'blocked' | 'closed';
+
+export interface Account {
+  id: string;
+  number: string;
+  holder_name: string;
+  holder_iin: string;
+  currency: Currency;
+  status: AccountStatus;
+  block_reason?: string;
+  daily_limit: Money;
+  can_transact: boolean;
+  created_at: string;
+  updated_at: string;
 }
 
-export interface EdgeResponse {
-  src: string;
-  dst: string;
-  sum_kzt: number;
-  n_tx: number;
+export interface AccountFilter {
+  status?: AccountStatus;
+  holder_iin?: string;
+  limit?: number;
+  offset?: number;
 }
 
-export interface ClusterResponse {
-  cluster_id: number;
-  n_nodes: number;
-  n_seed: number;
-  sum_kzt_internal: number;
-  top_gids: string[];
-  hypothesis: string;
+// transactions-service
+
+export type TransactionKind = 'purchase' | 'transfer' | 'withdrawal';
+export type TransactionStatus = 'pending' | 'review' | 'approved' | 'declined';
+export type ReviewReason = 'risk_score' | 'scoring_unavailable';
+
+export interface Transaction {
+  id: string;
+  account_id: string;
+  kind: TransactionKind;
+  amount: Money;
+  merchant_name?: string;
+  counterparty_account_id?: string;
+  description?: string;
+  status: TransactionStatus;
+  /** account_not_active, counterparty_not_active, daily_limit_exceeded, risk_score_too_high or an analyst's text. */
+  decline_reason?: string;
+  /** system, scoring or the analyst's user id. */
+  decided_by?: string;
+  risk_score?: number;
+  review_reason?: ReviewReason;
+  created_at: string;
+  updated_at: string;
 }
 
-export interface TopNodeResponse {
-  rank: number;
-  gid: string;
-  role: Role;
-  priority_score: number;
-  why: string;
+export interface TransactionFilter {
+  account_id?: string;
+  status?: TransactionStatus;
+  limit?: number;
+  offset?: number;
 }
 
-export interface AnalysisResponse {
-  analysis_id: string;
-  summary: SummaryResponse;
-  nodes: NodeResponse[];
-  edges: EdgeResponse[];
-  clusters: ClusterResponse[];
-  top_nodes: TopNodeResponse[];
+export type ReceiptStatus = 'awaiting_upload' | 'verified' | 'mismatch' | 'unreadable';
+export type ReceiptContentType = 'image/jpeg' | 'image/png' | 'application/pdf';
+export const receiptContentTypes: ReceiptContentType[] = ['image/jpeg', 'image/png', 'application/pdf'];
+export type ReceiptMismatch =
+  | 'amount_mismatch' | 'currency_mismatch' | 'date_mismatch' | 'fiscal_sign_missing' | 'seller_bin_invalid';
+
+export interface Receipt {
+  id: string;
+  transaction_id: string;
+  status: ReceiptStatus;
+  object_key: string;
+  content_type: ReceiptContentType;
+  extracted?: {
+    total?: Money;
+    issued_at?: string;
+    fiscal_sign?: string;
+    seller_bin?: string;
+    merchant_name?: string;
+  };
+  mismatches?: ReceiptMismatch[];
+  created_at: string;
+  updated_at: string;
+  processed_at?: string;
+  download_url?: string;
+  download_expires_at?: string;
 }
 
-export interface DataGapResponse {
-  code: string;
-  description: string;
-  evidence: string;
+export interface ReceiptUpload {
+  receipt: Receipt;
+  upload: {
+    method: string;
+    url: string;
+    headers?: Record<string, string>;
+    expires_at: string;
+  };
 }
 
-export interface NextRequestResponse {
-  gap_code: string;
-  request: string;
-  reason: string;
+// scoring-service
+
+export type RuleKind =
+  | 'amount_above' | 'velocity' | 'night_time' | 'merchant_keywords' | 'transfer_cycle' | 'fraud_ring';
+
+export interface RuleParamsByKind {
+  amount_above: { min_amount: string; currency: Currency };
+  velocity: { max_count: number; window_minutes: number };
+  night_time: { from_hour: number; to_hour: number };
+  merchant_keywords: { keywords: string[] };
+  transfer_cycle: { max_length: number; window_hours: number };
+  fraud_ring: { min_members: number; min_transfers: number; window_hours: number };
 }
 
-export interface NodeCardResponse {
-  analysis_id: string;
-  node: NodeResponse;
-  incoming: EdgeResponse[];
-  outgoing: EdgeResponse[];
-  limitations: string[];
-  data_gaps: DataGapResponse[];
-  next_requests: NextRequestResponse[];
+export interface Rule {
+  id: string;
+  name: string;
+  kind: RuleKind;
+  params: Record<string, unknown>;
+  score: number;
+  enabled: boolean;
+  created_at: string;
+  updated_at: string;
 }
 
-export interface UploadResponse {
-  analysis_id: string;
-  status: 'ready';
-  summary: SummaryResponse;
-  analysis_url: '/api/analysis';
+export interface RuleInput {
+  name: string;
+  kind: RuleKind;
+  params: Record<string, unknown>;
+  score: number;
+  enabled: boolean;
 }
 
-export interface AskRequest {
-  analysis_id: string;
-  question: string;
-  context_gids: string[];
+export interface Policy {
+  review_at: number;
+  decline_at: number;
+  max_score: number;
 }
 
-export interface AskResponse {
-  analysis_id: string;
-  answer: string;
-  references: { gid: string; facts: string[] }[];
-  limitations: string[];
+export type Decision = 'approve' | 'review' | 'decline';
+
+export interface EvaluationHit {
+  rule_id: string;
+  rule_name: string;
+  kind: RuleKind;
+  score: number;
+  detail: string;
 }
 
-export type ExportName = 'nodes_roles.csv' | 'clusters.csv' | 'top_nodes.csv';
+export interface Evaluation {
+  transaction_id: string;
+  account_id: string;
+  score: number;
+  decision: Decision;
+  hits: EvaluationHit[];
+  occurred_at: string;
+  evaluated_at: string;
+}

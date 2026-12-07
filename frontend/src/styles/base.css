@@ -1,0 +1,83 @@
+/* Element defaults and the small set of shared classes (buttons, fields, tables). */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body, #root { height: 100%; }
+
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  font: 400 var(--text-base) / var(--leading) var(--font-ui);
+  font-variant-numeric: lining-nums tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3 { margin: 0; line-height: var(--leading-tight); font-weight: 600; letter-spacing: -0.01em; }
+h1 { font-size: var(--text-xl); }
+h2 { font-size: var(--text-lg); }
+h3 { font-size: var(--text-md); }
+p { margin: 0; }
+
+a { color: var(--accent-strong); text-underline-offset: 3px; }
+a:hover { color: var(--ink); }
+
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.mono { font-family: var(--font-id); font-size: 0.93em; letter-spacing: 0; }
+.muted { color: var(--ink-3); }
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* Buttons */
+.button {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  min-height: var(--control-height); padding: 0 var(--space-4);
+  border: 1px solid var(--line-strong); border-radius: var(--radius);
+  background: var(--surface); color: var(--ink);
+  font: 500 var(--text-base) / 1 var(--font-ui); text-decoration: none;
+  cursor: pointer; transition: background var(--motion), border-color var(--motion);
+}
+.button:hover:not(:disabled) { background: var(--surface-sunk); border-color: var(--ink-3); color: var(--ink); }
+.button:disabled { cursor: not-allowed; opacity: 0.55; }
+.button--primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.button--primary:hover:not(:disabled) { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
+.button--approve { background: var(--approve); border-color: var(--approve); color: #fff; }
+.button--approve:hover:not(:disabled) { background: #256641; border-color: #256641; color: #fff; }
+.button--decline { background: var(--surface); border-color: var(--decline); color: var(--decline); }
+.button--decline:hover:not(:disabled) { background: var(--decline-wash); border-color: var(--decline); color: var(--decline); }
+.button--quiet { border-color: transparent; background: transparent; color: var(--accent-strong); padding: 0 var(--space-2); }
+.button--quiet:hover:not(:disabled) { background: var(--accent-wash); border-color: transparent; }
+.button kbd {
+  font: 500 11px/1 var(--font-id); padding: 2px 4px; border-radius: 3px;
+  background: rgb(255 255 255 / 0.2); border: 1px solid currentColor; opacity: 0.8;
+}
+
+/* Form fields */
+.field { display: grid; gap: var(--space-1); }
+.field__label { font-size: var(--text-sm); font-weight: 500; color: var(--ink-2); }
+.field__hint { font-size: var(--text-xs); color: var(--ink-3); }
+.field__error { font-size: var(--text-sm); color: var(--decline); }
+.input, .select, .textarea {
+  width: 100%; min-height: var(--control-height); padding: 0 var(--space-3);
+  border: 1px solid var(--line-strong); border-radius: var(--radius);
+  background: var(--surface); color: var(--ink); font: inherit;
+}
+.textarea { padding: var(--space-2) var(--space-3); min-height: 72px; resize: vertical; }
+.input:focus-visible, .select:focus-visible, .textarea:focus-visible { outline: none; border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
+.input[aria-invalid="true"], .textarea[aria-invalid="true"] { border-color: var(--decline); }
+
+/* Data tables */
+.table { width: 100%; border-collapse: collapse; }
+.table th {
+  position: sticky; top: 0; z-index: 1;
+  padding: var(--space-2) var(--space-3); text-align: left;
+  background: var(--surface-sunk); border-bottom: 1px solid var(--line);
+  font-size: var(--text-sm); font-weight: 500; color: var(--ink-2); white-space: nowrap;
+}
+.table td { padding: var(--space-3); border-bottom: 1px solid var(--line); vertical-align: middle; }
+.table tbody tr:hover { background: var(--surface-sunk); }
+.table .num { text-align: right; white-space: nowrap; }
+.table tr[data-link] { cursor: pointer; }

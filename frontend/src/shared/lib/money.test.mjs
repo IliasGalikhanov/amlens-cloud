@@ -1,0 +1,31 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { compareAmounts, formatMoney, parseAmount, sumAmounts } from './money.ts';
+
+const space = ' ';
+const nbsp = ' ';
+
+test('formats amounts with groups, comma cents and the currency sign', () => {
+  assert.equal(formatMoney('1250000.50', 'KZT'), `1${space}250${space}000,50${nbsp}₸`);
+  assert.equal(formatMoney('500000.00', 'KZT'), `500${space}000${nbsp}₸`);
+  assert.equal(formatMoney('12.5', 'USD'), `12,50${nbsp}$`);
+  assert.equal(formatMoney('999'), '999');
+  assert.equal(formatMoney('oops', 'EUR'), `oops${nbsp}€`);
+});
+
+test('parses what people type into the API decimal string', () => {
+  assert.equal(parseAmount('1 500,5'), '1500.50');
+  assert.equal(parseAmount('250000'), '250000.00');
+  assert.equal(parseAmount('007.10'), '7.10');
+  assert.equal(parseAmount('1.234'), null);
+  assert.equal(parseAmount('-5'), null);
+  assert.equal(parseAmount(''), null);
+});
+
+test('compares and sums without floating point errors', () => {
+  assert.equal(compareAmounts('0.30', '0.3'), 0);
+  assert.equal(compareAmounts('100.01', '100'), 1);
+  assert.equal(sumAmounts(['0.10', '0.20']), '0.30');
+  assert.equal(sumAmounts(['999999999999.99', '0.01']), '1000000000000.00');
+  assert.equal(sumAmounts([]), '0.00');
+});
