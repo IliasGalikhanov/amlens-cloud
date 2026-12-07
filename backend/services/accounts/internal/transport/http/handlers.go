@@ -23,7 +23,7 @@ type handlers struct {
 // POST /api/v1/accounts
 func (h *handlers) openAccount(w http.ResponseWriter, r *http.Request) {
 	var req openAccountRequest
-	if !h.decode(w, r, &req) {
+	if !decode(w, r, &req) {
 		return
 	}
 	a, err := h.svc.OpenAccount(r.Context(), app.OpenAccountInput{
@@ -78,7 +78,7 @@ func (h *handlers) getAccount(w http.ResponseWriter, r *http.Request) {
 // POST /api/v1/accounts/{id}/block
 func (h *handlers) blockAccount(w http.ResponseWriter, r *http.Request) {
 	var req blockAccountRequest
-	if !h.decode(w, r, &req) {
+	if !decode(w, r, &req) {
 		return
 	}
 	h.respond(w, r)(h.svc.BlockAccount(r.Context(), r.PathValue("id"), req.Reason))
@@ -97,7 +97,7 @@ func (h *handlers) closeAccount(w http.ResponseWriter, r *http.Request) {
 // PUT /api/v1/accounts/{id}/daily-limit
 func (h *handlers) changeDailyLimit(w http.ResponseWriter, r *http.Request) {
 	var req changeDailyLimitRequest
-	if !h.decode(w, r, &req) {
+	if !decode(w, r, &req) {
 		return
 	}
 	h.respond(w, r)(h.svc.ChangeDailyLimit(r.Context(), r.PathValue("id"), req.Amount))
@@ -116,7 +116,7 @@ func (h *handlers) respond(w http.ResponseWriter, r *http.Request) func(*domain.
 
 // decode reads a JSON body strictly: unknown fields and trailing data are
 // rejected so client typos surface immediately.
-func (h *handlers) decode(w http.ResponseWriter, r *http.Request, dst any) bool {
+func decode(w http.ResponseWriter, r *http.Request, dst any) bool {
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBodyBytes))
 	dec.DisallowUnknownFields()
 	err := dec.Decode(dst)

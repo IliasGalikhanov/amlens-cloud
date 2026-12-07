@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/auth"
 	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/config"
 	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/health"
 	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/httpserver"
@@ -17,6 +18,7 @@ import (
 	pg "github.com/IliasGalikhanov/amlens-cloud/backend/platform/postgres"
 	"github.com/IliasGalikhanov/amlens-cloud/backend/services/accounts/internal/app"
 	"github.com/IliasGalikhanov/amlens-cloud/backend/services/accounts/internal/infra/postgres"
+	"github.com/IliasGalikhanov/amlens-cloud/backend/services/accounts/internal/infra/security"
 	accountshttp "github.com/IliasGalikhanov/amlens-cloud/backend/services/accounts/internal/transport/http"
 )
 
@@ -28,6 +30,15 @@ type settings struct {
 	DBMaxConns     int
 	MigrateOnStart bool
 	StartupTimeout time.Duration
+
+	JWTSecret  string
+	JWTIssuer  string
+	JWTTTL     time.Duration
+	BcryptCost int
+
+	// Optional first administrator, created once if the email is free.
+	BootstrapAdminEmail    string
+	BootstrapAdminPassword string
 }
 
 func loadSettings() (settings, error) {
@@ -42,6 +53,17 @@ func loadSettings() (settings, error) {
 		DBMaxConns:     r.Int("DB_MAX_CONNS", 10),
 		MigrateOnStart: r.String("MIGRATE_ON_START", "true") == "true",
 		StartupTimeout: r.Duration("STARTUP_TIMEOUT", 60*time.Second),
+
+		JWTSecret:  r.Required("JWT_SECRET"),
+		JWTIssuer:  r.String("JWT_ISSUER", "antifraud"),
+		JWTTTL:     r.Duration("JWT_TTL", time.Hour),
+		BcryptCost: r.Int("BCRYPT_COST", 12),
+
+		BootstrapAdminEmail:    r.String("BOOTSTRAP_ADMIN_EMAIL", ""),
+		BootstrapAdminPassword: r.String("BOOTSTRAP_ADMIN_PASSWORD", ""),
+	}
+	if (s.BootstrapAdminEmail == "") != (s.BootstrapAdminPassword == "") {
+		return s, fmt.Errorf("invalid configuration: set both BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD or neither")
 	}
 	return s, r.Err()
 }
@@ -59,6 +81,11 @@ func run() error {
 		return err
 	}
 	log := logger.New(cfg.ServiceName, cfg.LogLevel)
+
+	tokens, err := auth.NewTokens(cfg.JWTSecret, cfg.JWTIssuer, cfg.JWTTTL)
+	if err != nil {
+		return err
+	}
 
 	// SIGTERM comes from Kubernetes on pod deletion and rolling updates.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -84,8 +111,29 @@ func run() error {
 	probes := health.NewRegistry(2 * time.Second)
 	probes.Add("postgres", pool.Ping)
 
-	svc := app.NewService(postgres.NewRepository(pool))
-	router := accountshttp.NewRouter(log, probes, svc)
+	authSvc, err := app.NewAuthService(postgres.NewUsers(pool),
+		security.NewBcrypt(cfg.BcryptCost), security.TokenIssuer{Tokens: tokens})
+	if err != nil {
+		return err
+	}
+	if cfg.BootstrapAdminEmail != "" {
+		created, err := authSvc.EnsureAdmin(startCtx, cfg.BootstrapAdminEmail, cfg.BootstrapAdminPassword)
+		if err != nil {
+			log.Error("bootstrap admin failed", slog.Any("error", err))
+			return err
+		}
+		if created {
+			log.Info("bootstrap admin created", slog.String("email", cfg.BootstrapAdminEmail))
+		}
+	}
+
+	router := accountshttp.NewRouter(accountshttp.Deps{
+		Log:      log,
+		Probes:   probes,
+		Accounts: app.NewService(postgres.NewRepository(pool)),
+		Auth:     authSvc,
+		Tokens:   tokens,
+	})
 
 	err = httpserver.Run(ctx, httpserver.Config{
 		Addr:            cfg.HTTPAddr,

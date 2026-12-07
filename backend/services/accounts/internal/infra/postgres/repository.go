@@ -23,6 +23,9 @@ type Repository struct {
 // NewRepository wraps a pool.
 func NewRepository(pool *pgxpool.Pool) *Repository { return &Repository{pool: pool} }
 
+// Pool returns the underlying pool; used by tests.
+func (r *Repository) Pool() *pgxpool.Pool { return r.pool }
+
 const columns = `id, number, holder_name, holder_iin, currency, status,
 	block_reason, daily_limit_minor, created_at, updated_at`
 

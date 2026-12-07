@@ -34,7 +34,7 @@ Needs PostgreSQL. For local development:
 ```sh
 docker run --rm -d --name pg -p 55432:5432 -e POSTGRES_PASSWORD=dev postgres:17
 cd backend
-DATABASE_URL=postgres://postgres:dev@localhost:55432/postgres go run ./services/accounts/cmd/accounts
+DATABASE_URL=postgres://postgres:dev@localhost:55432/postgres JWT_SECRET=local-dev-secret-at-least-32-bytes-long BOOTSTRAP_ADMIN_EMAIL=admin@bank.kz BOOTSTRAP_ADMIN_PASSWORD=change-me-please go run ./services/accounts/cmd/accounts
 curl localhost:8080/readyz
 ```
 
@@ -54,6 +54,11 @@ replicas start at once safely.
 | `DB_MAX_CONNS` | `10` | Pool size per pod |
 | `MIGRATE_ON_START` | `true` | Apply migrations at startup |
 | `STARTUP_TIMEOUT` | `60s` | How long to wait for the database at startup |
+| `JWT_SECRET` | required | HS256 key, at least 32 bytes; same Secret in every service |
+| `JWT_ISSUER` | `antifraud` | `iss` claim, checked on every request |
+| `JWT_TTL` | `1h` | Access token lifetime |
+| `BCRYPT_COST` | `12` | Password hashing cost (accounts-service) |
+| `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` | empty | First admin, created once if the email is free (accounts-service) |
 
 ## Endpoints common to every service
 
@@ -65,19 +70,40 @@ replicas start at once safely.
 Every response carries `X-Request-ID`; pass it on when calling another service.
 Errors use one format: `{"error": {"code": "...", "message": "..."}}`.
 
+## Authentication
+
+accounts-service signs users in and issues JWT access tokens (HS256). Every
+service verifies tokens itself with the shared `JWT_SECRET`; send
+`Authorization: Bearer <token>`. Missing or invalid token: 401; wrong role: 403.
+
+| Role | Who | May |
+|---|---|---|
+| `admin` | administrator | everything, including users |
+| `analyst` | fraud analyst | read accounts, block accounts |
+| `service` | another backend service, Cloud Function | read and block accounts |
+
+| Method and path | Access | Body | Result |
+|---|---|---|---|
+| `POST /api/v1/auth/login` | public | `email`, `password` | 200 `{access_token, token_type, expires_in, expires_at, user}` |
+| `GET /api/v1/auth/me` | admin, analyst | | 200 user |
+| `POST /api/v1/users` | admin | `email`, `password` (≥10 chars), `role` (admin/analyst) | 201 user |
+
+Passwords are stored as bcrypt hashes. A wrong email and a wrong password give
+the same 401 `invalid_credentials` and take the same time.
+
 ## accounts-service API
 
 Money is a decimal string with up to 2 fraction digits; stored as minor units.
 
-| Method and path | Body | Result |
-|---|---|---|
-| `POST /api/v1/accounts` | `holder_name`, `holder_iin`, `currency` (KZT/USD/EUR/RUB), `daily_limit` | 201 account |
-| `GET /api/v1/accounts` | query: `status`, `holder_iin`, `limit` (≤200), `offset` | 200 `{items, limit, offset}` |
-| `GET /api/v1/accounts/{id}` | | 200 account |
-| `POST /api/v1/accounts/{id}/block` | `reason` | 200 account |
-| `POST /api/v1/accounts/{id}/unblock` | | 200 account |
-| `POST /api/v1/accounts/{id}/close` | | 200 account |
-| `PUT /api/v1/accounts/{id}/daily-limit` | `amount` | 200 account |
+| Method and path | Access | Body | Result |
+|---|---|---|---|
+| `POST /api/v1/accounts` | admin | `holder_name`, `holder_iin`, `currency` (KZT/USD/EUR/RUB), `daily_limit` | 201 account |
+| `GET /api/v1/accounts` | all roles | query: `status`, `holder_iin`, `limit` (≤200), `offset` | 200 `{items, limit, offset}` |
+| `GET /api/v1/accounts/{id}` | all roles | | 200 account |
+| `POST /api/v1/accounts/{id}/block` | all roles | `reason` | 200 account |
+| `POST /api/v1/accounts/{id}/unblock` | admin | | 200 account |
+| `POST /api/v1/accounts/{id}/close` | admin | | 200 account |
+| `PUT /api/v1/accounts/{id}/daily-limit` | admin | `amount` | 200 account |
 
 Status codes: 400 malformed JSON, 404 unknown account, 409 not allowed in the
 current status (`account_closed`, `account_already_blocked`, ...), 422 invalid

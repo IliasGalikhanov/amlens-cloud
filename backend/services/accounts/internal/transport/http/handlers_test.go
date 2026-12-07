@@ -10,26 +10,65 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/crypto/bcrypt"
+
+	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/auth"
 	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/health"
 	"github.com/IliasGalikhanov/amlens-cloud/backend/services/accounts/internal/app"
 	"github.com/IliasGalikhanov/amlens-cloud/backend/services/accounts/internal/infra/memory"
+	"github.com/IliasGalikhanov/amlens-cloud/backend/services/accounts/internal/infra/security"
 	accountshttp "github.com/IliasGalikhanov/amlens-cloud/backend/services/accounts/internal/transport/http"
 )
 
 type api struct {
 	t       *testing.T
 	handler http.Handler
+	tokens  *auth.Tokens
+	token   string // sent by do; an admin token by default
 }
 
 func newAPI(t *testing.T) *api {
+	t.Helper()
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	svc := app.NewService(memory.New())
-	return &api{t: t, handler: accountshttp.NewRouter(log, health.NewRegistry(time.Second), svc)}
+	tokens, err := auth.NewTokens("test-secret-that-is-at-least-32-bytes-long", "antifraud", time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	authSvc, err := app.NewAuthService(memory.NewUsers(), security.NewBcrypt(bcrypt.MinCost), security.TokenIssuer{Tokens: tokens})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := &api{t: t, tokens: tokens, handler: accountshttp.NewRouter(accountshttp.Deps{
+		Log:      log,
+		Probes:   health.NewRegistry(time.Second),
+		Accounts: app.NewService(memory.New()),
+		Auth:     authSvc,
+		Tokens:   tokens,
+	})}
+	a.token = a.tokenFor("admin-1", auth.RoleAdmin)
+	return a
+}
+
+func (a *api) tokenFor(subject string, role auth.Role) string {
+	a.t.Helper()
+	token, _, err := a.tokens.Issue(subject, role)
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	return token
 }
 
 func (a *api) do(method, path, body string) (int, map[string]any) {
 	a.t.Helper()
+	return a.doAs(a.token, method, path, body)
+}
+
+func (a *api) doAs(token, method, path, body string) (int, map[string]any) {
+	a.t.Helper()
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
 	rec := httptest.NewRecorder()
 	a.handler.ServeHTTP(rec, req)
 	var out map[string]any

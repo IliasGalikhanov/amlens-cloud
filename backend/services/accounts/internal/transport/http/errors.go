@@ -17,6 +17,7 @@ var conflicts = map[error]string{
 	domain.ErrAlreadyBlocked:   "account_already_blocked",
 	domain.ErrNotBlocked:       "account_not_blocked",
 	domain.ErrCurrencyMismatch: "currency_mismatch",
+	domain.ErrEmailTaken:       "email_taken",
 }
 
 // writeError maps a use-case error to an HTTP response. Unknown errors are
@@ -31,6 +32,12 @@ func writeError(w http.ResponseWriter, r *http.Request, log *slog.Logger, err er
 		return
 	case errors.Is(err, domain.ErrNotFound):
 		httpx.WriteError(w, http.StatusNotFound, "account_not_found", "account not found")
+		return
+	case errors.Is(err, domain.ErrUserNotFound):
+		httpx.WriteError(w, http.StatusNotFound, "user_not_found", "user not found")
+		return
+	case errors.Is(err, domain.ErrInvalidCredentials):
+		httpx.WriteError(w, http.StatusUnauthorized, "invalid_credentials", err.Error())
 		return
 	}
 	for target, code := range conflicts {
