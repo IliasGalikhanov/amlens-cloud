@@ -1,0 +1,23 @@
+# NodePort because the Yandex ALB Ingress controller only targets NodePort
+# Services. Inside the cluster it still works as a normal ClusterIP:
+# http://accounts-service:8080. /metrics is reachable in-cluster only (not in Ingress).
+apiVersion: v1
+kind: Service
+metadata:
+  name: accounts-service
+  labels:
+    app.kubernetes.io/name: accounts-service
+    app.kubernetes.io/part-of: antifraud
+  annotations:
+    ingress.alb.yc.io/protocol: http
+    # ALB health check goes to the node port; /readyz takes unready pods out.
+    ingress.alb.yc.io/health-checks: port=30081,http-path=/readyz,timeout=2s,interval=5s,healthy-threshold=2,unhealthy-threshold=2
+spec:
+  type: NodePort
+  selector:
+    app.kubernetes.io/name: accounts-service
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      nodePort: 30081   # PARAM (Almas): node security group must allow 30081-30083 from the ALB
