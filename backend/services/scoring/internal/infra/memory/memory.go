@@ -112,3 +112,44 @@ func (e *Evaluations) CountRecent(_ context.Context, accountID string, since, un
 	}
 	return n, nil
 }
+
+func (e *Evaluations) TransferNeighbourhood(_ context.Context, seeds []string, hops int, since, until time.Time, limit int) ([]domain.Transfer, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	type pair struct{ from, to string }
+	counts := map[pair]int{}
+	for _, ev := range e.evals {
+		if ev.Kind == "transfer" && ev.CounterpartyID != "" && !ev.OccurredAt.Before(since) && ev.OccurredAt.Before(until) {
+			counts[pair{ev.AccountID, ev.CounterpartyID}]++
+		}
+	}
+	reached := map[string]bool{}
+	frontier := map[string]bool{}
+	for _, s := range seeds {
+		reached[s], frontier[s] = true, true
+	}
+	for step := 0; step < hops && len(frontier) > 0; step++ {
+		next := map[string]bool{}
+		for p := range counts {
+			for _, pair := range [][2]string{{p.from, p.to}, {p.to, p.from}} {
+				if frontier[pair[0]] && !reached[pair[1]] {
+					reached[pair[1]], next[pair[1]] = true, true
+				}
+			}
+		}
+		frontier = next
+	}
+	out := []domain.Transfer{}
+	for p, n := range counts {
+		if reached[p.from] && reached[p.to] && len(out) < limit {
+			out = append(out, domain.Transfer{From: p.from, To: p.to, Count: n})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].From != out[j].From {
+			return out[i].From < out[j].From
+		}
+		return out[i].To < out[j].To
+	})
+	return out, nil
+}

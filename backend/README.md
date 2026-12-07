@@ -213,9 +213,19 @@ stored with the rules that fired, so each decision can be explained.
 | `velocity` | `{"max_count": 5, "window_minutes": 10}` | the account already made `max_count` transactions in the window |
 | `night_time` | `{"from_hour": 0, "to_hour": 6}` | local bank time is in `[from_hour, to_hour)`; may wrap midnight |
 | `merchant_keywords` | `{"keywords": ["casino", "bet"]}` | merchant name contains a keyword (case-insensitive) |
+| `transfer_cycle` | `{"max_length": 4, "window_hours": 168}` | a transfer A -> B closes a loop: B already sent money back to A through at most `max_length - 1` transfers |
+| `fraud_ring` | `{"min_members": 4, "min_transfers": 6, "window_hours": 168}` | sender and receiver share a Louvain community of at least `min_members` accounts with at least `min_transfers` transfers inside |
 
-The first migration seeds four rules: Large amount (40), Burst of
-transactions (50), Night time (15), High-risk merchant (60).
+Migrations seed six rules: Large amount (40), Burst of transactions (50),
+Night time (15), High-risk merchant (60), Money returns to sender (60),
+Fraud ring (50).
+
+Graph rules look only at transfers. For each evaluation scoring loads the
+transfer neighbourhood of the sender and receiver within the window (a few
+hops, at most 2000 edges), so the cost does not grow with the whole history.
+Communities use Louvain (ported from the AMLens prototype) with resolution
+0.7: plain modularity splits a small, almost complete ring as soon as one
+outside account touches it.
 
 | Method and path | Access | Body | Result |
 |---|---|---|---|

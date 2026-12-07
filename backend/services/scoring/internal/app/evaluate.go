@@ -49,6 +49,19 @@ func (s *Service) Evaluate(ctx context.Context, in EvaluateInput) (domain.Evalua
 		f.RecentCounts[w] = n
 	}
 
+	if f.Kind == "transfer" && f.CounterpartyID != "" {
+		f.Graphs = map[time.Duration][]domain.Transfer{}
+		for _, need := range domain.GraphNeeds(rules) {
+			edges, err := s.evals.TransferNeighbourhood(ctx, []string{f.AccountID, f.CounterpartyID},
+				need.Hops, f.OccurredAt.Add(-need.Window), f.OccurredAt, s.graphEdgeLimit)
+			if err != nil {
+				return domain.Evaluation{}, err
+			}
+			// History does not hold this transfer yet; the rules need it.
+			f.Graphs[need.Window] = append(edges, domain.Transfer{From: f.AccountID, To: f.CounterpartyID, Count: 1})
+		}
+	}
+
 	ev := domain.Evaluate(rules, f, s.policy, s.now())
 	return s.evals.Save(ctx, ev)
 }
@@ -82,13 +95,21 @@ func (s *Service) facts(in EvaluateInput) (domain.Facts, error) {
 	if in.OccurredAt.IsZero() {
 		return domain.Facts{}, domain.Invalid("occurred_at", "is required")
 	}
+	var counterparty string
+	if in.CounterpartyAccountID != "" {
+		cp, err := uuid.Parse(in.CounterpartyAccountID)
+		if err != nil {
+			return domain.Facts{}, domain.Invalid("counterparty_account_id", "must be a UUID")
+		}
+		counterparty = cp.String()
+	}
 	return domain.Facts{
 		TransactionID:  txID.String(),
 		AccountID:      accID.String(),
 		Kind:           in.Kind,
 		Amount:         amount,
 		MerchantName:   strings.TrimSpace(in.MerchantName),
-		CounterpartyID: in.CounterpartyAccountID,
+		CounterpartyID: counterparty,
 		OccurredAt:     in.OccurredAt.UTC(),
 		LocalHour:      in.OccurredAt.In(s.bankZone).Hour(),
 	}, nil

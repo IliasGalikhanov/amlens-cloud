@@ -112,8 +112,44 @@ func ParseCondition(kind Kind, params json.RawMessage) (Condition, error) {
 			words = append(words, w)
 		}
 		return MerchantKeywords{Keywords: words}, nil
+
+	case KindTransferCycle:
+		var p struct {
+			MaxLength   int `json:"max_length"`
+			WindowHours int `json:"window_hours"`
+		}
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		if p.MaxLength < 2 || p.MaxLength > 6 {
+			return nil, invalid("params.max_length", "must be 2 to 6")
+		}
+		if p.WindowHours < 1 || p.WindowHours > 30*24 {
+			return nil, invalid("params.window_hours", "must be 1 to 720")
+		}
+		return TransferCycle{MaxLength: p.MaxLength, Window: time.Duration(p.WindowHours) * time.Hour}, nil
+
+	case KindFraudRing:
+		var p struct {
+			MinMembers   int `json:"min_members"`
+			MinTransfers int `json:"min_transfers"`
+			WindowHours  int `json:"window_hours"`
+		}
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		if p.MinMembers < 3 || p.MinMembers > 100 {
+			return nil, invalid("params.min_members", "must be 3 to 100")
+		}
+		if p.MinTransfers < 2 || p.MinTransfers > 10000 {
+			return nil, invalid("params.min_transfers", "must be 2 to 10000")
+		}
+		if p.WindowHours < 1 || p.WindowHours > 30*24 {
+			return nil, invalid("params.window_hours", "must be 1 to 720")
+		}
+		return FraudRing{MinMembers: p.MinMembers, MinTransfers: p.MinTransfers, Window: time.Duration(p.WindowHours) * time.Hour}, nil
 	}
-	return nil, invalid("kind", "must be amount_above, velocity, night_time or merchant_keywords")
+	return nil, invalid("kind", "must be amount_above, velocity, night_time, merchant_keywords, transfer_cycle or fraud_ring")
 }
 
 func mustJSON(v any) json.RawMessage {

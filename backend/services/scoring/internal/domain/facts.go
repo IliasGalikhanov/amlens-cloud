@@ -17,4 +17,7 @@ type Facts struct {
 	// RecentCounts holds, for each window a velocity rule asked for, how
 	// many earlier transactions of the account fall into that window.
 	RecentCounts map[time.Duration]int
+	// Graphs holds, per window a graph rule asked for, the transfers around
+	// the sender and receiver, including this transfer.
+	Graphs map[time.Duration][]Transfer
 }

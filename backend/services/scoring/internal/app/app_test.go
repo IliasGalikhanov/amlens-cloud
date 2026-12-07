@@ -133,3 +133,33 @@ func TestEvaluateValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestGraphRulesUseTransferHistory(t *testing.T) {
+	ctx := context.Background()
+	s := newService(t)
+	addRule(t, s, "loop", "transfer_cycle", `{"max_length":4,"window_hours":168}`, 60)
+	a, b, c := uuid.NewString(), uuid.NewString(), uuid.NewString()
+	at := time.Date(2026, 12, 7, 6, 0, 0, 0, time.UTC)
+	transfer := func(from, to string, minute int) domain.Evaluation {
+		ev, err := s.Evaluate(ctx, app.EvaluateInput{TransactionID: uuid.NewString(), AccountID: from, Kind: "transfer",
+			Amount: "1000", Currency: "KZT", CounterpartyAccountID: to, OccurredAt: at.Add(time.Duration(minute) * time.Minute)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ev
+	}
+	if ev := transfer(a, b, 0); ev.Score != 0 {
+		t.Fatalf("first hop: %+v", ev)
+	}
+	if ev := transfer(b, c, 1); ev.Score != 0 {
+		t.Fatalf("second hop: %+v", ev)
+	}
+	ev := transfer(c, a, 2) // money comes back to a
+	if ev.Decision != domain.DecisionDecline && ev.Decision != domain.DecisionReview || ev.Hits[0].Kind != domain.KindTransferCycle {
+		t.Fatalf("loop: %+v", ev)
+	}
+	if _, err := s.Evaluate(ctx, app.EvaluateInput{TransactionID: uuid.NewString(), AccountID: a, Kind: "transfer",
+		Amount: "1", Currency: "KZT", CounterpartyAccountID: "nope", OccurredAt: at}); err == nil {
+		t.Fatal("bad counterparty accepted")
+	}
+}

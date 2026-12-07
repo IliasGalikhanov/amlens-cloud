@@ -42,7 +42,7 @@ func newRepos(t *testing.T) (*postgres.Rules, *postgres.Evaluations) {
 func TestSeededRulesLoad(t *testing.T) {
 	rules, _ := newRepos(t)
 	list, err := rules.List(context.Background())
-	if err != nil || len(list) != 4 {
+	if err != nil || len(list) != 6 {
 		t.Fatalf("seeded rules: %v %d", err, len(list))
 	}
 	for _, r := range list {
@@ -121,5 +121,58 @@ func TestEvaluateWithSeededRules(t *testing.T) {
 		Amount: clean.Amount, OccurredAt: noon, Score: 99, Decision: domain.DecisionDecline, Hits: []domain.Hit{}, CreatedAt: time.Now()})
 	if err != nil || again.Score != 0 || again.Decision != domain.DecisionApprove {
 		t.Fatalf("second save: %v %+v", err, again)
+	}
+}
+
+func TestTransferGraphRulesOnPostgres(t *testing.T) {
+	rules, evals := newRepos(t)
+	ctx := context.Background()
+	policy, _ := domain.NewPolicy(40, 80)
+	s := app.NewService(rules, evals, policy, time.UTC)
+	at := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
+
+	if list, _ := rules.List(ctx); len(list) != 6 {
+		t.Fatalf("seeded rules: %d, want 6", len(list))
+	}
+
+	m := []string{uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()}
+	outsider := uuid.NewString()
+	n := 0
+	transfer := func(from, to string) domain.Evaluation {
+		n++
+		ev, err := s.Evaluate(ctx, app.EvaluateInput{TransactionID: uuid.NewString(), AccountID: from, Kind: "transfer",
+			Amount: "1000", Currency: "KZT", CounterpartyAccountID: to, OccurredAt: at.Add(time.Duration(n) * 11 * time.Minute)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ev
+	}
+	// Four mule accounts pass money along a chain, plus noise.
+	transfer(m[0], m[1])
+	transfer(m[1], m[2])
+	transfer(m[2], m[3])
+	transfer(m[0], m[2])
+	transfer(m[1], m[3])
+	transfer(outsider, m[0])
+
+	// One hop around m3 reaches m1 and m2; the edges among {m1, m2, m3} are
+	// m1->m3, m2->m3 and m1->m2.
+	edges, err := evals.TransferNeighbourhood(ctx, []string{m[3]}, 1, at, at.Add(24*time.Hour), 100)
+	if err != nil || len(edges) != 3 {
+		t.Fatalf("1 hop around m3: %v %+v", err, edges)
+	}
+
+	// m3 -> m0 closes loops and sits inside the ring.
+	ev := transfer(m[3], m[0])
+	kinds := map[domain.Kind]bool{}
+	for _, h := range ev.Hits {
+		kinds[h.Kind] = true
+	}
+	if !kinds[domain.KindTransferCycle] || !kinds[domain.KindFraudRing] || ev.Decision != domain.DecisionDecline {
+		t.Fatalf("ring transfer: %+v", ev)
+	}
+	got, err := evals.Get(ctx, ev.TransactionID)
+	if err != nil || got.CounterpartyID != m[0] || got.Kind != "transfer" {
+		t.Fatalf("stored edge: %v %+v", err, got)
 	}
 }

@@ -14,8 +14,10 @@ type Service struct {
 	evals    domain.EvaluationRepository
 	policy   domain.Policy
 	bankZone *time.Location
-	now      func() time.Time
-	newID    func() domain.ID
+	// graphEdgeLimit caps the transfer neighbourhood loaded per evaluation.
+	graphEdgeLimit int
+	now            func() time.Time
+	newID          func() domain.ID
 }
 
 // Option customises a Service.
@@ -26,7 +28,8 @@ func WithClock(now func() time.Time) Option { return func(s *Service) { s.now = 
 
 // NewService creates the service.
 func NewService(rules domain.RuleRepository, evals domain.EvaluationRepository, policy domain.Policy, bankZone *time.Location, opts ...Option) *Service {
-	s := &Service{rules: rules, evals: evals, policy: policy, bankZone: bankZone, now: time.Now, newID: domain.NewID}
+	s := &Service{rules: rules, evals: evals, policy: policy, bankZone: bankZone,
+		graphEdgeLimit: 2000, now: time.Now, newID: domain.NewID}
 	for _, o := range opts {
 		o(s)
 	}

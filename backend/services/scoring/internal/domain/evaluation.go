@@ -52,26 +52,30 @@ type Hit struct {
 
 // Evaluation is the scored result for one transaction.
 type Evaluation struct {
-	TransactionID string
-	AccountID     string
-	Amount        Money
-	OccurredAt    time.Time
-	Score         int
-	Decision      Decision
-	Hits          []Hit
-	CreatedAt     time.Time
+	TransactionID  string
+	AccountID      string
+	Kind           string
+	CounterpartyID string // transfers only; builds the transfer graph
+	Amount         Money
+	OccurredAt     time.Time
+	Score          int
+	Decision       Decision
+	Hits           []Hit
+	CreatedAt      time.Time
 }
 
 // Evaluate runs the enabled rules on the facts: the scores of the rules
 // that fire are added up, capped at 100, and the policy picks the decision.
 func Evaluate(rules []*Rule, f Facts, p Policy, now time.Time) Evaluation {
 	ev := Evaluation{
-		TransactionID: f.TransactionID,
-		AccountID:     f.AccountID,
-		Amount:        f.Amount,
-		OccurredAt:    normaliseTime(f.OccurredAt),
-		Hits:          []Hit{},
-		CreatedAt:     normaliseTime(now),
+		TransactionID:  f.TransactionID,
+		AccountID:      f.AccountID,
+		Kind:           f.Kind,
+		CounterpartyID: f.CounterpartyID,
+		Amount:         f.Amount,
+		OccurredAt:     normaliseTime(f.OccurredAt),
+		Hits:           []Hit{},
+		CreatedAt:      normaliseTime(now),
 	}
 	for _, r := range rules {
 		if !r.Enabled() {
@@ -122,4 +126,9 @@ type EvaluationRepository interface {
 	// CountRecent counts the account's evaluated transactions with
 	// OccurredAt in [since, until), excluding excludeTransactionID.
 	CountRecent(ctx context.Context, accountID string, since, until time.Time, excludeTransactionID string) (int, error)
+	// TransferNeighbourhood returns transfers with OccurredAt in
+	// [since, until) between accounts at most hops transfers away from the
+	// seeds, in either direction, aggregated per direction. At most limit
+	// edges are returned, so a huge hub cannot stall scoring.
+	TransferNeighbourhood(ctx context.Context, seeds []string, hops int, since, until time.Time, limit int) ([]Transfer, error)
 }
