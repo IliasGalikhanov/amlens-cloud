@@ -38,6 +38,11 @@ async function waitFor(label, check, attempts = 60) {
   throw new Error(`[dev] ${label} did not become ready`);
 }
 
+if (!run('docker', ['info', '--format', '{{.ServerVersion}}']).ok) {
+  console.error('[dev] Docker is not running. Start Docker Desktop and run npm run backend again.');
+  process.exit(1);
+}
+
 ensureContainer('af-pg', ['-p', `${ports.postgres}:5432`, '-e', 'POSTGRES_PASSWORD=dev', 'postgres:17']);
 ensureContainer('af-minio', [
   '-p', `${ports.minio}:9000`, '-p', '9001:9001',

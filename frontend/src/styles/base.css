@@ -83,3 +83,4 @@ a:hover { color: var(--ink); }
 .table-wrap .table tbody tr:last-child td { border-bottom: 0; }
 .table a { color: var(--ink); font-weight: 500; text-decoration: none; }
 .table a:hover { color: var(--accent); text-decoration: underline; }
+.input:disabled, .select:disabled, .textarea:disabled { background: var(--surface-sunk); color: var(--ink-2); border-color: var(--line); cursor: not-allowed; }

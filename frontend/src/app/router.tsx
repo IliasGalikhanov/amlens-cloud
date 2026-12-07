@@ -4,6 +4,8 @@ import { AccountPage } from '../features/accounts/AccountPage.tsx';
 import { AccountsPage } from '../features/accounts/AccountsPage.tsx';
 import { LoginPage } from '../features/auth/LoginPage.tsx';
 import { QueuePage } from '../features/queue/QueuePage.tsx';
+import { RuleEditPage } from '../features/rules/RuleEditPage.tsx';
+import { RulesPage } from '../features/rules/RulesPage.tsx';
 import { TransactionPage } from '../features/transactions/TransactionPage.tsx';
 import { RequireAuth } from '../features/auth/RequireAuth.tsx';
 import { Layout } from './Layout.tsx';
@@ -25,7 +27,9 @@ export const router = createBrowserRouter([
           { path: 'accounts', element: <AccountsPage /> },
           { path: 'accounts/:accountId', element: <AccountPage /> },
           { path: 'transactions/:transactionId', element: <TransactionPage /> },
-          { path: 'rules', element: <Placeholder title="Правила скоринга" /> },
+          { path: 'rules', element: <RulesPage /> },
+          { path: 'rules/new', element: <RuleEditPage /> },
+          { path: 'rules/:ruleId', element: <RuleEditPage /> },
           { path: 'transfers', element: <Placeholder title="Схема переводов" /> },
           { path: '*', element: <NotFound /> },
         ],

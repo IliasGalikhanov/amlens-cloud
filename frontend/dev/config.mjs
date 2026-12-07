@@ -1,6 +1,6 @@
 // Local development settings shared by the dev scripts. Not used in the cloud.
 
-export const ports = { accounts: 18081, transactions: 18091, scoring: 18085, postgres: 55432, minio: 9000 };
+export const ports = { accounts: 18081, transactions: 18091, scoring: 18085, postgres: 15432, minio: 9000 };
 
 export const jwtSecret = process.env.JWT_SECRET ?? 'local-dev-secret-at-least-32-bytes-long';
 export const admin = { email: 'admin@bank.kz', password: 'change-me-please' };

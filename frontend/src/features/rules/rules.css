@@ -1,0 +1,37 @@
+.rules__policy { max-width: 80ch; margin-bottom: var(--space-4); color: var(--ink-2); font-size: var(--text-sm); }
+.rules__policy strong { color: var(--ink); }
+.rules__kind { font-size: var(--text-xs); color: var(--ink-3); margin-top: 2px; }
+.rules__off td { color: var(--ink-3); }
+.rules__off a { color: var(--ink-3); }
+
+.switch { position: relative; display: inline-flex; align-items: center; gap: var(--space-2); cursor: pointer; }
+.switch input { position: absolute; opacity: 0; width: 36px; height: 20px; margin: 0; cursor: pointer; }
+.switch__track {
+  width: 36px; height: 20px; border-radius: 999px; background: var(--line-strong);
+  position: relative; transition: background var(--motion);
+}
+.switch__track::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 2px rgb(16 24 40 / 0.2); transition: transform var(--motion);
+}
+.switch input:checked + .switch__track { background: var(--accent); }
+.switch input:checked + .switch__track::after { transform: translateX(16px); }
+.switch input:focus-visible + .switch__track { outline: 2px solid var(--focus); outline-offset: 2px; }
+.switch input:disabled + .switch__track { opacity: 0.5; }
+
+.rule-form { max-width: 720px; }
+.rule-form__body { display: grid; gap: var(--space-4); margin: 0; border: 0; min-width: 0; }
+.rule-form__params {
+  display: grid; align-items: start; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--space-4);
+  padding: var(--space-4); background: var(--surface-sunk); border-radius: var(--radius);
+}
+.field--wide { grid-column: 1 / -1; }
+.rule-form__preview { font-size: var(--text-sm); color: var(--ink-2); }
+.rule-form__row { display: flex; align-items: flex-start; gap: var(--space-5); flex-wrap: wrap; }
+.rule-form__score { width: 120px; }
+.checkbox { display: inline-flex; align-items: center; gap: var(--space-2); margin-top: 26px; cursor: pointer; }
+.checkbox input { width: 16px; height: 16px; accent-color: var(--accent); }
+.rule-form__saved { color: var(--approve); font-size: var(--text-sm); }
+.rule-form__meta { font-size: var(--text-xs); }
+.rules__readonly { padding: var(--space-2) var(--space-3); background: var(--neutral-wash); border-radius: var(--radius); font-size: var(--text-sm); color: var(--ink-2); }
+.select { appearance: auto; }
