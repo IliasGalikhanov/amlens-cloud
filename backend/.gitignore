@@ -3,3 +3,6 @@
 *.test
 *.out
 .env
+
+# The root .gitignore drops *.sql data dumps; schema migrations are source code.
+!services/*/internal/infra/postgres/migrations/*.sql
