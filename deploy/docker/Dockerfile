@@ -30,6 +30,8 @@ RUN --mount=type=cache,target=/go/pkg/mod \
       -ldflags="-s -w" \
       -o /out/app ./services/${SERVICE}/cmd/${SERVICE}
 
+# The runtime image is pinned by the RUNTIME_IMAGE build-arg above.
+# hadolint ignore=DL3006
 FROM ${RUNTIME_IMAGE}
 ARG SERVICE
 ARG VERSION=dev
