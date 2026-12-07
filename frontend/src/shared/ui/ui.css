@@ -38,3 +38,13 @@
 .page-header__back { font-size: var(--text-sm); }
 .page-header__row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
 .page-header__actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+
+/* Three bars of the risk scale: the console's mark */
+.brand-mark {
+  display: inline-block; flex: none;
+  width: 18px; height: 14px;
+  background:
+    linear-gradient(var(--approve), var(--approve)) 0 100% / 4px 6px no-repeat,
+    linear-gradient(var(--review), var(--review)) 7px 100% / 4px 10px no-repeat,
+    linear-gradient(#E0675F, #E0675F) 14px 100% / 4px 14px no-repeat;
+}

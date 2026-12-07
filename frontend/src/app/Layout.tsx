@@ -1,4 +1,7 @@
 import { NavLink, Outlet } from 'react-router';
+import { useAuth } from '../features/auth/AuthProvider.tsx';
+import { roleLabel } from '../shared/lib/labels.ts';
+import '../shared/ui/ui.css';
 import './Layout.css';
 
 const sections = [
@@ -10,12 +13,13 @@ const sections = [
 
 /** Navigation rail on the left, the current screen on the right. */
 export function Layout() {
+  const { user, signOut } = useAuth();
   return (
     <div className="shell">
       <a className="skip-link" href="#main">К содержимому</a>
       <nav className="rail" aria-label="Разделы">
         <div className="rail__brand">
-          <span className="rail__mark" aria-hidden="true" />
+          <span className="brand-mark" aria-hidden="true" />
           Антифрод
         </div>
         <ul className="rail__nav">
@@ -25,6 +29,13 @@ export function Layout() {
             </li>
           ))}
         </ul>
+        {user && (
+          <div className="rail__footer">
+            <span className="rail__user">{user.email}</span>
+            <span className="rail__role">{roleLabel[user.role]}</span>
+            <button type="button" className="rail__logout" onClick={() => signOut()}>Выйти</button>
+          </div>
+        )}
       </nav>
       <main id="main" className="shell__main">
         <Outlet />
