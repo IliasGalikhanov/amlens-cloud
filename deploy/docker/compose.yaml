@@ -1,0 +1,78 @@
+# Local smoke test of the three service images with PostgreSQL.
+# Run from the repository root:
+#   docker compose -f deploy/docker/compose.yaml up --build -d
+#   curl localhost:8081/readyz  # accounts
+#   curl localhost:8082/readyz  # transactions
+#   curl localhost:8083/readyz  # scoring
+# Dev-only values below; real secrets live in the Kubernetes Secret.
+name: antifraud-local
+
+x-common-env: &common-env
+  JWT_SECRET: local-dev-secret-at-least-32-bytes-long
+  LOG_LEVEL: info
+
+x-service: &service
+  read_only: true
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+  restart: unless-stopped
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: antifraud
+      POSTGRES_PASSWORD: dev
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d antifraud"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  accounts:
+    <<: *service
+    build: &build
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+      args: { SERVICE: accounts }
+    image: antifraud/accounts-service:local
+    environment:
+      <<: *common-env
+      DATABASE_URL: postgres://postgres:dev@postgres:5432/antifraud?sslmode=disable
+      BCRYPT_COST: "10"
+      BOOTSTRAP_ADMIN_EMAIL: admin@bank.kz
+      BOOTSTRAP_ADMIN_PASSWORD: change-me-please
+    ports: ["8081:8080"]
+
+  scoring:
+    <<: *service
+    build:
+      <<: *build
+      args: { SERVICE: scoring }
+    image: antifraud/scoring-service:local
+    environment:
+      <<: *common-env
+      DATABASE_URL: postgres://postgres:dev@postgres:5432/antifraud?sslmode=disable
+    ports: ["8083:8080"]
+
+  transactions:
+    <<: *service
+    build:
+      <<: *build
+      args: { SERVICE: transactions }
+    image: antifraud/transactions-service:local
+    environment:
+      <<: *common-env
+      DATABASE_URL: postgres://postgres:dev@postgres:5432/antifraud?sslmode=disable
+      ACCOUNTS_URL: http://accounts:8080
+      SCORING_URL: http://scoring:8080
+      # No local S3 here: receipts are not tested locally, the service only
+      # logs a WARN "object storage check failed" and keeps working.
+      S3_ENDPOINT: http://s3.invalid:9000
+      S3_USE_SSL: "false"
+      S3_ACCESS_KEY_ID: local-access-key
+      S3_SECRET_ACCESS_KEY: local-secret-key
+    ports: ["8082:8080"]
