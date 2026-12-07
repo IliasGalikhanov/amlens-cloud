@@ -24,7 +24,7 @@ services/
   transactions/      payments, transfers, withdrawals, analyst decisions, cash receipts
   scoring/           fraud rules, risk score and its explanation
 functions/
-  receipt-ocr/       (planned) Cloud Function: Vision OCR of receipts
+  receipt-ocr/       Cloud Function: Vision OCR of receipts (own go.mod, see its README)
 ```
 
 Dependencies point inward: `transport -> app -> domain`, `infra -> domain`.
@@ -235,6 +235,8 @@ returns the stored result even if rules changed in between.
 ```sh
 go vet ./...
 go test -race ./...
+# the Cloud Function is a separate module:
+cd functions/receipt-ocr && go vet ./... && go test ./...
 # repository tests against a real database:
 TEST_DATABASE_URL=postgres://postgres:dev@localhost:55432/postgres go test ./...
 ```
