@@ -17,6 +17,7 @@ type Deps struct {
 	Log          *slog.Logger
 	Probes       *health.Registry
 	Transactions *app.Service
+	Receipts     *app.ReceiptService
 	Tokens       *auth.Tokens
 }
 
@@ -27,11 +28,14 @@ var (
 	readers = []auth.Role{auth.RoleAdmin, auth.RoleAnalyst, auth.RoleService}
 	// Manual decisions are made by people, recorded with their user id.
 	reviewers = []auth.Role{auth.RoleAdmin, auth.RoleAnalyst}
+	// Only the OCR function (a service) reports what it read.
+	ocr = []auth.Role{auth.RoleService}
 )
 
 // NewRouter builds the service's HTTP handler.
 func NewRouter(d Deps) http.Handler {
 	h := &handlers{svc: d.Transactions, log: d.Log}
+	rh := &receiptHandlers{svc: d.Receipts, log: d.Log}
 	need := d.Tokens.Require
 
 	mux := http.NewServeMux()
@@ -42,6 +46,10 @@ func NewRouter(d Deps) http.Handler {
 	mux.HandleFunc("GET /api/v1/transactions/{id}", need(h.get, readers...))
 	mux.HandleFunc("POST /api/v1/transactions/{id}/approve", need(h.approve, reviewers...))
 	mux.HandleFunc("POST /api/v1/transactions/{id}/decline", need(h.decline, reviewers...))
+
+	mux.HandleFunc("POST /api/v1/transactions/{id}/receipts", need(rh.requestUpload, readers...))
+	mux.HandleFunc("GET /api/v1/transactions/{id}/receipt", need(rh.get, readers...))
+	mux.HandleFunc("PUT /api/v1/receipts/{id}/result", need(rh.recordResult, ocr...))
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		httpx.WriteError(w, http.StatusNotFound, "not_found", "route not found")

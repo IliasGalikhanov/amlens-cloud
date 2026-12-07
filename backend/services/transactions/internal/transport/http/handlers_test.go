@@ -33,11 +33,14 @@ func newAPI(t *testing.T) *api {
 		t.Fatal(err)
 	}
 	a := &api{t: t, tokens: tokens, accounts: memory.NewAccounts(), scorer: &memory.Scorer{}}
+	repo := memory.New()
 	a.handler = txhttp.NewRouter(txhttp.Deps{
 		Log:          slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Probes:       health.NewRegistry(time.Second),
-		Transactions: app.NewService(memory.New(), a.accounts, a.scorer, time.UTC),
-		Tokens:       tokens,
+		Transactions: app.NewService(repo, a.accounts, a.scorer, time.UTC),
+		Receipts: app.NewReceiptService(repo, memory.NewReceipts(), memory.Storage{},
+			app.ReceiptConfig{UploadTTL: 15 * time.Minute, DownloadTTL: 5 * time.Minute}),
+		Tokens: tokens,
 	})
 	return a
 }

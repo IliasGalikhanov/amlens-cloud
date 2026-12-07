@@ -29,6 +29,15 @@ func writeError(w http.ResponseWriter, r *http.Request, log *slog.Logger, err er
 		httpx.WriteJSON(w, http.StatusUnprocessableEntity, b)
 	case errors.Is(err, domain.ErrNotFound):
 		httpx.WriteError(w, http.StatusNotFound, "transaction_not_found", "transaction not found")
+	case errors.Is(err, domain.ErrReceiptNotFound):
+		httpx.WriteError(w, http.StatusNotFound, "receipt_not_found", err.Error())
+	case errors.Is(err, domain.ErrReceiptExists):
+		httpx.WriteError(w, http.StatusConflict, "receipt_exists", err.Error())
+	case errors.Is(err, domain.ErrReceiptAlreadyDecided):
+		// The OCR function treats this as "already done" and stops retrying.
+		httpx.WriteError(w, http.StatusConflict, "receipt_already_processed", err.Error())
+	case errors.Is(err, domain.ErrReceiptNotPurchase):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "receipt_not_allowed", err.Error())
 	case errors.Is(err, domain.ErrAlreadyDecided):
 		httpx.WriteError(w, http.StatusConflict, "already_decided", err.Error())
 	case errors.Is(err, app.ErrIdempotencyConflict):

@@ -6,6 +6,7 @@ import (
 	"context"
 	"sort"
 	"sync"
+	"time"
 
 	"github.com/IliasGalikhanov/amlens-cloud/backend/services/transactions/internal/domain"
 )
@@ -154,4 +155,71 @@ func (s *Scorer) Calls() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.calls
+}
+
+// Receipts is an in-memory ReceiptRepository.
+type Receipts struct {
+	mu       sync.Mutex
+	receipts map[domain.ID]domain.Receipt
+}
+
+// NewReceipts returns an empty receipt repository.
+func NewReceipts() *Receipts { return &Receipts{receipts: map[domain.ID]domain.Receipt{}} }
+
+func (r *Receipts) Create(_ context.Context, rc *domain.Receipt) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, x := range r.receipts {
+		if x.TransactionID() == rc.TransactionID() {
+			return domain.ErrReceiptExists
+		}
+	}
+	r.receipts[rc.ID()] = *rc
+	return nil
+}
+
+func (r *Receipts) Get(_ context.Context, id domain.ID) (*domain.Receipt, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	x, ok := r.receipts[id]
+	if !ok {
+		return nil, domain.ErrReceiptNotFound
+	}
+	return &x, nil
+}
+
+func (r *Receipts) GetByTransaction(_ context.Context, txID domain.ID) (*domain.Receipt, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, x := range r.receipts {
+		if x.TransactionID() == txID {
+			return &x, nil
+		}
+	}
+	return nil, domain.ErrReceiptNotFound
+}
+
+func (r *Receipts) Update(_ context.Context, id domain.ID, change func(*domain.Receipt) error) (*domain.Receipt, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	x, ok := r.receipts[id]
+	if !ok {
+		return nil, domain.ErrReceiptNotFound
+	}
+	if err := change(&x); err != nil {
+		return nil, err
+	}
+	r.receipts[id] = x
+	return &x, nil
+}
+
+// Storage is a fake ObjectStorage that returns predictable links.
+type Storage struct{}
+
+func (Storage) PresignUpload(_ context.Context, key, contentType string, ttl time.Duration) (string, error) {
+	return "https://storage.test/raw-uploads/" + key + "?put&ttl=" + ttl.String(), nil
+}
+
+func (Storage) PresignDownload(_ context.Context, key string, ttl time.Duration) (string, error) {
+	return "https://storage.test/raw-uploads/" + key + "?get&ttl=" + ttl.String(), nil
 }

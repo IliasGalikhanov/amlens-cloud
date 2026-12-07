@@ -17,6 +17,7 @@ import (
 	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/health"
 	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/httpserver"
 	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/logger"
+	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/objectstore"
 	pg "github.com/IliasGalikhanov/amlens-cloud/backend/platform/postgres"
 	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/svcclient"
 	"github.com/IliasGalikhanov/amlens-cloud/backend/services/transactions/internal/app"
@@ -44,6 +45,10 @@ type settings struct {
 	ScoringURL      string
 	ScoringTimeout  time.Duration
 	BankTimeZone    *time.Location
+
+	Storage            objectstore.Config
+	ReceiptUploadTTL   time.Duration
+	ReceiptDownloadTTL time.Duration
 }
 
 func loadSettings() (settings, error) {
@@ -67,6 +72,18 @@ func loadSettings() (settings, error) {
 		AccountsTimeout: r.Duration("ACCOUNTS_TIMEOUT", 2*time.Second),
 		ScoringURL:      r.Required("SCORING_URL"),
 		ScoringTimeout:  r.Duration("SCORING_TIMEOUT", 2*time.Second),
+
+		Storage: objectstore.Config{
+			Endpoint:        objectstore.Endpoint(r.String("S3_ENDPOINT", "storage.yandexcloud.net")),
+			Region:          r.String("S3_REGION", "ru-central1"),
+			AccessKeyID:     r.Required("S3_ACCESS_KEY_ID"),
+			SecretAccessKey: r.Required("S3_SECRET_ACCESS_KEY"),
+			UseSSL:          r.String("S3_USE_SSL", "true") == "true",
+			Bucket:          r.String("RECEIPTS_BUCKET", "raw-uploads"),
+			PublicEndpoint:  objectstore.Endpoint(r.String("S3_PUBLIC_ENDPOINT", "")),
+		},
+		ReceiptUploadTTL:   r.Duration("RECEIPT_UPLOAD_TTL", 15*time.Minute),
+		ReceiptDownloadTTL: r.Duration("RECEIPT_DOWNLOAD_TTL", 5*time.Minute),
 	}
 	zone := r.String("BANK_TIME_ZONE", "Asia/Almaty")
 	if s.BankTimeZone, err = time.LoadLocation(zone); err != nil {
@@ -124,11 +141,25 @@ func run() error {
 	accountsClient := accounts.New(svcclient.New(cfg.AccountsURL, serviceToken, cfg.AccountsTimeout))
 	scoringClient := scoring.New(svcclient.New(cfg.ScoringURL, serviceToken, cfg.ScoringTimeout))
 
+	store, err := objectstore.New(cfg.Storage)
+	if err != nil {
+		return err
+	}
+	// Signing links needs no network, so a storage problem must not stop
+	// the service; report it once so a wrong key or bucket is noticed.
+	if err := store.Ping(startCtx); err != nil {
+		log.Warn("object storage check failed", slog.String("bucket", cfg.Storage.Bucket), slog.Any("error", err))
+	}
+
+	txRepo := postgres.NewRepository(pool)
 	router := txhttp.NewRouter(txhttp.Deps{
 		Log:          log,
 		Probes:       probes,
-		Transactions: app.NewService(postgres.NewRepository(pool), accountsClient, scoringClient, cfg.BankTimeZone),
-		Tokens:       tokens,
+		Transactions: app.NewService(txRepo, accountsClient, scoringClient, cfg.BankTimeZone),
+		Receipts: app.NewReceiptService(txRepo, postgres.NewReceipts(pool), store, app.ReceiptConfig{
+			UploadTTL: cfg.ReceiptUploadTTL, DownloadTTL: cfg.ReceiptDownloadTTL,
+		}),
+		Tokens: tokens,
 	})
 
 	err = httpserver.Run(ctx, httpserver.Config{

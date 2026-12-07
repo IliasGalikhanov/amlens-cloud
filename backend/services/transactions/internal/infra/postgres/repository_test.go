@@ -175,3 +175,47 @@ func TestRiskFieldsRoundTrip(t *testing.T) {
 		t.Fatal("unscored transaction has a score")
 	}
 }
+
+func TestReceiptsRoundTrip(t *testing.T) {
+	repo := newRepo(t)
+	receipts := postgres.NewReceipts(repo.Pool())
+	ctx := context.Background()
+
+	tx := purchase(t, domain.NewID(), "1500", "")
+	if err := repo.Add(ctx, tx, day, noDecision); err != nil {
+		t.Fatal(err)
+	}
+	rc, err := domain.NewReceipt(domain.NewID(), tx, "image/jpeg", time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := receipts.Create(ctx, rc); err != nil {
+		t.Fatal(err)
+	}
+	again, _ := domain.NewReceipt(domain.NewID(), tx, "image/jpeg", time.Now())
+	if err := receipts.Create(ctx, again); !errors.Is(err, domain.ErrReceiptExists) {
+		t.Fatalf("second receipt: %v", err)
+	}
+
+	got, err := receipts.GetByTransaction(ctx, tx.ID())
+	if err != nil || got.Status() != domain.ReceiptAwaitingUpload || got.Extracted().HasTotal || !got.ProcessedAt().IsZero() {
+		t.Fatalf("awaiting: %v %+v", err, got)
+	}
+
+	total, _ := domain.ParseMoney("1499", domain.KZT)
+	issued := tx.CreatedAt().Add(-time.Minute)
+	updated, err := receipts.Update(ctx, rc.ID(), func(r *domain.Receipt) error {
+		return r.Verify(r.ObjectKey(), domain.ReceiptData{Total: total, HasTotal: true, IssuedAt: issued,
+			FiscalSign: "0123456789", SellerBIN: "900101300017", MerchantName: "MAGNUM"}, tx, time.Now())
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ = receipts.Get(ctx, rc.ID())
+	d := got.Extracted()
+	if got.Status() != domain.ReceiptMismatch || got.Mismatches()[0] != domain.MismatchAmount ||
+		d.Total != total || !d.IssuedAt.Equal(issued.Truncate(time.Microsecond)) || d.SellerBIN != "900101300017" ||
+		!got.ProcessedAt().Equal(updated.ProcessedAt()) {
+		t.Fatalf("after verify: %+v %+v", got, d)
+	}
+}

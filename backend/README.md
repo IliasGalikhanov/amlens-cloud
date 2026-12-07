@@ -12,6 +12,7 @@ platform/            shared code with no business logic
   auth/              JWT issue/verify, role middleware, service tokens
   postgres/          pool, migrations with advisory lock
   svcclient/         REST calls between services: token, request id, retries
+  objectstore/       presigned links to private S3 objects (Yandex Object Storage, any S3)
 services/
   accounts/          clients, accounts, sign-in
     cmd/accounts/    entry point
@@ -20,7 +21,7 @@ services/
       app/           use cases, one file per action
       infra/         adapters: PostgreSQL, external clients
       transport/http routes, handlers, DTOs
-  transactions/      payments, transfers, withdrawals, analyst decisions
+  transactions/      payments, transfers, withdrawals, analyst decisions, cash receipts
   scoring/           fraud rules, risk score and its explanation
 functions/
   receipt-ocr/       (planned) Cloud Function: Vision OCR of receipts
@@ -70,6 +71,13 @@ replicas start at once safely.
 | `SCORING_URL` | required | scoring-service base URL (transactions-service) |
 | `SCORING_TIMEOUT` | `2s` | Timeout of one call to scoring-service |
 | `BANK_TIME_ZONE` | `Asia/Almaty` | Bank day for the daily limit; hours for night rules |
+| `S3_ENDPOINT` | `storage.yandexcloud.net` | Object Storage endpoint (transactions-service) |
+| `S3_REGION` | `ru-central1` | Region used for signing |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | required | Static key of the service account with access to the bucket; from a Secret |
+| `S3_USE_SSL` | `true` | `false` only for a local S3 |
+| `S3_PUBLIC_ENDPOINT` | empty | Host to put in links if clients reach storage by another name |
+| `RECEIPTS_BUCKET` | `raw-uploads` | Private bucket for receipt files |
+| `RECEIPT_UPLOAD_TTL`, `RECEIPT_DOWNLOAD_TTL` | `15m`, `5m` | Lifetime of signed links |
 | `REVIEW_THRESHOLD`, `DECLINE_THRESHOLD` | `40`, `80` | Risk score that sends to review / declines (scoring-service) |
 
 ## Endpoints common to every service
@@ -153,6 +161,44 @@ transaction once, with its decision:
 
 The same `Idempotency-Key` for the same account returns the original
 transaction; with a different body it is 409 `idempotency_conflict`.
+
+## Cash receipts
+
+A purchase can be confirmed with a photo or scan of its cash receipt. Files
+never pass through the service: it signs short-lived links to one exact
+object in the private `raw-uploads` bucket.
+
+1. `POST /api/v1/transactions/{id}/receipts` with `{"content_type": "image/jpeg"}`
+   (jpeg, png or pdf) returns `upload.url`. The client sends
+   `PUT <url>` with the same `Content-Type` and the file within 15 minutes.
+   The object key is `receipts/{transaction_id}/{receipt_id}-{random}.{ext}`.
+2. The storage trigger starts the OCR Cloud Function. It reads the receipt
+   and reports what it found with `PUT /api/v1/receipts/{id}/result`
+   (service token): `object_key`, `readable`, `total`, `currency`,
+   `issued_at`, `fiscal_sign`, `seller_bin`, `merchant_name`.
+3. transactions-service compares the receipt with the transaction and stores
+   the verdict: `verified`, `mismatch` (with codes `amount_mismatch`,
+   `currency_mismatch`, `date_mismatch` (more than 24 h apart),
+   `fiscal_sign_missing`, `seller_bin_invalid`) or `unreadable`.
+4. `GET /api/v1/transactions/{id}/receipt` shows the verdict and, once the
+   file was processed, a 5-minute `download_url`.
+
+After `unreadable` (or before the first file arrives) the client may ask for a
+new link; it gets a new object key, and a late result for the old file is
+rejected. A second result for the same receipt is 409
+`receipt_already_processed`, which the function treats as done.
+
+| Method and path | Access |
+|---|---|
+| `POST /api/v1/transactions/{id}/receipts` | all roles |
+| `GET /api/v1/transactions/{id}/receipt` | all roles |
+| `PUT /api/v1/receipts/{id}/result` | service |
+
+Needed from the infrastructure: buckets `raw-uploads` and `processed-data`
+without public access; a service account with a static access key that can
+write `raw-uploads` (transactions-service signs with it); a lifecycle rule for
+old receipts; CORS on `raw-uploads` allowing `PUT` from the frontend origin
+when the browser uploads directly.
 
 ## scoring-service API
 
