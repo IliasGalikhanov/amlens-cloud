@@ -125,3 +125,58 @@ jobs:
             ${{ env.REGISTRY }}/${{ matrix.service }}-service:latest
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+  # ---------------------------------------------------------------- stage 3
+  deploy:
+    name: Deploy to Kubernetes
+    needs: build
+    # The cluster API is private (no public IP). Use a self-hosted runner
+    # inside the VPC by setting DEPLOY_RUNNER, e.g. "self-hosted".
+    runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - name: Install yc CLI
+        run: |
+          curl -sSL https://storage.yandexcloud.net/yandexcloud-yc/install.sh | bash -s -- -i "$HOME/yc" -n
+          echo "$HOME/yc/bin" >> "$GITHUB_PATH"
+
+      - name: Get cluster credentials
+        env:
+          YC_SA_KEY: ${{ secrets.YC_CI_SA_KEY_JSON }}
+        run: |
+          printf '%s' "$YC_SA_KEY" > "$RUNNER_TEMP/key.json"
+          yc config set service-account-key "$RUNNER_TEMP/key.json"
+          yc config set folder-id "${{ vars.YC_FOLDER_ID }}"
+          # --internal for the private endpoint, --external if a public one is enabled
+          yc managed-kubernetes cluster get-credentials \
+            --id "${{ vars.K8S_CLUSTER_ID }}" "--${{ vars.K8S_ENDPOINT || 'internal' }}" --force
+          rm -f "$RUNNER_TEMP/key.json"
+          kubectl version
+          kubectl -n "$K8S_NAMESPACE" get deployments
+
+      - name: Rolling update to ${{ github.sha }}
+        run: |
+          for svc in accounts transactions scoring; do
+            kubectl -n "$K8S_NAMESPACE" set image "deployment/${svc}-service" \
+              "app=${REGISTRY}/${svc}-service:${GITHUB_SHA}"
+            kubectl -n "$K8S_NAMESPACE" annotate "deployment/${svc}-service" --overwrite \
+              kubernetes.io/change-cause="CI ${GITHUB_SHA} (${GITHUB_ACTOR})"
+          done
+
+      - name: Wait for rollout
+        run: |
+          for svc in accounts transactions scoring; do
+            kubectl -n "$K8S_NAMESPACE" rollout status "deployment/${svc}-service" --timeout=180s
+          done
+          kubectl -n "$K8S_NAMESPACE" get pods -o wide
+
+      - name: Roll back on failure
+        if: failure()
+        run: |
+          for svc in accounts transactions scoring; do
+            kubectl -n "$K8S_NAMESPACE" rollout undo "deployment/${svc}-service" || true
+          done
