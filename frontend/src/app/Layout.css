@@ -54,3 +54,5 @@
   .rail__logout { margin: 0; }
   .shell__main { padding: var(--space-4); }
 }
+.rail__count { min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--neutral-wash); color: var(--ink-2); font-size: var(--text-xs); line-height: 20px; text-align: center; }
+.rail__link.active .rail__count { background: var(--surface); }

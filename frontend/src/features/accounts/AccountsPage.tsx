@@ -107,7 +107,7 @@ export function AccountsPage() {
 /** The backend matches the IIN exactly, so the filter applies once all 12 digits are in. */
 function IinFilter({ value, onChange }: { value: string; onChange: (iin: string) => void }) {
   const [draft, setDraft] = useState(value);
-  useEffect(() => setDraft(value), [value]);
+  useEffect(() => { setDraft(value); }, [value]);
 
   const partial = draft.length > 0 && draft.length < 12;
   return (

@@ -1,0 +1,7 @@
+.parties { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-4); margin: 0; }
+.party dt { font-size: var(--text-xs); color: var(--ink-3); margin-bottom: 2px; }
+.party dd { margin: 0; display: grid; gap: 2px; }
+.party__line { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.party__name { font-weight: 500; color: var(--ink); text-decoration: none; }
+a.party__name:hover { color: var(--accent); text-decoration: underline; }
+.party__number { font-size: var(--text-xs); color: var(--ink-3); }

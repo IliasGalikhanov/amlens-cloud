@@ -1,11 +1,12 @@
 import { NavLink, Outlet } from 'react-router';
 import { useAuth } from '../features/auth/AuthProvider.tsx';
+import { useReviewQueue } from '../features/transactions/queries.ts';
 import { roleLabel } from '../shared/lib/labels.ts';
 import '../shared/ui/ui.css';
 import './Layout.css';
 
 const sections = [
-  { to: '/queue', label: 'Очередь на проверку' },
+  { to: '/queue', label: 'Очередь' },
   { to: '/accounts', label: 'Счета' },
   { to: '/rules', label: 'Правила скоринга' },
   { to: '/transfers', label: 'Схема переводов' },
@@ -14,6 +15,8 @@ const sections = [
 /** Navigation rail on the left, the current screen on the right. */
 export function Layout() {
   const { user, signOut } = useAuth();
+  const queue = useReviewQueue();
+  const waiting = queue.data?.items.length ?? 0;
   return (
     <div className="shell">
       <a className="skip-link" href="#main">К содержимому</a>
@@ -25,7 +28,10 @@ export function Layout() {
         <ul className="rail__nav">
           {sections.map((section) => (
             <li key={section.to}>
-              <NavLink to={section.to} className="rail__link">{section.label}</NavLink>
+              <NavLink to={section.to} className="rail__link">
+                {section.label}
+                {section.to === '/queue' && waiting > 0 && <span className="rail__count" aria-label={`ждут: ${waiting}`}>{waiting}</span>}
+              </NavLink>
             </li>
           ))}
         </ul>

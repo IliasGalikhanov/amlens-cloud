@@ -6,6 +6,13 @@ import { formatMoney } from '../../shared/lib/money.ts';
 import { TransactionStatusBadge } from '../../shared/ui/StatusBadge.tsx';
 import './TransactionsTable.css';
 
+/** One phrase for lists: "Покупка в Magnum", "Перевод на счёт 6ea1fcd0", "Снятие наличных". */
+export function describeTransaction(transaction: Transaction) {
+  if (transaction.kind === 'purchase') return `Покупка в ${transaction.merchant_name ?? 'магазине'}`;
+  if (transaction.kind === 'transfer') return `Перевод на счёт ${shortId(transaction.counterparty_account_id)}`;
+  return transactionKindLabel.withdrawal;
+}
+
 /** What the money was for: the merchant, the receiving account or cash. */
 export function counterpartyText(transaction: Transaction) {
   if (transaction.kind === 'purchase') return transaction.merchant_name ?? '—';

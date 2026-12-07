@@ -3,14 +3,36 @@
 //
 //   npm run seed            only if there are no accounts yet
 //   npm run seed -- --force add another batch anyway
+//   npm run seed -- --review add a few operations for the review queue to existing accounts
 
 import { randomUUID } from 'node:crypto';
 import { admin, analyst, urls } from './config.mjs';
 import { api, withControlDigit } from './lib.mjs';
 
 const force = process.argv.includes('--force');
+const reviewOnly = process.argv.includes('--review');
 
 const { access_token: token } = await api(urls.accounts, 'POST', '/api/v1/auth/login', { body: admin });
+
+if (reviewOnly) {
+  const { items } = await api(urls.accounts, 'GET', '/api/v1/accounts?status=active&limit=50', { token });
+  const kzt = items.filter((account) => account.currency === 'KZT');
+  const merchants = ['Pin-Up Casino', 'Olimp Bet', 'Vulkan Casino', 'Parimatch'];
+  const statuses = {};
+  for (let i = 0; i < Math.min(6, kzt.length); i += 1) {
+    const big = i % 2 === 0;
+    const transaction = await api(urls.transactions, 'POST', '/api/v1/transactions', {
+      token,
+      headers: { 'Idempotency-Key': randomUUID() },
+      body: big
+        ? { account_id: kzt[i].id, kind: 'purchase', amount: `${520000 + i * 13000}.00`, currency: 'KZT', merchant_name: 'Alser' }
+        : { account_id: kzt[i].id, kind: 'purchase', amount: `${12000 + i * 1500}.00`, currency: 'KZT', merchant_name: merchants[i % merchants.length] },
+    });
+    statuses[transaction.status] = (statuses[transaction.status] ?? 0) + 1;
+  }
+  console.log('Added operations by status:', statuses);
+  process.exit(0);
+}
 const existing = await api(urls.accounts, 'GET', '/api/v1/accounts?limit=1', { token });
 if (existing.items.length && !force) {
   console.log('Accounts already exist; run with --force to add another batch.');

@@ -3,21 +3,24 @@ import { AuthProvider } from '../features/auth/AuthProvider.tsx';
 import { AccountPage } from '../features/accounts/AccountPage.tsx';
 import { AccountsPage } from '../features/accounts/AccountsPage.tsx';
 import { LoginPage } from '../features/auth/LoginPage.tsx';
+import { QueuePage } from '../features/queue/QueuePage.tsx';
 import { RequireAuth } from '../features/auth/RequireAuth.tsx';
 import { Layout } from './Layout.tsx';
 import { NotFound } from './NotFound.tsx';
 import { Placeholder } from './Placeholder.tsx';
+import { RouteError } from './RouteError.tsx';
 
 export const router = createBrowserRouter([
   {
     element: <AuthProvider><Outlet /></AuthProvider>,
+    errorElement: <RouteError />,
     children: [
       { path: 'login', element: <LoginPage /> },
       {
         element: <RequireAuth><Layout /></RequireAuth>,
         children: [
           { index: true, element: <Navigate to="/queue" replace /> },
-          { path: 'queue/:transactionId?', element: <Placeholder title="Очередь на проверку" /> },
+          { path: 'queue/:transactionId?', element: <QueuePage /> },
           { path: 'accounts', element: <AccountsPage /> },
           { path: 'accounts/:accountId', element: <AccountPage /> },
           { path: 'transactions/:transactionId', element: <Placeholder title="Операция" /> },
