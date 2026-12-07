@@ -1,0 +1,34 @@
+# Render:  kubectl kustomize deploy/k8s
+# Apply:   kubectl apply -k deploy/k8s   (create antifraud-secrets first, see secret.example.yaml)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: antifraud
+
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - accounts/deployment.yaml
+  - accounts/service.yaml
+  - accounts/hpa.yaml
+  - transactions/deployment.yaml
+  - transactions/service.yaml
+  - transactions/hpa.yaml
+  - scoring/deployment.yaml
+  - scoring/service.yaml
+  - scoring/hpa.yaml
+  - pdb.yaml
+  - ingress.yaml
+
+# PARAM (Almas): registry address = Terraform output registry_address
+# (cr.yandex/<registry-id>). CI overrides the tag with the commit SHA:
+#   kustomize edit set image accounts-service=cr.yandex/<id>/accounts-service:${GITHUB_SHA}
+images:
+  - name: accounts-service
+    newName: cr.yandex/PARAM_REGISTRY_ID/accounts-service
+    newTag: latest
+  - name: transactions-service
+    newName: cr.yandex/PARAM_REGISTRY_ID/transactions-service
+    newTag: latest
+  - name: scoring-service
+    newName: cr.yandex/PARAM_REGISTRY_ID/scoring-service
+    newTag: latest
