@@ -144,6 +144,8 @@ jobs:
       group: deploy-production
       cancel-in-progress: false
     steps:
+      - uses: azure/setup-kubectl@v4   # self-hosted runners may not have kubectl
+
       - name: Install yc CLI
         run: |
           curl -sSL https://storage.yandexcloud.net/yandexcloud-yc/install.sh | bash -s -- -i "$HOME/yc" -n
@@ -185,3 +187,7 @@ jobs:
           for svc in accounts transactions scoring; do
             kubectl -n "$K8S_NAMESPACE" rollout undo "deployment/${svc}-service" || true
           done
+
+      - name: Remove CI credentials from the runner
+        if: always()
+        run: rm -rf "$HOME/.config/yandex-cloud" "$HOME/.kube/config"
