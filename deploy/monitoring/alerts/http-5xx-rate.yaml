@@ -1,0 +1,20 @@
+# Alert 2: more than 1 % of API requests end with HTTP 5xx for 5 minutes.
+# Source: Application Load Balancer metrics, so it covers every service
+# behind the Ingress. See node-cpu-high.yaml for how alerts are created.
+name: antifraud-http-5xx-rate
+description: Share of HTTP 5xx answers on the public API is above 1 % for 5 minutes
+type: expression
+query: |
+  100 * series_sum("load_balancer.requests_count_per_second"{folderId="<FOLDER_ID>", service="application-load-balancer", load_balancer="<ALB_ID>", code="5*"})
+    / series_sum("load_balancer.requests_count_per_second"{folderId="<FOLDER_ID>", service="application-load-balancer", load_balancer="<ALB_ID>"})
+evaluation:
+  window: 5m
+  aggregation: avg
+thresholds:
+  warning: "> 0.5"
+  alarm: "> 1"
+no_data: ok             # no traffic -> no errors
+notification:
+  channel: antifraud-team-email
+  notify_on: [alarm, warning, ok]
+  repeat: 10m
