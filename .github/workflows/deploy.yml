@@ -1,0 +1,209 @@
+# CI/CD for the anti-fraud services in Yandex Cloud.
+#
+#   1. Test & Lint    - every push and pull request: Go vet/tests, Terraform
+#                       fmt/validate, Dockerfile lint, K8s manifest schema check.
+#   2. Build & Push   - push to main: build 3 images, push them to Yandex
+#                       Container Registry tagged with the commit SHA.
+#   3. Deploy         - push to main: kubectl set image + rollout status
+#                       (Rolling Update with maxUnavailable 0, no downtime).
+#
+# Stages 2 and 3 run only after the repository variable YC_REGISTRY_ID is
+# set, so the pipeline stays green until the cloud side is ready.
+# All required secrets and variables are listed in deploy/README.md.
+name: Deploy
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: cr.yandex/${{ vars.YC_REGISTRY_ID }}
+  K8S_NAMESPACE: ${{ vars.K8S_NAMESPACE || 'antifraud' }}
+
+jobs:
+  # ---------------------------------------------------------------- stage 1
+  test:
+    name: Test & Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - name: Go vet
+        working-directory: backend
+        run: go vet ./...
+
+      - name: Go tests
+        working-directory: backend
+        run: go test -race -count=1 ./...
+
+      - name: Go vet and tests (receipt-ocr function)
+        if: hashFiles('backend/functions/receipt-ocr/go.mod') != ''
+        working-directory: backend/functions/receipt-ocr
+        run: |
+          go vet ./...
+          go test -count=1 ./...
+
+      # Cloud Function package (entry point index.Handler): Terraform of
+      # role 1 deploys this ZIP. Kept as a build artifact of every run.
+      - name: Package receipt-ocr function
+        if: hashFiles('backend/functions/receipt-ocr/go.mod') != ''
+        working-directory: backend/functions/receipt-ocr
+        run: |
+          zip -qr "$RUNNER_TEMP/receipt-ocr-${GITHUB_SHA}.zip" . -x '*_test.go' 'README.md'
+          sha256sum "$RUNNER_TEMP/receipt-ocr-${GITHUB_SHA}.zip"
+
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('backend/functions/receipt-ocr/go.mod') != ''
+        with:
+          name: receipt-ocr-function
+          path: ${{ runner.temp }}/receipt-ocr-*.zip
+          retention-days: 14
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "~1.11"
+
+      - name: Terraform fmt
+        if: hashFiles('terraform/**/*.tf') != ''
+        run: terraform fmt -check -recursive -diff terraform
+
+      - name: Terraform validate (dev, prod)
+        if: hashFiles('terraform/**/*.tf') != ''
+        run: |
+          for env in dev prod; do
+            echo "::group::terraform validate $env"
+            terraform -chdir=terraform/environments/$env init -backend=false -input=false
+            terraform -chdir=terraform/environments/$env validate
+            echo "::endgroup::"
+          done
+
+      - name: Terraform fmt and validate (deploy/monitoring)
+        run: |
+          terraform fmt -check -recursive -diff deploy/monitoring/terraform
+          terraform -chdir=deploy/monitoring/terraform init -backend=false -input=false
+          terraform -chdir=deploy/monitoring/terraform validate
+
+      - name: Dockerfile lint (hadolint)
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: deploy/docker/Dockerfile
+          failure-threshold: error
+
+      - name: Kubernetes manifests schema check (kubeconform)
+        run: |
+          curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz \
+            | tar xz -C /usr/local/bin kubeconform
+          kubectl kustomize deploy/k8s > /tmp/rendered.yaml
+          kubeconform -strict -summary -kubernetes-version 1.33.0 /tmp/rendered.yaml
+          kubeconform -strict -summary -kubernetes-version 1.33.0 deploy/k8s/secret.example.yaml
+
+  # ---------------------------------------------------------------- stage 2
+  build:
+    name: Build & Push (${{ matrix.service }})
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.YC_REGISTRY_ID != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: true
+      matrix:
+        service: [accounts, transactions, scoring]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      # Authorized key (JSON) of the CI service account with the
+      # container-registry.images.pusher role. Never a personal account key.
+      - name: Log in to Yandex Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: cr.yandex
+          username: json_key
+          password: ${{ secrets.YC_CI_SA_KEY_JSON }}
+
+      - name: Build and push ${{ matrix.service }}-service
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/docker/Dockerfile
+          build-args: |
+            SERVICE=${{ matrix.service }}
+            VERSION=${{ github.sha }}
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ matrix.service }}-service:${{ github.sha }}
+            ${{ env.REGISTRY }}/${{ matrix.service }}-service:latest
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+  # ---------------------------------------------------------------- stage 3
+  deploy:
+    name: Deploy to Kubernetes
+    needs: build
+    # The cluster API is private (no public IP). Use a self-hosted runner
+    # inside the VPC by setting DEPLOY_RUNNER, e.g. "self-hosted".
+    runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - uses: azure/setup-kubectl@v4   # self-hosted runners may not have kubectl
+
+      - name: Install yc CLI
+        run: |
+          curl -sSL https://storage.yandexcloud.net/yandexcloud-yc/install.sh | bash -s -- -i "$HOME/yc" -n
+          echo "$HOME/yc/bin" >> "$GITHUB_PATH"
+
+      - name: Get cluster credentials
+        env:
+          YC_SA_KEY: ${{ secrets.YC_CI_SA_KEY_JSON }}
+        run: |
+          printf '%s' "$YC_SA_KEY" > "$RUNNER_TEMP/key.json"
+          yc config set service-account-key "$RUNNER_TEMP/key.json"
+          yc config set folder-id "${{ vars.YC_FOLDER_ID }}"
+          # --internal for the private endpoint, --external if a public one is enabled
+          yc managed-kubernetes cluster get-credentials \
+            --id "${{ vars.K8S_CLUSTER_ID }}" "--${{ vars.K8S_ENDPOINT || 'internal' }}" --force
+          rm -f "$RUNNER_TEMP/key.json"
+          kubectl version
+          kubectl -n "$K8S_NAMESPACE" get deployments
+
+      - name: Rolling update to ${{ github.sha }}
+        run: |
+          for svc in accounts transactions scoring; do
+            kubectl -n "$K8S_NAMESPACE" set image "deployment/${svc}-service" \
+              "app=${REGISTRY}/${svc}-service:${GITHUB_SHA}"
+            kubectl -n "$K8S_NAMESPACE" annotate "deployment/${svc}-service" --overwrite \
+              kubernetes.io/change-cause="CI ${GITHUB_SHA} (${GITHUB_ACTOR})"
+          done
+
+      - name: Wait for rollout
+        run: |
+          for svc in accounts transactions scoring; do
+            kubectl -n "$K8S_NAMESPACE" rollout status "deployment/${svc}-service" --timeout=180s
+          done
+          kubectl -n "$K8S_NAMESPACE" get pods -o wide
+
+      - name: Roll back on failure
+        if: failure()
+        run: |
+          for svc in accounts transactions scoring; do
+            kubectl -n "$K8S_NAMESPACE" rollout undo "deployment/${svc}-service" || true
+          done
+
+      - name: Remove CI credentials from the runner
+        if: always()
+        run: rm -rf "$HOME/.config/yandex-cloud" "$HOME/.kube/config"

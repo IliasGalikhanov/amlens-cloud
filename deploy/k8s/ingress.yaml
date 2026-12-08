@@ -1,0 +1,60 @@
+# Public entry point: Yandex Application Load Balancer created by the
+# ALB Ingress controller, TLS certificate from Certificate Manager.
+# Only /api/v1/... is routed; /metrics, /healthz and /readyz stay private.
+#
+# PARAM values (from Almas / Terraform outputs) are replaced in
+# kustomization.yaml patches or by CI; see deploy/README.md.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: antifraud-api
+  labels:
+    app.kubernetes.io/part-of: antifraud
+  annotations:
+    ingress.alb.yc.io/group-name: antifraud
+    ingress.alb.yc.io/subnets: PARAM_ALB_SUBNET_IDS              # comma-separated, one per zone
+    ingress.alb.yc.io/security-groups: PARAM_ALB_SECURITY_GROUP_ID  # 80/443 from the internet only
+    ingress.alb.yc.io/external-ipv4-address: PARAM_ALB_IPV4      # reserved address or "auto"
+    ingress.alb.yc.io/request-timeout: 30s
+spec:
+  ingressClassName: alb
+  tls:
+    - hosts: [PARAM_API_DOMAIN]
+      secretName: yc-certmgr-cert-id-PARAM_CERTIFICATE_ID
+  rules:
+    - host: PARAM_API_DOMAIN
+      http:
+        paths:
+          - path: /api/v1/auth
+            pathType: Prefix
+            backend: &accounts
+              service:
+                name: accounts-service
+                port: { name: http }
+          - path: /api/v1/users
+            pathType: Prefix
+            backend: *accounts
+          - path: /api/v1/accounts
+            pathType: Prefix
+            backend: *accounts
+          - path: /api/v1/transactions
+            pathType: Prefix
+            backend: &transactions
+              service:
+                name: transactions-service
+                port: { name: http }
+          - path: /api/v1/receipts
+            pathType: Prefix
+            backend: *transactions
+          - path: /api/v1/rules
+            pathType: Prefix
+            backend: &scoring
+              service:
+                name: scoring-service
+                port: { name: http }
+          - path: /api/v1/policy
+            pathType: Prefix
+            backend: *scoring
+          - path: /api/v1/evaluations
+            pathType: Prefix
+            backend: *scoring

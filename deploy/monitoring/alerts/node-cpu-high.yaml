@@ -1,0 +1,22 @@
+# Alert 1: CPU of a Kubernetes node above 80 % for 3 minutes.
+#
+# Yandex Monitoring alerts have no Terraform resource in provider 0.253,
+# so they are created in the console (Monitoring -> Alerts -> Create) or
+# through the Monitoring API from this description. Steps: deploy/README.md.
+name: antifraud-node-cpu-high
+description: CPU of a K8s worker node is above 80 % for 3 minutes
+type: threshold
+query: |
+  "cpu_usage"{folderId="<FOLDER_ID>", service="compute", resource_type="vm"}
+evaluation:
+  window: 3m            # "Evaluation window"
+  aggregation: avg      # "Aggregation function": average over the window
+  per_series: true      # one alert state per node (resource_id)
+thresholds:
+  warning: "> 70"
+  alarm: "> 80"
+no_data: no_data        # node removed -> not an alarm
+notification:
+  channel: antifraud-team-email   # Monitoring -> Notification channels (email of the team)
+  notify_on: [alarm, warning, ok]
+  repeat: 10m
