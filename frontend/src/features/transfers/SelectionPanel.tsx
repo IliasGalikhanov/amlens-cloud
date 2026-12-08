@@ -1,11 +1,13 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import type { Account, Transaction } from '../../shared/api/types.ts';
-import { PersonCard } from './person/PersonCard.tsx';
+import type { Account, Transaction, TransactionStatus } from '../../shared/api/types.ts';
 import { formatShortDateTime, plural, shortId } from '../../shared/lib/format.ts';
 import { formatMoney } from '../../shared/lib/money.ts';
 import { AccountStatusBadge, TransactionStatusBadge } from '../../shared/ui/StatusBadge.tsx';
+import { groupTitle, loopPath, loopsCount, loopTitle } from './loopNames.ts';
+import { PersonCard } from './person/PersonCard.tsx';
 import type { Selection } from './TransferCanvas.tsx';
-import type { TransferGraph } from './transferGraph.ts';
+import type { Ring, RingGroup, TransferGraph } from './transferGraph.ts';
 
 interface Props {
   maxLength: number;
@@ -19,103 +21,156 @@ interface Props {
   onSelect: (selection: Selection) => void;
 }
 
-const name = (accounts: Map<string, Account>, id: string) => accounts.get(id)?.holder_name ?? shortId(id);
-const shortName = (accounts: Map<string, Account>, id: string) => accounts.get(id)?.holder_name.split(' ')[0] ?? shortId(id);
-const RINGS_SHOWN = 12;
+const fullName = (accounts: Map<string, Account>, id: string) => accounts.get(id)?.holder_name ?? shortId(id);
+const firstName = (accounts: Map<string, Account>, id: string) => accounts.get(id)?.holder_name.split(' ')[0] ?? shortId(id);
+/** "Жанны К." would need declension; the short form "Жанна К." reads fine after "вокруг". */
+const shortName = (accounts: Map<string, Account>, id: string) => {
+  const [first, last] = (accounts.get(id)?.holder_name ?? shortId(id)).split(' ');
+  return last ? `${first} ${last[0]}.` : first;
+};
+const GROUPS_SHOWN = 10;
 
-/** Right column: what is selected on the canvas, or the list of rings to start from. */
+const worstLabel: Partial<Record<TransactionStatus, string>> = { declined: 'есть отклонённые', review: 'есть на проверке', pending: 'есть на проверке' };
+
+/** Right column: what is selected on the canvas, or the money-cycling groups to start from. */
 export function SelectionPanel({ maxLength, graph, transfers, flowSteps, now, accounts, selection, onSelect }: Props) {
-  const back = selection && (
-    <button type="button" className="button button--quiet transfers__back" onClick={() => onSelect(null)}>Все кольца</button>
+  const panel = (children: ReactNode, back?: Selection) => (
+    <aside className="panel transfers__side" aria-live="polite">
+      <div className="panel__body side">
+        {selection && (
+          <button type="button" className="button button--quiet transfers__back" onClick={() => onSelect(back ?? null)}>
+            {back ? 'Назад к группе' : 'Все группы'}
+          </button>
+        )}
+        {children}
+      </div>
+    </aside>
   );
 
   if (selection?.type === 'account') {
-    return (
-      <aside className="panel transfers__side" aria-live="polite">
-        <div className="panel__body side">
-          {back}
-          <PersonCard id={selection.id} graph={graph} transfers={transfers} accounts={accounts} flowSteps={flowSteps} now={now} onSelect={onSelect} />
-        </div>
-      </aside>
-    );
+    return panel(<PersonCard id={selection.id} graph={graph} transfers={transfers} accounts={accounts} flowSteps={flowSteps} now={now} onSelect={onSelect} />);
   }
 
   if (selection?.type === 'edge') {
     const edge = graph.edges.find((e) => e.id === selection.id);
-    if (!edge) return null;
-    return (
-      <aside className="panel transfers__side" aria-live="polite">
-        <div className="panel__body side">
-          {back}
-          <h2 className="panel__title">{name(accounts, edge.source)} → {name(accounts, edge.target)}</h2>
-          <p className="muted">
-            {edge.count} {plural(edge.count, ['перевод', 'перевода', 'переводов'])} на {formatMoney(edge.total, edge.currency)}
-          </p>
-          <ul className="side__list">
-            {edge.transactions.map((t) => (
-              <li key={t.id}>
-                <Link to={`/transactions/${t.id}`}>{formatMoney(t.amount.amount, t.amount.currency)}</Link>
-                <span className="muted">{formatShortDateTime(t.created_at)}</span>
-                <TransactionStatusBadge status={t.status} />
-              </li>
-            ))}
-          </ul>
-        </div>
-      </aside>
+    if (!edge) return panel(<p className="muted">Перевода нет в выбранном периоде.</p>);
+    return panel(
+      <>
+        <h2 className="panel__title">{fullName(accounts, edge.source)} → {fullName(accounts, edge.target)}</h2>
+        <p className="muted">{edge.count} {plural(edge.count, ['перевод', 'перевода', 'переводов'])} на {formatMoney(edge.total, edge.currency)}</p>
+        <ul className="side__list">
+          {edge.transactions.map((t) => (
+            <li key={t.id}>
+              <Link to={`/transactions/${t.id}`}>{formatMoney(t.amount.amount, t.amount.currency)}</Link>
+              <span className="muted">{formatShortDateTime(t.created_at)}</span>
+              <TransactionStatusBadge status={t.status} />
+            </li>
+          ))}
+        </ul>
+      </>,
     );
   }
 
   const ring = selection?.type === 'ring' ? graph.rings.find((r) => r.index === selection.index) : undefined;
   if (ring) {
-    return (
-      <aside className="panel transfers__side" aria-live="polite">
-        <div className="panel__body side">
-          {back}
-          <h2 className="panel__title">Кольцо {ring.index}</h2>
-          <p className="muted">
-            {ring.members.length} {plural(ring.members.length, ['счёт', 'счёта', 'счетов'])},{' '}
-            {ring.transfers} {plural(ring.transfers, ['перевод', 'перевода', 'переводов'])} внутри на {formatMoney(ring.total, ring.currency)}
-          </p>
-          <ol className="side__list side__loop">
-            {[...ring.members, ring.members[0]].map((id, k) => (
-              <li key={`${id}-${k}`}>
-                <button type="button" className="side__link" onClick={() => onSelect({ type: 'account', id })}>{name(accounts, id)}</button>
-                {k < ring.members.length && accounts.get(id) && accounts.get(id)!.status !== 'active' && <AccountStatusBadge status={accounts.get(id)!.status} />}
-              </li>
-            ))}
-          </ol>
-          <p className="side__hint">Деньги идут сверху вниз и возвращаются к первому счёту.</p>
+    return panel(
+      <>
+        <div>
+          <p className="side__kicker">{loopTitle(ring)}</p>
+          <h2 className="panel__title">{loopPath(ring, (id) => firstName(accounts, id))}</h2>
         </div>
-      </aside>
+        <p className="muted">{ring.transfers} {plural(ring.transfers, ['перевод', 'перевода', 'переводов'])} по кругу на {formatMoney(ring.total, ring.currency)}</p>
+        <ol className="side__list side__loop">
+          {[...ring.members, ring.members[0]].map((id, k) => (
+            <li key={`${id}-${k}`}>
+              <button type="button" className="side__link" onClick={() => onSelect({ type: 'account', id })}>{fullName(accounts, id)}</button>
+              {k < ring.members.length && accounts.get(id) && accounts.get(id)!.status !== 'active' && <AccountStatusBadge status={accounts.get(id)!.status} />}
+            </li>
+          ))}
+        </ol>
+        <p className="side__hint">Деньги идут сверху вниз и возвращаются к первому.</p>
+      </>,
+      { type: 'group', index: ring.group },
     );
   }
 
+  const group = selection?.type === 'group' ? graph.groups.find((g) => g.index === selection.index) : undefined;
+  if (group) {
+    const loops = group.loops.map((index) => graph.rings[index - 1]).filter(Boolean);
+    return panel(
+      <>
+        <div>
+          <p className="side__kicker">{loopsCount(loops.length)}, {group.members.length} {plural(group.members.length, ['счёт', 'счёта', 'счетов'])}</p>
+          <h2 className="panel__title">{groupTitle(group, (id) => shortName(accounts, id))}</h2>
+        </div>
+        <p className="muted">По кругам прошло {formatMoney(group.total, group.currency)}{worstLabel[group.worst] ? `, ${worstLabel[group.worst]}` : ''}.</p>
+        <ul className="side__members">
+          {group.members.map((id) => (
+            <li key={id}><button type="button" className="chip" onClick={() => onSelect({ type: 'account', id })}>{firstName(accounts, id)}</button></li>
+          ))}
+        </ul>
+        <LoopList loops={loops} accounts={accounts} onSelect={onSelect} />
+      </>,
+    );
+  }
+
+  return panel(
+    <>
+      <h2 className="panel__title">Круговые схемы</h2>
+      {graph.groups.length === 0 ? (
+        <p className="muted">За этот период деньги ни разу не вернулись к отправителю за {maxLength} {plural(maxLength, ['перевод', 'перевода', 'переводов'])} или меньше.</p>
+      ) : (
+        <ul className="side__rings">
+          {graph.groups.slice(0, GROUPS_SHOWN).map((g) => <GroupCard key={g.index} group={g} graph={graph} accounts={accounts} onSelect={onSelect} />)}
+        </ul>
+      )}
+      {graph.groups.length > GROUPS_SHOWN && <p className="side__hint">Показаны {GROUPS_SHOWN} групп с наибольшей суммой из {graph.groups.length}.</p>}
+      <p className="side__hint">Группа — круги переводов с общими участниками. Нажмите на человека или стрелку на схеме, чтобы увидеть подробности.</p>
+    </>,
+  );
+}
+
+function GroupCard({ group, graph, accounts, onSelect }: { group: RingGroup; graph: TransferGraph; accounts: Map<string, Account>; onSelect: (s: Selection) => void }) {
+  const loops = group.loops.map((index) => graph.rings[index - 1]).filter(Boolean);
+  const mutual = loops.filter((r) => r.members.length === 2).length;
   return (
-    <aside className="panel transfers__side">
-      <div className="panel__body side">
-        <h2 className="panel__title">Кольца</h2>
-        {graph.rings.length === 0 ? (
-          <p className="muted">За этот период деньги ни разу не вернулись к отправителю за {maxLength} {plural(maxLength, ['перевод', 'перевода', 'переводов'])} или меньше.</p>
-        ) : (
+    <li>
+      <button type="button" className={`ring-card ring-card--${group.worst}`} onClick={() => onSelect({ type: 'group', index: group.index })}>
+        <span className="ring-card__title">{groupTitle(group, (id) => shortName(accounts, id))}</span>
+        <span className="ring-card__names">{group.members.map((id) => firstName(accounts, id)).join(', ')}</span>
+        <span className="ring-card__meta">
+          <span>{loopsCount(loops.length)}{mutual ? `, из них встречных ${mutual}` : ''}</span>
+          <strong>{formatMoney(group.total, group.currency)}</strong>
+        </span>
+        {worstLabel[group.worst] && <span className={`ring-card__flag ring-card__flag--${group.worst}`}>{worstLabel[group.worst]}</span>}
+      </button>
+    </li>
+  );
+}
+
+function LoopList({ loops, accounts, onSelect }: { loops: Ring[]; accounts: Map<string, Account>; onSelect: (s: Selection) => void }) {
+  // Back-and-forth pairs first, then circles from the shortest.
+  const kinds = [...new Set([...loops].sort((a, b) => a.members.length - b.members.length).map(loopTitle))];
+  return (
+    <>
+      {kinds.map((kind) => (
+        <section key={kind} className="side__loops">
+          <h3 className="side__subtitle">{kind}</h3>
           <ul className="side__rings">
-            {graph.rings.slice(0, RINGS_SHOWN).map((r) => (
+            {loops.filter((r) => loopTitle(r) === kind).map((r) => (
               <li key={r.index}>
                 <button type="button" className="ring-card" onClick={() => onSelect({ type: 'ring', index: r.index })}>
-                  <span className="ring-card__title">Кольцо {r.index}</span>
-                  <span className="ring-card__names">{[...r.members, r.members[0]].map((id) => shortName(accounts, id)).join(' → ')}</span>
-                  <span className="muted">
-                    {r.transfers} {plural(r.transfers, ['перевод', 'перевода', 'переводов'])}, {formatMoney(r.total, r.currency)}
+                  <span className="ring-card__names">{loopPath(r, (id) => firstName(accounts, id))}</span>
+                  <span className="ring-card__meta">
+                    <span>{r.transfers} {plural(r.transfers, ['перевод', 'перевода', 'переводов'])}</span>
+                    <strong>{formatMoney(r.total, r.currency)}</strong>
                   </span>
                 </button>
               </li>
             ))}
           </ul>
-        )}
-        {graph.rings.length > RINGS_SHOWN && (
-          <p className="side__hint">Показаны {RINGS_SHOWN} колец с наибольшей суммой из {graph.rings.length}{graph.ringsCapped ? '+' : ''}.</p>
-        )}
-        <p className="side__hint">Нажмите на счёт или стрелку на схеме, чтобы увидеть переводы.</p>
-      </div>
-    </aside>
+        </section>
+      ))}
+    </>
   );
 }

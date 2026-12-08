@@ -11,6 +11,7 @@ import { profileSummary } from '../../accounts/profile/profileStats.ts';
 import { useAllTransactions } from '../../transactions/queries.ts';
 import type { Selection } from '../TransferCanvas.tsx';
 import type { TransferGraph } from '../transferGraph.ts';
+import { loopPath, loopTitle } from '../loopNames.ts';
 import { initials, personCounterparties, personFlows, personSummary, recentTransfers } from './personStats.ts';
 import '../../../shared/ui/charts/charts.css';
 import './person.css';
@@ -43,6 +44,7 @@ export function PersonCard({ id, graph, transfers, accounts, flowSteps, now, onS
   const all = useAllTransactions();
   const risk = useMemo(() => profileSummary((all.data?.items ?? []).filter((t) => t.account_id === id)), [all.data, id]);
 
+  const group = node && node.rings.length > 0 ? graph.groups.find((g) => g.index === graph.rings[node.rings[0] - 1]?.group) : undefined;
   const widest = Math.max(1, ...partners.map((p) => Math.max(p.sent, p.received)));
   const currency = summary.currency || account?.currency || 'KZT';
   const netNegative = summary.net.startsWith('-');
@@ -94,7 +96,7 @@ export function PersonCard({ id, graph, transfers, accounts, flowSteps, now, onS
 
       {node && node.rings.length > 0 && (
         <section className="person__section">
-          <h3>Входит в {node.rings.length} {plural(node.rings.length, ['кольцо', 'кольца', 'колец'])}</h3>
+          <h3>Участвует в {node.rings.length} {plural(node.rings.length, ['круге', 'кругах', 'кругах'])} переводов</h3>
           <ul className="person__rings">
             {node.rings.slice(0, 4).map((index) => {
               const ring = graph.rings.find((r) => r.index === index);
@@ -102,8 +104,8 @@ export function PersonCard({ id, graph, transfers, accounts, flowSteps, now, onS
               return (
                 <li key={index}>
                   <button type="button" className="person__ring" onClick={() => onSelect({ type: 'ring', index })}>
-                    <span className="person__ring-title">Кольцо {index}</span>
-                    <span className="person__ring-path">{[...ring.members, ring.members[0]].map((m) => (accounts.get(m)?.holder_name.split(' ')[0] ?? shortId(m))).join(' → ')}</span>
+                    <span className="person__ring-title">{loopTitle(ring)}</span>
+                    <span className="person__ring-path">{loopPath(ring, (m) => accounts.get(m)?.holder_name.split(' ')[0] ?? shortId(m))}</span>
                     <span className="muted">{formatMoney(ring.total, ring.currency)}</span>
                   </button>
                 </li>
@@ -111,6 +113,11 @@ export function PersonCard({ id, graph, transfers, accounts, flowSteps, now, onS
             })}
           </ul>
           {node.rings.length > 4 && <p className="person__hint">и ещё {node.rings.length - 4}: все видны на схеме вокруг человека</p>}
+          {group && (
+            <button type="button" className="button button--quiet person__group" onClick={() => onSelect({ type: 'group', index: group.index })}>
+              Вся группа вокруг {group.hub === id ? 'этого человека' : (accounts.get(group.hub)?.holder_name ?? shortId(group.hub))}
+            </button>
+          )}
         </section>
       )}
 

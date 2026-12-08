@@ -45,7 +45,7 @@ test('a loop becomes a ring with its members, transfers and volume', () => {
   ]);
   assert.equal(graph.rings.length, 1);
   assert.deepEqual(graph.rings[0], {
-    index: 1, members: ['A', 'B', 'C'], edges: ['A>B', 'B>C', 'C>A'], transfers: 3, total: '885.00', currency: 'KZT',
+    index: 1, members: ['A', 'B', 'C'], edges: ['A>B', 'B>C', 'C>A'], group: 1, transfers: 3, total: '885.00', currency: 'KZT',
   });
   assert.equal(graph.nodes.find((x) => x.id === 'D').ring, null);
   const only = ringsOnly(graph);
@@ -106,4 +106,22 @@ test('accounts trading with a ring sit just outside it, apart from everyone', as
   for (let i = 0; i < points.length; i += 1) for (let j = i + 1; j < points.length; j += 1) {
     assert.ok(Math.hypot(points[i].x - points[j].x, points[i].y - points[j].y) >= 60, 'no two accounts on top of each other');
   }
+});
+
+test('overlapping loops form one group named after the account that moved the most', async () => {
+  const { loopPath, loopTitle } = await import('./loopNames.ts');
+  const graph = buildTransferGraph([
+    transfer('A', 'B', '500'), transfer('B', 'A', '500'),                   // A ⇄ B
+    transfer('B', 'C', '10'), transfer('C', 'B', '10'),                     // B ⇄ C, shares B
+    transfer('X', 'Y', '1'), transfer('Y', 'Z', '1'), transfer('Z', 'X', '1'), // separate circle
+  ]);
+  assert.equal(graph.groups.length, 2);
+  assert.deepEqual(graph.groups[0].loops.length, 2);
+  assert.equal(graph.groups[0].hub, 'B', 'B moved 1020');
+  assert.equal(graph.groups[0].total, '1020.00');
+  assert.equal(graph.rings.find((r) => r.members.join() === 'X,Y,Z').group, 2);
+  assert.equal(loopTitle({ members: ['A', 'B'] }), 'Встречные переводы');
+  assert.equal(loopTitle({ members: ['A', 'B', 'C', 'D'] }), 'Круг из 4 счетов');
+  assert.equal(loopPath({ members: ['A', 'B'] }, (id) => id), 'A ⇄ B');
+  assert.equal(loopPath({ members: ['X', 'Y', 'Z'] }, (id) => id), 'X → Y → Z → X');
 });

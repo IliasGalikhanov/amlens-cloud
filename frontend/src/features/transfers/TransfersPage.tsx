@@ -3,6 +3,7 @@ import { plural } from '../../shared/lib/format.ts';
 import { EmptyState, ErrorNotice, Loading } from '../../shared/ui/Notice.tsx';
 import { PageHeader } from '../../shared/ui/PageHeader.tsx';
 import { useRules } from '../rules/queries.ts';
+import { loopsCount } from './loopNames.ts';
 import { SelectionPanel } from './SelectionPanel.tsx';
 import { TransferCanvas, type Selection } from './TransferCanvas.tsx';
 import { atLeast, buildTransferGraph, DEFAULT_MAX_CYCLE, inPeriod, neighbourhood, ringsOnly, type Period } from './transferGraph.ts';
@@ -69,8 +70,8 @@ export function TransfersPage() {
     <>
       <PageHeader title="Схема переводов" />
       <p className="transfers__intro">
-        Счета и переводы между ними. Кольцо — круг переводов, которым деньги вернулись к отправителю
-        не больше чем за {maxLength} {plural(maxLength, ['шаг', 'шага', 'шагов'])}, как его ищет правило скоринга.
+        Люди и переводы между ними. Круг — деньги вернулись к отправителю не больше чем за {maxLength}{' '}
+        {plural(maxLength, ['шаг', 'шага', 'шагов'])}, как их ищет правило скоринга; круги с общими участниками собраны в группы.
         Нажмите на человека, чтобы увидеть его окружение и подробности.
       </p>
 
@@ -104,7 +105,7 @@ export function TransfersPage() {
         ) : (
           <label className="checkbox transfers__only">
             <input type="checkbox" checked={onlyRings} onChange={(e) => { setOnlyRings(e.target.checked); setSelection(null); }} />
-            Только кольца
+            Только круговые схемы
           </label>
         )}
         </div>
@@ -117,7 +118,7 @@ export function TransfersPage() {
       )}
 
       {!loading && !error && view.graph.nodes.length === 0 && (
-        <EmptyState title={onlyRings ? 'Колец за этот период нет' : 'Переводов за этот период нет'}>
+        <EmptyState title={onlyRings ? 'Круговых переводов за этот период нет' : 'Переводов за этот период нет'}>
           {period !== 'all' && <button type="button" className="button button--quiet" onClick={() => setPeriod('all')}>Показать за всё время</button>}
         </EmptyState>
       )}
@@ -132,7 +133,7 @@ export function TransfersPage() {
             <Legend />
             <p className="transfers__stats">
               {view.graph.nodes.length} {plural(view.graph.nodes.length, ['счёт', 'счёта', 'счетов'])},{' '}
-              {view.graph.rings.length} {plural(view.graph.rings.length, ['кольцо', 'кольца', 'колец'])}
+              {view.graph.groups.length} {plural(view.graph.groups.length, ['группа', 'группы', 'групп'])}, {loopsCount(view.graph.rings.length)}
             </p>
           </div>
           <SelectionPanel
@@ -149,12 +150,11 @@ export function TransfersPage() {
 function Legend() {
   return (
     <ul className="legend" aria-label="Обозначения">
-      <li><span className="legend__line" />переводы одобрены</li>
-      <li><span className="legend__line legend__line--review" />есть на проверке</li>
-      <li><span className="legend__line legend__line--declined" />есть отклонённые</li>
-      <li><span className="legend__node legend__node--review" />обводка — худший статус человека</li>
-      <li><span className="legend__node legend__node--inactive" />счёт заблокирован</li>
-      <li>размер — сколько денег прошло, толщина — сумма переводов</li>
+      <li><span className="legend__dot" />человек, размер — сколько денег прошло</li>
+      <li><span className="legend__dot legend__dot--review" />есть переводы на проверке</li>
+      <li><span className="legend__dot legend__dot--declined" />есть отклонённые</li>
+      <li><span className="legend__dot legend__dot--group" />участник круговой схемы</li>
+      <li><span className="legend__flow" />бегущие точки — куда идут деньги</li>
     </ul>
   );
 }

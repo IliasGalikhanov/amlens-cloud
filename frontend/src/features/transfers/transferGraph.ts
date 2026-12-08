@@ -43,15 +43,35 @@ export interface Ring {
   members: string[];
   /** The edges of the loop, in the same order. */
   edges: string[];
+  /** The group of overlapping loops this one belongs to. */
+  group: number;
   transfers: number;
   total: string;
   currency: string;
+}
+
+/**
+ * Loops that share accounts, taken together: one money-cycling scheme as an
+ * analyst sees it. Named after its hub, the account that moved the most money.
+ */
+export interface RingGroup {
+  index: number;
+  hub: string;
+  /** Biggest volume first. */
+  members: string[];
+  /** Indices of the loops in the group. */
+  loops: number[];
+  /** Money on the edges the loops use, each edge counted once. */
+  total: string;
+  currency: string;
+  worst: TransactionStatus;
 }
 
 export interface TransferGraph {
   nodes: TransferNode[];
   edges: TransferEdge[];
   rings: Ring[];
+  groups: RingGroup[];
   /** More loops existed than were kept. */
   ringsCapped: boolean;
 }
@@ -112,6 +132,7 @@ export function buildTransferGraph(transactions: Transaction[], maxLength = DEFA
         index: 0,
         members,
         edges: ringEdges.map((e) => e.id),
+        group: 0,
         transfers: ringEdges.reduce((sum, e) => sum + e.count, 0),
         total: sumAmounts(ringEdges.map((e) => e.total)),
         currency: ringEdges[0]?.currency ?? '',
@@ -128,7 +149,39 @@ export function buildTransferGraph(transactions: Transaction[], maxLength = DEFA
     }
   }
 
-  return { nodes: [...nodes.values()], edges: [...edges.values()], rings, ringsCapped: capped };
+  const loopGroups = groupLoops(rings, nodes, edges);
+  return { nodes: [...nodes.values()], edges: [...edges.values()], rings, groups: loopGroups, ringsCapped: capped };
+}
+
+/** Joins loops that share an account; groups are numbered by money, largest first. */
+function groupLoops(rings: Ring[], nodes: Map<string, TransferNode>, edges: Map<string, TransferEdge>): RingGroup[] {
+  const parent = new Map<string, string>();
+  const find = (id: string): string => {
+    const p = parent.get(id) ?? id;
+    if (p === id) return id;
+    const root = find(p);
+    parent.set(id, root);
+    return root;
+  };
+  for (const ring of rings) for (const id of ring.members.slice(1)) parent.set(find(id), find(ring.members[0]));
+
+  const byRoot = new Map<string, Ring[]>();
+  for (const ring of rings) byRoot.set(find(ring.members[0]), [...(byRoot.get(find(ring.members[0])) ?? []), ring]);
+
+  const groups = [...byRoot.values()].map((loops) => {
+    const members = [...new Set(loops.flatMap((r) => r.members))]
+      .sort((a, b) => nodes.get(b)!.volume - nodes.get(a)!.volume || a.localeCompare(b));
+    const used = [...new Set(loops.flatMap((r) => r.edges))].map((id) => edges.get(id)!);
+    const worst = used.reduce<TransactionStatus>((w, e) => (severity[e.status] > severity[w] ? e.status : w), 'approved');
+    return {
+      index: 0, hub: members[0], members, loops: loops.map((r) => r.index),
+      total: sumAmounts(used.map((e) => e.total)), currency: used[0]?.currency ?? '', worst,
+    };
+  }).sort((a, b) => compareTotals(b.total, a.total) || a.hub.localeCompare(b.hub))
+    .map((group, k) => ({ ...group, index: k + 1 }));
+
+  for (const group of groups) for (const index of group.loops) rings[index - 1].group = group.index;
+  return groups;
 }
 
 const compareTotals = (a: string, b: string) => Number(a) - Number(b);
@@ -225,6 +278,7 @@ export function ringsOnly(graph: TransferGraph): TransferGraph {
     nodes: graph.nodes.filter((n) => inRing.has(n.id)),
     edges: graph.edges.filter((e) => ringEdges.has(e.id)),
     rings: graph.rings,
+    groups: graph.groups,
     ringsCapped: graph.ringsCapped,
   };
 }
@@ -259,6 +313,7 @@ export function neighbourhood(graph: TransferGraph, centre: string, hops: 1 | 2)
     edges: graph.edges.filter((e) => inside(e.source) && inside(e.target)
       && Math.min(distance.get(e.source)!, distance.get(e.target)!) < hops),
     rings: graph.rings.filter((r) => r.members.every(inside)),
+    groups: graph.groups.filter((g) => g.loops.some((index) => graph.rings[index - 1].members.every(inside))),
     ringsCapped: graph.ringsCapped,
     distance,
   };

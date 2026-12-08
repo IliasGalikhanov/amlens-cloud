@@ -45,7 +45,7 @@ export function OverviewPage() {
       outcomes: outcomes(inRange),
       spark: sparkline(items, now),
       explained: scoredWithHits(inRange, RULE_SAMPLE),
-      rings: buildTransferGraph(inRange).rings,
+      loops: buildTransferGraph(inRange),
       // A rhythm needs several weeks; the heatmap always looks at the last 30 days.
       heat: heatmap(within(items, now - rangeLength.month, now + 1)),
     };
@@ -78,7 +78,7 @@ export function OverviewPage() {
             <OutcomeDonut totals={view.outcomes} />
             <ScoreChart bins={view.scores} policy={policy.data} />
             <RulesChart rules={rules} sample={view.explained.length} loading={evaluations.isPending && view.explained.length > 0} />
-            <RingsCard rings={view.rings} accounts={accounts.data} />
+            <RingsCard graph={view.loops} accounts={accounts.data} />
             <ActivityHeatmap cells={view.heat} days={30} />
           </div>
           {all.data?.capped && (
