@@ -1,0 +1,5 @@
+# Receipt processing infrastructure
+
+The environment creates this module only when `receipts` is configured. Supply a local ZIP or a versioned Object Storage package and its SHA-256, runtime, entry point, memory and timeout. Local ZIP contents or a new object hash trigger a new function version. Use an immutable object key in a private artifact bucket readable by the deployment principal. The runtime uses its own service account. An Object Storage trigger invokes it for object creations matching the receipt prefix and optional suffix.
+
+Provide every service-required VPC zone, an agreed PostgreSQL runtime user and a Lockbox password reference. Terraform adds the receipt identity's role for only that secret. Standard environment names are configurable. Use `extra_environment` only for non-secret values. Set `use_vision` after confirming the OCR API, model and charge. The actual package, schema and application behavior are tracked in the [Backend & Serverless handoff](../../../docs/cloud-coordination.md#backend--serverless-handoff).
