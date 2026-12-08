@@ -1,0 +1,7 @@
+# Local Terraform state and real variable values never go to git.
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+terraform.tfvars
+*.auto.tfvars
