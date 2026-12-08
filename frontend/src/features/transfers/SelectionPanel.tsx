@@ -7,6 +7,7 @@ import type { Selection } from './TransferCanvas.tsx';
 import type { TransferGraph } from './transferGraph.ts';
 
 interface Props {
+  maxLength: number;
   graph: TransferGraph;
   accounts: Map<string, Account>;
   selection: Selection;
@@ -14,9 +15,11 @@ interface Props {
 }
 
 const name = (accounts: Map<string, Account>, id: string) => accounts.get(id)?.holder_name ?? shortId(id);
+const shortName = (accounts: Map<string, Account>, id: string) => accounts.get(id)?.holder_name.split(' ')[0] ?? shortId(id);
+const RINGS_SHOWN = 12;
 
 /** Right column: what is selected on the canvas, or the list of rings to start from. */
-export function SelectionPanel({ graph, accounts, selection, onSelect }: Props) {
+export function SelectionPanel({ maxLength, graph, accounts, selection, onSelect }: Props) {
   const back = selection && (
     <button type="button" className="button button--quiet transfers__back" onClick={() => onSelect(null)}>Все кольца</button>
   );
@@ -35,10 +38,17 @@ export function SelectionPanel({ graph, accounts, selection, onSelect }: Props) 
             {account && <p className="mono side__number">{formatAccountNumber(account.number)}</p>}
           </div>
           {account && account.status !== 'active' && <AccountStatusBadge status={account.status} />}
-          {node?.ring && (
-            <button type="button" className="side__ring" onClick={() => onSelect({ type: 'ring', index: node.ring! })}>
-              Входит в кольцо {node.ring}
-            </button>
+          {node && node.rings.length > 0 && (
+            <p className="side__rings-of">
+              {node.rings.length === 1 ? 'Входит в кольцо ' : 'Входит в кольца '}
+              {node.rings.slice(0, 8).map((index, k) => (
+                <span key={index}>
+                  {k > 0 && ', '}
+                  <button type="button" className="side__ring" onClick={() => onSelect({ type: 'ring', index })}>{index}</button>
+                </span>
+              ))}
+              {node.rings.length > 8 && ` и ещё ${node.rings.length - 8}`}
+            </p>
           )}
           <Flows title="Отправил" edges={out} other={(e) => e.target} accounts={accounts} onSelect={onSelect} />
           <Flows title="Получил" edges={incoming} other={(e) => e.source} accounts={accounts} onSelect={onSelect} />
@@ -84,14 +94,15 @@ export function SelectionPanel({ graph, accounts, selection, onSelect }: Props) 
             {ring.members.length} {plural(ring.members.length, ['счёт', 'счёта', 'счетов'])},{' '}
             {ring.transfers} {plural(ring.transfers, ['перевод', 'перевода', 'переводов'])} внутри на {formatMoney(ring.total, ring.currency)}
           </p>
-          <ul className="side__list">
-            {ring.members.map((id) => (
-              <li key={id}>
+          <ol className="side__list side__loop">
+            {[...ring.members, ring.members[0]].map((id, k) => (
+              <li key={`${id}-${k}`}>
                 <button type="button" className="side__link" onClick={() => onSelect({ type: 'account', id })}>{name(accounts, id)}</button>
-                {accounts.get(id)?.status !== 'active' && accounts.get(id) && <AccountStatusBadge status={accounts.get(id)!.status} />}
+                {k < ring.members.length && accounts.get(id) && accounts.get(id)!.status !== 'active' && <AccountStatusBadge status={accounts.get(id)!.status} />}
               </li>
             ))}
-          </ul>
+          </ol>
+          <p className="side__hint">Деньги идут сверху вниз и возвращаются к первому счёту.</p>
         </div>
       </aside>
     );
@@ -102,14 +113,14 @@ export function SelectionPanel({ graph, accounts, selection, onSelect }: Props) 
       <div className="panel__body side">
         <h2 className="panel__title">Кольца</h2>
         {graph.rings.length === 0 ? (
-          <p className="muted">За этот период деньги ни разу не вернулись к отправителю.</p>
+          <p className="muted">За этот период деньги ни разу не вернулись к отправителю за {maxLength} {plural(maxLength, ['перевод', 'перевода', 'переводов'])} или меньше.</p>
         ) : (
           <ul className="side__rings">
-            {graph.rings.map((r) => (
+            {graph.rings.slice(0, RINGS_SHOWN).map((r) => (
               <li key={r.index}>
                 <button type="button" className="ring-card" onClick={() => onSelect({ type: 'ring', index: r.index })}>
                   <span className="ring-card__title">Кольцо {r.index}</span>
-                  <span className="ring-card__names">{r.members.map((id) => name(accounts, id)).join(', ')}</span>
+                  <span className="ring-card__names">{[...r.members, r.members[0]].map((id) => shortName(accounts, id)).join(' → ')}</span>
                   <span className="muted">
                     {r.transfers} {plural(r.transfers, ['перевод', 'перевода', 'переводов'])}, {formatMoney(r.total, r.currency)}
                   </span>
@@ -117,6 +128,9 @@ export function SelectionPanel({ graph, accounts, selection, onSelect }: Props) 
               </li>
             ))}
           </ul>
+        )}
+        {graph.rings.length > RINGS_SHOWN && (
+          <p className="side__hint">Показаны {RINGS_SHOWN} колец с наибольшей суммой из {graph.rings.length}{graph.ringsCapped ? '+' : ''}.</p>
         )}
         <p className="side__hint">Нажмите на счёт или стрелку на схеме, чтобы увидеть переводы.</p>
       </div>

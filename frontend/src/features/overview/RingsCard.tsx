@@ -27,7 +27,7 @@ export function RingsCard({ rings, accounts }: { rings: Ring[]; accounts: Map<st
                   {ring.members.slice(0, 6).map((id) => <span key={id} />)}
                 </span>
                 <span className="ring-row__text">
-                  <span className="ring-row__names">{ring.members.map(name).join(', ')}</span>
+                  <span className="ring-row__names">{[...ring.members, ring.members[0]].map(name).join(' → ')}</span>
                   <span className="muted">
                     {ring.members.length} {plural(ring.members.length, ['счёт', 'счёта', 'счетов'])},{' '}
                     {ring.transfers} {plural(ring.transfers, ['перевод', 'перевода', 'переводов'])}

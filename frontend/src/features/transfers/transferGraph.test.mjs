@@ -44,7 +44,9 @@ test('a loop becomes a ring with its members, transfers and volume', () => {
     transfer('C', 'D', '5.00'), transfer('E', 'F', '1.00'),
   ]);
   assert.equal(graph.rings.length, 1);
-  assert.deepEqual(graph.rings[0], { index: 1, members: ['A', 'B', 'C'], transfers: 3, total: '885.00', currency: 'KZT' });
+  assert.deepEqual(graph.rings[0], {
+    index: 1, members: ['A', 'B', 'C'], edges: ['A>B', 'B>C', 'C>A'], transfers: 3, total: '885.00', currency: 'KZT',
+  });
   assert.equal(graph.nodes.find((x) => x.id === 'D').ring, null);
   const only = ringsOnly(graph);
   assert.deepEqual(only.nodes.map((x) => x.id).sort(), ['A', 'B', 'C']);
@@ -73,4 +75,15 @@ test('layout puts ring accounts on a circle in the order money moves', async () 
   const radii = ['A', 'B', 'C'].map((id) => Math.hypot(positions.get(id).x - centre.x, positions.get(id).y - centre.y));
   assert.ok(Math.max(...radii) - Math.min(...radii) < 2, 'ring members are equally far from the centre');
   assert.deepEqual(layoutTransfers(graph), positions, 'same graph, same picture');
+});
+
+test('rings are short loops like transfer_cycle sees them, an account can be in several', () => {
+  const graph = buildTransferGraph([
+    transfer('A', 'B', '10'), transfer('B', 'A', '20'),                       // 2-step loop
+    transfer('B', 'C', '5'), transfer('C', 'D', '5'), transfer('D', 'E', '5'), transfer('E', 'B', '5'), // 4 steps
+    transfer('C', 'X', '1'), transfer('X', 'Y', '1'), transfer('Y', 'Z', '1'), transfer('Z', 'W', '1'), transfer('W', 'C', '1'), // 5 steps
+  ]);
+  assert.deepEqual(graph.rings.map((r) => r.members.join('')), ['AB', 'BCDE'], 'the 5-step loop is longer than 4');
+  assert.deepEqual(graph.nodes.find((n) => n.id === 'B').rings, [1, 2]);
+  assert.equal(buildTransferGraph(graph.edges.flatMap((e) => e.transactions), 5).rings.length, 3);
 });

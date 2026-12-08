@@ -12,8 +12,8 @@ function sideFor(angle: number): LabelSide {
 }
 
 /**
- * Fixed positions instead of a force simulation: each ring is drawn as a circle
- * with its accounts in the order the money moves, so a loop looks like a loop.
+ * Fixed positions instead of a force simulation: accounts in rings are drawn on
+ * circles in the order the money moves, so a loop looks like a loop.
  * Accounts outside rings form their own small circles per connected group.
  * The result is the same on every load, so analysts can find things again.
  */
@@ -29,7 +29,26 @@ export function layoutTransfers(graph: TransferGraph): Map<string, Point> {
     neighbours.get(edge.target)!.add(edge.source);
   }
 
-  const groups: string[][] = graph.rings.map((ring) => flowOrder(ring.members, out));
+  // Rings that share accounts are drawn on one circle.
+  const parent = new Map<string, string>();
+  const find = (id: string): string => {
+    const p = parent.get(id) ?? id;
+    if (p === id) return id;
+    const root = find(p);
+    parent.set(id, root);
+    return root;
+  };
+  for (const ring of graph.rings) {
+    for (const id of ring.members.slice(1)) parent.set(find(id), find(ring.members[0]));
+  }
+  const ringGroups = new Map<string, string[]>();
+  for (const id of new Set(graph.rings.flatMap((r) => r.members))) {
+    const root = find(id);
+    ringGroups.set(root, [...(ringGroups.get(root) ?? []), id]);
+  }
+  const groups: string[][] = [...ringGroups.values()]
+    .sort((a, b) => b.length - a.length)
+    .map((members) => flowOrder(members, out));
 
   const placed = new Set(groups.flat());
   for (const node of graph.nodes) {

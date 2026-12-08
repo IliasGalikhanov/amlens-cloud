@@ -50,6 +50,15 @@ const accounts = (await api(urls.accounts, 'GET', '/api/v1/accounts?status=activ
   .filter((account) => account.currency === 'KZT');
 if (accounts.length < 3) throw new Error('Run npm run seed first: need active KZT accounts.');
 
+// People send money to the same one or two people again and again; strangers are rare.
+// Ring accounts from the seed are left out, so the loops on the graph are the planted ones.
+const ringNames = /Ерлан|Асель|Тимур|Мадина|Сергей Ли|Алия|Данияр|Гульнар|Руслан/;
+const ordinary = accounts.filter((a) => !ringNames.test(a.holder_name));
+const usual = new Map(ordinary.map((a) => {
+  const others = ordinary.filter((o) => o.id !== a.id);
+  return [a.id, [pick(others), pick(others)]];
+}));
+
 const statuses = {};
 const decided = [];
 for (let i = 0; i < count; i += 1) {
@@ -59,10 +68,11 @@ for (let i = 0; i < count; i += 1) {
   if (roll < 0.62) body = { kind: 'purchase', amount: money(800, 60000), merchant_name: pick(shops) };
   else if (roll < 0.72) body = { kind: 'purchase', amount: money(5000, 90000), merchant_name: pick(risky) };
   else if (roll < 0.8) body = { kind: 'purchase', amount: money(500000, 1500000), merchant_name: pick(shops) };
-  else if (roll < 0.92) {
-    const other = pick(accounts.filter((a) => a.id !== account.id));
+  else if (roll < 0.92 && usual.has(account.id)) {
+    const other = Math.random() < 0.9 ? pick(usual.get(account.id)) : pick(ordinary.filter((a) => a.id !== account.id));
     body = { kind: 'transfer', amount: money(2000, 150000), counterparty_account_id: other.id };
   } else body = { kind: 'withdrawal', amount: money(5000, 200000) };
+  body ??= { kind: 'purchase', amount: money(800, 60000), merchant_name: pick(shops) };
 
   const transaction = await api(urls.transactions, 'POST', '/api/v1/transactions', {
     token, headers: { 'Idempotency-Key': randomUUID() },

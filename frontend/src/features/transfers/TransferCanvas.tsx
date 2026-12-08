@@ -29,14 +29,10 @@ function elements(graph: TransferGraph, accounts: Map<string, Account>): Element
   const positions = layoutTransfers(graph);
   const maxCount = Math.max(1, ...graph.edges.map((e) => e.count));
   return [
-    ...graph.rings.map((ring) => ({
-      data: { id: `ring-${ring.index}`, label: `Кольцо ${ring.index}` },
-      classes: 'ring',
-    })),
     ...graph.nodes.map((node) => {
       const account = accounts.get(node.id);
       return {
-        data: { id: node.id, label: shortName(account, node.id), parent: node.ring ? `ring-${node.ring}` : undefined },
+        data: { id: node.id, label: shortName(account, node.id) },
         position: positions.get(node.id),
         classes: [
           node.ring ? 'in-ring' : '',
@@ -72,7 +68,7 @@ export function TransferCanvas({ graph, accounts, selection, onSelect }: Props) 
       container: container.current,
       elements: elements(graph, accounts),
       minZoom: 0.2,
-      maxZoom: 3,
+      maxZoom: 1.8,
       wheelSensitivity: 0.3,
       style: [
         { selector: 'node', style: {
@@ -85,12 +81,6 @@ export function TransferCanvas({ graph, accounts, selection, onSelect }: Props) 
         { selector: 'node.label-right', style: { 'text-valign': 'center', 'text-halign': 'right', 'text-margin-x': 6, 'text-margin-y': 0 } },
         { selector: 'node.in-ring', style: { 'border-color': accent, 'background-color': token('--accent-wash') } },
         { selector: 'node.inactive', style: { 'border-style': 'dashed', color: ink3 } },
-        { selector: 'node.ring', style: {
-          shape: 'round-rectangle', 'background-color': token('--accent-wash'), 'background-opacity': 0.45,
-          'border-width': 1, 'border-color': accent, 'border-style': 'dashed', padding: '18px',
-          label: 'data(label)', 'text-valign': 'top', 'text-halign': 'center', 'text-margin-y': -4,
-          'font-size': 11, 'font-weight': 600, color: accent,
-        } },
         { selector: 'edge', style: {
           width: 'data(width)', 'line-color': line, 'target-arrow-color': line, 'target-arrow-shape': 'triangle',
           'arrow-scale': 0.8, 'curve-style': 'bezier', label: 'data(label)', 'font-size': 9, color: ink3,
@@ -98,6 +88,10 @@ export function TransferCanvas({ graph, accounts, selection, onSelect }: Props) 
         } },
         { selector: 'edge.review', style: { 'line-color': review, 'target-arrow-color': review } },
         { selector: 'edge.declined', style: { 'line-color': decline, 'target-arrow-color': decline, 'line-style': 'dashed' } },
+        // A chosen ring: its loop drawn in the accent, everything else steps back.
+        { selector: '.faded', style: { opacity: 0.15 } },
+        { selector: 'edge.loop', style: { 'line-color': accent, 'target-arrow-color': accent, width: 3, 'z-index': 10, 'line-style': 'solid' } },
+        { selector: 'node.loop', style: { 'border-color': accent, 'border-width': 3, 'background-color': token('--accent-wash') } },
         { selector: ':selected', style: { 'overlay-color': accent, 'overlay-opacity': 0.12, 'overlay-padding': 6 } },
         { selector: 'node:selected', style: { 'border-color': ink, 'border-width': 3 } },
         { selector: 'edge:selected', style: { 'line-color': ink, 'target-arrow-color': ink } },
@@ -105,11 +99,7 @@ export function TransferCanvas({ graph, accounts, selection, onSelect }: Props) 
       layout: { name: 'preset', fit: true, padding: 40 },
     });
 
-    instance.on('tap', 'node', (event) => {
-      const target = event.target;
-      if (target.hasClass('ring')) select.current({ type: 'ring', index: Number(String(target.id()).slice(5)) });
-      else select.current({ type: 'account', id: target.id() });
-    });
+    instance.on('tap', 'node', (event) => select.current({ type: 'account', id: event.target.id() }));
     instance.on('tap', 'edge', (event) => select.current({ type: 'edge', id: event.target.id() }));
     instance.on('tap', (event) => { if (event.target === instance) select.current(null); });
     cy.current = instance;
@@ -120,12 +110,21 @@ export function TransferCanvas({ graph, accounts, selection, onSelect }: Props) 
   useEffect(() => {
     const instance = cy.current;
     if (!instance) return;
-    instance.elements().unselect();
+    instance.elements().unselect().removeClass('faded loop');
     if (!selection) return;
-    const id = selection.type === 'ring' ? `ring-${selection.index}` : selection.id;
-    const element = instance.getElementById(id);
+    let element;
+    if (selection.type === 'ring') {
+      const ring = graph.rings.find((r) => r.index === selection.index);
+      if (!ring) return;
+      const ids = new Set([...ring.members, ...ring.edges]);
+      element = instance.elements().filter((e) => ids.has(e.id()));
+      element.addClass('loop');
+      instance.elements().difference(element).addClass('faded');
+    } else {
+      element = instance.getElementById(selection.id);
+      if (element.nonempty()) element.select();
+    }
     if (element.nonempty()) {
-      element.select();
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       // A ring is brought close enough to read; an account or an arrow is just centred.
       const view = selection.type === 'ring' ? { fit: { eles: element, padding: 60 } } : { center: { eles: element } };

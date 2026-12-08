@@ -4,9 +4,9 @@ import { sumAmounts } from '../../shared/lib/money.ts';
 /**
  * The money-movement graph built from transfers: accounts are nodes, all
  * transfers from one account to another are one directed edge. A ring is a
- * strongly connected group of at least two accounts: inside it money can go
- * round and come back. That is what the transfer_cycle and fraud_ring rules
- * of scoring-service look for.
+ * short loop A -> B -> ... -> A of at most `maxLength` transfers: money that
+ * comes back to the sender, as the transfer_cycle rule of scoring-service sees it.
+ * An account can sit in several rings.
  */
 
 export interface TransferEdge {
@@ -24,15 +24,21 @@ export interface TransferEdge {
 
 export interface TransferNode {
   id: string;
+  /** The first (largest) ring the account is in, or null. */
   ring: number | null;
+  /** Every ring the account is in. */
+  rings: number[];
   sent: number;
   received: number;
 }
 
 export interface Ring {
-  /** 1-based number for people. */
+  /** 1-based number for people; rings are numbered by money moved, largest first. */
   index: number;
+  /** Accounts in the order money goes round, starting from the smallest id. */
   members: string[];
+  /** The edges of the loop, in the same order. */
+  edges: string[];
   transfers: number;
   total: string;
   currency: string;
@@ -42,11 +48,16 @@ export interface TransferGraph {
   nodes: TransferNode[];
   edges: TransferEdge[];
   rings: Ring[];
+  /** More loops existed than were kept. */
+  ringsCapped: boolean;
 }
+
+export const DEFAULT_MAX_CYCLE = 4;
+const RING_LIMIT = 200;
 
 const severity: Record<TransactionStatus, number> = { approved: 0, pending: 1, review: 2, declined: 3 };
 
-export function buildTransferGraph(transactions: Transaction[]): TransferGraph {
+export function buildTransferGraph(transactions: Transaction[], maxLength = DEFAULT_MAX_CYCLE): TransferGraph {
   const edges = new Map<string, TransferEdge>();
   for (const t of transactions) {
     if (t.kind !== 'transfer' || !t.counterparty_account_id || t.counterparty_account_id === t.account_id) continue;
@@ -65,7 +76,7 @@ export function buildTransferGraph(transactions: Transaction[]): TransferGraph {
   const nodes = new Map<string, TransferNode>();
   const node = (id: string) => {
     let n = nodes.get(id);
-    if (!n) { n = { id, ring: null, sent: 0, received: 0 }; nodes.set(id, n); }
+    if (!n) { n = { id, ring: null, rings: [], sent: 0, received: 0 }; nodes.set(id, n); }
     return n;
   };
   for (const edge of edges.values()) {
@@ -76,24 +87,71 @@ export function buildTransferGraph(transactions: Transaction[]): TransferGraph {
   const adjacency = new Map<string, string[]>();
   for (const edge of edges.values()) adjacency.set(edge.source, [...(adjacency.get(edge.source) ?? []), edge.target]);
 
-  const groups = stronglyConnected([...nodes.keys()], (id) => adjacency.get(id) ?? [])
-    .filter((group) => group.length >= 2)
-    .sort((a, b) => b.length - a.length || a[0].localeCompare(b[0]));
+  // Loops only exist inside strongly connected groups, so search there.
+  const groups = stronglyConnected([...nodes.keys()], (id) => adjacency.get(id) ?? []).filter((g) => g.length >= 2);
+  const loops: string[][] = [];
+  let capped = false;
+  for (const group of groups) {
+    const found = simpleCycles(group, (id) => adjacency.get(id) ?? [], maxLength, RING_LIMIT - loops.length);
+    loops.push(...found.cycles);
+    if (found.capped) { capped = true; break; }
+  }
 
-  const rings: Ring[] = groups.map((members, i) => {
-    const inside = new Set(members);
-    const ringEdges = [...edges.values()].filter((e) => inside.has(e.source) && inside.has(e.target));
-    for (const id of members) nodes.get(id)!.ring = i + 1;
-    return {
-      index: i + 1,
-      members: [...members].sort(),
-      transfers: ringEdges.reduce((sum, e) => sum + e.count, 0),
-      total: sumAmounts(ringEdges.map((e) => e.total)),
-      currency: ringEdges[0]?.currency ?? '',
+  const rings: Ring[] = loops
+    .map((members) => {
+      const ringEdges = members.map((id, k) => edges.get(`${id}>${members[(k + 1) % members.length]}`)!);
+      return {
+        index: 0,
+        members,
+        edges: ringEdges.map((e) => e.id),
+        transfers: ringEdges.reduce((sum, e) => sum + e.count, 0),
+        total: sumAmounts(ringEdges.map((e) => e.total)),
+        currency: ringEdges[0]?.currency ?? '',
+      };
+    })
+    .sort((a, b) => compareTotals(b.total, a.total) || a.members.length - b.members.length || a.members.join().localeCompare(b.members.join()))
+    .map((ring, k) => ({ ...ring, index: k + 1 }));
+
+  for (const ring of rings) {
+    for (const id of ring.members) {
+      const n = nodes.get(id)!;
+      n.rings.push(ring.index);
+      if (n.ring === null) n.ring = ring.index;
+    }
+  }
+
+  return { nodes: [...nodes.values()], edges: [...edges.values()], rings, ringsCapped: capped };
+}
+
+const compareTotals = (a: string, b: string) => Number(a) - Number(b);
+
+/**
+ * Every simple loop of 2..maxLength steps inside one group, each once: a loop is
+ * reported from its smallest account id and only through larger ids.
+ */
+export function simpleCycles(ids: string[], next: (id: string) => string[], maxLength: number, limit: number) {
+  const inGroup = new Set(ids);
+  const cycles: string[][] = [];
+  for (const start of [...ids].sort()) {
+    const path = [start];
+    const onPath = new Set(path);
+    const walk = (current: string): boolean => {
+      for (const to of next(current)) {
+        if (!inGroup.has(to)) continue;
+        if (to === start && path.length >= 2) {
+          cycles.push([...path]);
+          if (cycles.length >= limit) return true;
+        } else if (to > start && !onPath.has(to) && path.length < maxLength) {
+          path.push(to); onPath.add(to);
+          if (walk(to)) return true;
+          path.pop(); onPath.delete(to);
+        }
+      }
+      return false;
     };
-  });
-
-  return { nodes: [...nodes.values()], edges: [...edges.values()], rings };
+    if (walk(start)) return { cycles, capped: true };
+  }
+  return { cycles, capped: false };
 }
 
 /** Tarjan's algorithm, iterative so a long chain of accounts cannot overflow the stack. */
@@ -151,12 +209,14 @@ export function inPeriod(transactions: Transaction[], period: Period, now = Date
   return transactions.filter((t) => Date.parse(t.created_at) >= from);
 }
 
-/** Only the accounts in rings and the transfers among them. */
+/** Only the accounts in rings and the transfers that make the loops. */
 export function ringsOnly(graph: TransferGraph): TransferGraph {
   const inRing = new Set(graph.nodes.filter((n) => n.ring !== null).map((n) => n.id));
+  const ringEdges = new Set(graph.rings.flatMap((r) => r.edges));
   return {
     nodes: graph.nodes.filter((n) => inRing.has(n.id)),
-    edges: graph.edges.filter((e) => inRing.has(e.source) && inRing.has(e.target)),
+    edges: graph.edges.filter((e) => ringEdges.has(e.id)),
     rings: graph.rings,
+    ringsCapped: graph.ringsCapped,
   };
 }

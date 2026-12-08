@@ -104,14 +104,14 @@ export function outcomes(items: Transaction[]) {
   return totals;
 }
 
-export interface RuleHits { name: string; kind: string; hits: number; points: number }
+export interface RuleHits { id: string; name: string; kind: string; hits: number; points: number }
 
 /** Which rules fired how often across the given evaluations. */
 export function ruleHits(evaluations: Evaluation[]): RuleHits[] {
   const byRule = new Map<string, RuleHits>();
   for (const evaluation of evaluations) {
     for (const hit of evaluation.hits) {
-      const entry = byRule.get(hit.rule_id) ?? { name: hit.rule_name, kind: hit.kind, hits: 0, points: 0 };
+      const entry = byRule.get(hit.rule_id) ?? { id: hit.rule_id, name: hit.rule_name, kind: hit.kind, hits: 0, points: 0 };
       entry.hits += 1;
       entry.points += hit.score;
       byRule.set(hit.rule_id, entry);

@@ -4,7 +4,8 @@ import { EmptyState, ErrorNotice, Loading } from '../../shared/ui/Notice.tsx';
 import { PageHeader } from '../../shared/ui/PageHeader.tsx';
 import { SelectionPanel } from './SelectionPanel.tsx';
 import { TransferCanvas, type Selection } from './TransferCanvas.tsx';
-import { buildTransferGraph, inPeriod, ringsOnly, type Period } from './transferGraph.ts';
+import { useRules } from '../rules/queries.ts';
+import { buildTransferGraph, DEFAULT_MAX_CYCLE, inPeriod, ringsOnly, type Period } from './transferGraph.ts';
 import { TRANSACTION_CAP, useAccountDirectory, useTransfers } from './queries.ts';
 import './transfers.css';
 
@@ -22,9 +23,13 @@ export function TransfersPage() {
   const [onlyRings, setOnlyRings] = useState(false);
   const [selection, setSelection] = useState<Selection>(null);
 
+  // Rings are as long as the transfer_cycle rule allows, so the picture matches what scoring flags.
+  const rules = useRules();
+  const cycleRule = rules.data?.find((rule) => rule.kind === 'transfer_cycle' && rule.enabled);
+  const maxLength = Number(cycleRule?.params.max_length) || DEFAULT_MAX_CYCLE;
   const full = useMemo(
-    () => buildTransferGraph(inPeriod(transfers.data?.transfers ?? [], period)),
-    [transfers.data, period],
+    () => buildTransferGraph(inPeriod(transfers.data?.transfers ?? [], period), maxLength),
+    [transfers.data, period, maxLength],
   );
   const graph = useMemo(() => (onlyRings ? ringsOnly(full) : full), [full, onlyRings]);
 
@@ -35,7 +40,8 @@ export function TransfersPage() {
     <>
       <PageHeader title="Схема переводов" />
       <p className="transfers__intro">
-        Счета и переводы между ними. Кольцо — группа счетов, внутри которой деньги могут уйти и вернуться к отправителю.
+        Счета и переводы между ними. Кольцо — круг переводов, которым деньги вернулись к отправителю
+        не больше чем за {maxLength} {plural(maxLength, ['шаг', 'шага', 'шагов'])}, как его ищет правило скоринга.
       </p>
 
       <div className="toolbar">
@@ -75,7 +81,7 @@ export function TransfersPage() {
               {full.rings.length} {plural(full.rings.length, ['кольцо', 'кольца', 'колец'])}
             </p>
           </div>
-          <SelectionPanel graph={full} accounts={accounts.data} selection={selection} onSelect={setSelection} />
+          <SelectionPanel maxLength={maxLength} graph={full} accounts={accounts.data} selection={selection} onSelect={setSelection} />
         </div>
       )}
     </>
@@ -89,6 +95,7 @@ function Legend() {
       <li><span className="legend__line legend__line--review" />есть на проверке</li>
       <li><span className="legend__line legend__line--declined" />есть отклонённые</li>
       <li><span className="legend__node legend__node--ring" />счёт в кольце</li>
+      <li><span className="legend__line legend__line--loop" />выбранное кольцо</li>
       <li><span className="legend__node legend__node--inactive" />счёт заблокирован</li>
     </ul>
   );

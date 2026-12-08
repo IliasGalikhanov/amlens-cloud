@@ -50,3 +50,10 @@
   .transfers { grid-template-columns: 1fr; }
   .transfers__side { position: static; max-height: none; }
 }
+
+.legend__line--loop { height: 3px; background: var(--accent); }
+.side__rings-of { font-size: var(--text-sm); color: var(--ink-2); }
+.side__loop { counter-reset: none; }
+.side__loop li { position: relative; padding-left: 18px; }
+.side__loop li::before { content: ""; position: absolute; left: 4px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: var(--accent); }
+.side__loop li:not(:last-child)::after { content: ""; position: absolute; left: 7px; top: calc(50% + 6px); height: calc(100% - 4px); width: 1px; background: var(--line-strong); }
