@@ -7,10 +7,10 @@ import { QueuePage } from '../features/queue/QueuePage.tsx';
 import { RuleEditPage } from '../features/rules/RuleEditPage.tsx';
 import { RulesPage } from '../features/rules/RulesPage.tsx';
 import { TransactionPage } from '../features/transactions/TransactionPage.tsx';
+import { TransfersPage } from '../features/transfers/TransfersPage.tsx';
 import { RequireAuth } from '../features/auth/RequireAuth.tsx';
 import { Layout } from './Layout.tsx';
 import { NotFound } from './NotFound.tsx';
-import { Placeholder } from './Placeholder.tsx';
 import { RouteError } from './RouteError.tsx';
 
 export const router = createBrowserRouter([
@@ -30,7 +30,7 @@ export const router = createBrowserRouter([
           { path: 'rules', element: <RulesPage /> },
           { path: 'rules/new', element: <RuleEditPage /> },
           { path: 'rules/:ruleId', element: <RuleEditPage /> },
-          { path: 'transfers', element: <Placeholder title="Схема переводов" /> },
+          { path: 'transfers', element: <TransfersPage /> },
           { path: '*', element: <NotFound /> },
         ],
       },
