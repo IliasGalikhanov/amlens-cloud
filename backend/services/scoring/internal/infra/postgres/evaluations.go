@@ -22,7 +22,7 @@ func NewEvaluations(pool *pgxpool.Pool) *Evaluations { return &Evaluations{pool:
 // Pool returns the underlying pool; used by tests.
 func (e *Evaluations) Pool() *pgxpool.Pool { return e.pool }
 
-const evalColumns = `transaction_id, account_id, kind, counterparty_account_id, amount_minor, currency,
+const evalColumns = `transaction_id, account_id, kind, counterparty_account_id, merchant_name, amount_minor, currency,
 	occurred_at, score, decision, hits, created_at`
 
 type hitJSON struct {
@@ -45,8 +45,8 @@ func (e *Evaluations) Save(ctx context.Context, ev domain.Evaluation) (domain.Ev
 		return domain.Evaluation{}, err
 	}
 	tag, err := e.pool.Exec(ctx, `INSERT INTO scoring.evaluations (`+evalColumns+`)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) ON CONFLICT (transaction_id) DO NOTHING`,
-		ev.TransactionID, ev.AccountID, ev.Kind, nullable(ev.CounterpartyID), ev.Amount.Minor(), ev.Amount.Currency(), ev.OccurredAt,
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) ON CONFLICT (transaction_id) DO NOTHING`,
+		ev.TransactionID, ev.AccountID, ev.Kind, nullable(ev.CounterpartyID), ev.MerchantName, ev.Amount.Minor(), ev.Amount.Currency(), ev.OccurredAt,
 		ev.Score, ev.Decision, hitsJSON, ev.CreatedAt)
 	if err != nil {
 		return domain.Evaluation{}, fmt.Errorf("insert evaluation: %w", err)
@@ -82,14 +82,14 @@ func (e *Evaluations) CountRecent(ctx context.Context, accountID string, since, 
 
 func scanEvaluation(row pgx.CollectableRow) (domain.Evaluation, error) {
 	var (
-		txID, accountID, kind, currency, decision string
-		counterparty                              *string
-		amountMinor                               int64
-		score                                     int
-		hitsJSON                                  []byte
-		occurredAt, createdAt                     time.Time
+		txID, accountID, kind, merchant, currency, decision string
+		counterparty                                        *string
+		amountMinor                                         int64
+		score                                               int
+		hitsJSON                                            []byte
+		occurredAt, createdAt                               time.Time
 	)
-	if err := row.Scan(&txID, &accountID, &kind, &counterparty, &amountMinor, &currency, &occurredAt, &score, &decision, &hitsJSON, &createdAt); err != nil {
+	if err := row.Scan(&txID, &accountID, &kind, &counterparty, &merchant, &amountMinor, &currency, &occurredAt, &score, &decision, &hitsJSON, &createdAt); err != nil {
 		return domain.Evaluation{}, err
 	}
 	amount, err := domain.NewMoney(amountMinor, domain.Currency(currency))
@@ -105,7 +105,7 @@ func scanEvaluation(row pgx.CollectableRow) (domain.Evaluation, error) {
 		hits = append(hits, domain.Hit{RuleID: domain.ID(h.RuleID), RuleName: h.RuleName, Kind: domain.Kind(h.Kind), Score: h.Score, Detail: h.Detail})
 	}
 	ev := domain.Evaluation{
-		TransactionID: txID, AccountID: accountID, Kind: kind, Amount: amount, OccurredAt: occurredAt.UTC(),
+		TransactionID: txID, AccountID: accountID, Kind: kind, MerchantName: merchant, Amount: amount, OccurredAt: occurredAt.UTC(),
 		Score: score, Decision: domain.Decision(decision), Hits: hits, CreatedAt: createdAt.UTC(),
 	}
 	if counterparty != nil {

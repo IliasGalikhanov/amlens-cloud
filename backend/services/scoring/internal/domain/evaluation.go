@@ -56,6 +56,7 @@ type Evaluation struct {
 	AccountID      string
 	Kind           string
 	CounterpartyID string // transfers only; builds the transfer graph
+	MerchantName   string // purchases only; lets a replay run merchant rules
 	Amount         Money
 	OccurredAt     time.Time
 	Score          int
@@ -72,6 +73,7 @@ func Evaluate(rules []*Rule, f Facts, p Policy, now time.Time) Evaluation {
 		AccountID:      f.AccountID,
 		Kind:           f.Kind,
 		CounterpartyID: f.CounterpartyID,
+		MerchantName:   f.MerchantName,
 		Amount:         f.Amount,
 		OccurredAt:     normaliseTime(f.OccurredAt),
 		Hits:           []Hit{},
@@ -131,4 +133,10 @@ type EvaluationRepository interface {
 	// seeds, in either direction, aggregated per direction. At most limit
 	// edges are returned, so a huge hub cannot stall scoring.
 	TransferNeighbourhood(ctx context.Context, seeds []string, hops int, since, until time.Time, limit int) ([]Transfer, error)
+	// CountHits counts the evaluations with OccurredAt in w and, per rule
+	// id, how often the rule fired in them.
+	CountHits(ctx context.Context, w Window) (evaluations int, hits map[ID]RuleHits, err error)
+	// InWindow returns at most limit evaluations with OccurredAt in w,
+	// oldest first.
+	InWindow(ctx context.Context, w Window, limit int) ([]Evaluation, error)
 }

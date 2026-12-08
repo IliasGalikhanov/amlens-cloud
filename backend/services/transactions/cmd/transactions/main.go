@@ -166,6 +166,7 @@ func run() error {
 		Receipts: app.NewReceiptService(txRepo, postgres.NewReceipts(pool), store, app.ReceiptConfig{
 			UploadTTL: cfg.ReceiptUploadTTL, DownloadTTL: cfg.ReceiptDownloadTTL,
 		}),
+		Stats:   app.NewStatsService(txRepo, cfg.BankTimeZone),
 		Tokens:  tokens,
 		Metrics: m,
 	})

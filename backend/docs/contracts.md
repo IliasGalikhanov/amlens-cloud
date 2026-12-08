@@ -10,8 +10,8 @@ to run the backend. The backend owner keeps this page in step with the code.
                                   |
                    Application Load Balancer / API Gateway
         /api/v1/auth, /api/v1/users,   /api/v1/transactions,   /api/v1/rules,
-        /api/v1/accounts               /api/v1/receipts        /api/v1/policy,
-                                                               /api/v1/evaluations
+        /api/v1/accounts               /api/v1/receipts,       /api/v1/policy,
+                                       /api/v1/stats           /api/v1/evaluations
               |                              |                        |
       accounts-service  <--GET--  transactions-service  --POST-->  scoring-service
               |                     |            |                     |
@@ -24,6 +24,17 @@ to run the backend. The backend owner keeps this page in step with the code.
                                   scoring schema        |  PUT /api/v1/receipts/{id}/result
                                                         +--> through the load balancer
 ```
+
+The load balancer routes by path prefix:
+
+| Path prefix | Service |
+|---|---|
+| `/api/v1/auth`, `/api/v1/users`, `/api/v1/accounts` | accounts-service |
+| `/api/v1/transactions`, `/api/v1/receipts`, `/api/v1/stats` | transactions-service |
+| `/api/v1/rules`, `/api/v1/policy`, `/api/v1/evaluations` | scoring-service |
+
+`/api/v1/stats` (overview statistics) is new: it goes to transactions-service
+next to `/api/v1/transactions`.
 
 | Component | Source | Build | Listens |
 |---|---|---|---|
@@ -179,5 +190,10 @@ Suggested alerts besides node CPU/RAM:
 
 The best endpoint for the HPA demo is `POST /api/v1/transactions` with a
 service or admin token: it touches all three services and the database.
-`GET /api/v1/accounts/{id}` is a cheap read-only alternative. Get an admin
+`GET /api/v1/accounts/{id}` is a cheap read-only alternative.
+
+Keep `POST /api/v1/rules/simulate` out of load tests: it is the heaviest
+call. It replays up to 50 000 evaluations with one to five history queries
+each (4 in parallel, so it holds up to 4 database connections) and stops
+after 25 s. Locally 48 000 evaluations take about 20 s. Get an admin
 token from `POST /api/v1/auth/login`.

@@ -6,7 +6,8 @@ info:
     Fraud rules and the risk score of transactions. Rules are data: the
     scores of rules that fire are added (max 100) and the policy turns the
     score into approve, review or decline. Every evaluation is stored with
-    the rules that fired. Errors use `{"error": {"code", "message"}}`.
+    the rules that fired. Errors use `{"error": {"code", "message"}}`; 422
+    also has `field`.
 servers:
   - url: /
 security:
@@ -35,6 +36,165 @@ paths:
       requestBody: { $ref: "#/components/requestBodies/Rule" }
       responses:
         "201": { $ref: "#/components/responses/Rule" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /api/v1/rules/stats:
+    get:
+      tags: [rules]
+      summary: How often each rule fired in a window (admin, analyst)
+      description: >
+        Counts evaluations of transactions that occurred in `from` (inclusive)
+        .. `to` (exclusive), RFC 3339; by default the 24 hours before now, at
+        most 92 days.
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date-time }, description: "Inclusive; default to - 24 h" }
+        - { name: to, in: query, schema: { type: string, format: date-time }, description: "Exclusive; default now" }
+      responses:
+        "200":
+          description: Every rule, including those that never fired (hits 0), most hits first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [evaluations, items]
+                properties:
+                  evaluations: { type: integer, description: Evaluations in the window }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [rule_id, name, kind, enabled, hits, points, by_decision]
+                      properties:
+                        rule_id: { type: string, format: uuid }
+                        name: { type: string }
+                        kind: { $ref: "#/components/schemas/RuleKind" }
+                        enabled: { type: boolean }
+                        hits: { type: integer, description: Evaluations where the rule fired }
+                        points: { type: integer, description: Score it added in total }
+                        by_decision:
+                          description: The scoring decision of the evaluations it fired in.
+                          allOf: [{ $ref: "#/components/schemas/DecisionCounts" }]
+        "422": { $ref: "#/components/responses/Error" }
+  /api/v1/rules/simulate:
+    post:
+      tags: [rules]
+      summary: Replay past evaluations with a changed rule set; nothing is stored (admin, analyst)
+      description: |
+        Re-scores every evaluation of transactions that occurred in `from`
+        (inclusive) .. `to` (exclusive), at most 31 days and 50 000
+        evaluations, with the current rules after `changes` and the
+        thresholds after `policy`. The facts of each evaluation are rebuilt
+        from storage with the same history loaders as live scoring (recent
+        counts, transfer neighbourhood, local hour in `BANK_TIME_ZONE`).
+        The decision compared is scoring's (`approve`, `review`, `decline`),
+        not the final transaction status. Nothing is written: no evaluation,
+        rule or metric counter.
+
+        A replay that does not finish within 25 s stops and answers 422 on
+        `to`, asking for a shorter window, like the 50 000 cap.
+
+        Rules in `changes` are validated like `POST /api/v1/rules`; a bad
+        field is reported as `changes[i].rule.<field>`, e.g.
+        `changes[0].rule.params.max_count`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [from, to]
+              properties:
+                from: { type: string, format: date-time }
+                to: { type: string, format: date-time, description: "At most 31 days after from" }
+                changes:
+                  description: Applied to the current rules, in order. Empty = replay the current rules as they are.
+                  type: array
+                  maxItems: 20
+                  items:
+                    type: object
+                    required: [op]
+                    properties:
+                      op: { type: string, enum: [replace, add, disable] }
+                      rule_id: { type: string, format: uuid, description: For replace and disable }
+                      rule:
+                        description: For replace and add; the same body as POST /rules. A replaced rule keeps its id.
+                        allOf: [{ $ref: "#/components/schemas/RuleBody" }]
+                policy:
+                  description: Candidate thresholds; omitted fields keep the current ones.
+                  type: object
+                  properties:
+                    review_at: { type: integer, minimum: 1, maximum: 100 }
+                    decline_at: { type: integer, minimum: 1, maximum: 100 }
+                sample:
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+                  default: 25
+                  description: How many changed operations to list
+      responses:
+        "200":
+          description: Before and after
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [evaluations, before, after, transitions, daily, rules, changed, incomplete]
+                properties:
+                  evaluations: { type: integer, description: Evaluations replayed }
+                  before: { $ref: "#/components/schemas/DecisionCounts" }
+                  after: { $ref: "#/components/schemas/DecisionCounts" }
+                  transitions:
+                    description: "How decisions moved, e.g. approve -> review: 14. Only pairs with from != to and a non-zero count."
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        from: { type: string, enum: [approve, review, decline] }
+                        to: { type: string, enum: [approve, review, decline] }
+                        count: { type: integer }
+                  daily:
+                    description: Per bank day of the window, before and after, days without evaluations included; for the chart.
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        date: { type: string, format: date, example: "2026-12-07" }
+                        before: { $ref: "#/components/schemas/DecisionCounts" }
+                        after: { $ref: "#/components/schemas/DecisionCounts" }
+                  rules:
+                    description: Hits per rule before and after (added rules have before 0, disabled ones after 0), most hits after first.
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        rule_id: { type: string }
+                        name: { type: string }
+                        hits_before: { type: integer }
+                        hits_after: { type: integer }
+                  changed:
+                    description: A sample of operations whose decision changed, biggest score change first.
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        transaction_id: { type: string, format: uuid }
+                        occurred_at: { type: string, format: date-time }
+                        amount: { $ref: "#/components/schemas/Money" }
+                        score_before: { type: integer }
+                        score_after: { type: integer }
+                        decision_before: { type: string }
+                        decision_after: { type: string }
+                  incomplete:
+                    description: >
+                      Evaluations whose stored facts could not support every rule,
+                      with the reason. They are replayed with those rules treated
+                      as not firing. merchant_name_missing: a purchase evaluated
+                      before merchant names were stored, while a merchant_keywords
+                      rule is enabled.
+                    type: object
+                    properties:
+                      count: { type: integer }
+                      reasons: { type: array, items: { type: string, enum: [merchant_name_missing] } }
         "409": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
   /api/v1/rules/{id}:
@@ -153,6 +313,27 @@ components:
               detail: { type: string, example: "money returns to the sender in 3 steps: 6ea1fcd0 -> f238fb24 -> 492c477a -> 6ea1fcd0 (last 168 h)" }
         occurred_at: { type: string, format: date-time }
         evaluated_at: { type: string, format: date-time }
+    Money:
+      type: object
+      properties:
+        amount: { type: string, example: "1500.00" }
+        currency: { type: string, example: KZT }
+    RuleBody:
+      type: object
+      required: [name, kind, params, score]
+      properties:
+        name: { type: string, minLength: 3, maxLength: 100 }
+        kind: { $ref: "#/components/schemas/RuleKind" }
+        params: { type: object }
+        score: { type: integer, minimum: 1, maximum: 100 }
+        enabled: { type: boolean, default: true }
+    DecisionCounts:
+      type: object
+      required: [approve, review, decline]
+      properties:
+        approve: { type: integer }
+        review: { type: integer }
+        decline: { type: integer }
     Error:
       type: object
       properties:
@@ -165,17 +346,7 @@ components:
   requestBodies:
     Rule:
       required: true
-      content:
-        application/json:
-          schema:
-            type: object
-            required: [name, kind, params, score]
-            properties:
-              name: { type: string, minLength: 3, maxLength: 100 }
-              kind: { $ref: "#/components/schemas/RuleKind" }
-              params: { type: object }
-              score: { type: integer, minimum: 1, maximum: 100 }
-              enabled: { type: boolean, default: true }
+      content: { application/json: { schema: { $ref: "#/components/schemas/RuleBody" } } }
   responses:
     Rule:
       description: Rule
