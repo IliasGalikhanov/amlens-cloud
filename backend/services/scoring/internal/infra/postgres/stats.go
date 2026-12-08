@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/IliasGalikhanov/amlens-cloud/backend/services/scoring/internal/domain"
 )
 
@@ -39,4 +41,18 @@ func (e *Evaluations) CountHits(ctx context.Context, w domain.Window) (int, map[
 		return 0, nil, fmt.Errorf("rule hits: %w", err)
 	}
 	return n, hits, nil
+}
+
+// InWindow loads a window of evaluations for a replay, through
+// evaluations_occurred_idx.
+func (e *Evaluations) InWindow(ctx context.Context, w domain.Window, limit int) ([]domain.Evaluation, error) {
+	rows, _ := e.pool.Query(ctx, `SELECT `+evalColumns+` FROM scoring.evaluations
+		WHERE occurred_at >= $1 AND occurred_at < $2
+		ORDER BY occurred_at, transaction_id
+		LIMIT $3`, w.From, w.To, limit)
+	evs, err := pgx.CollectRows(rows, scanEvaluation)
+	if err != nil {
+		return nil, fmt.Errorf("load evaluations: %w", err)
+	}
+	return evs, nil
 }

@@ -40,11 +40,24 @@ func (s *Service) Evaluate(ctx context.Context, in EvaluateInput) (domain.Evalua
 	if err != nil {
 		return domain.Evaluation{}, err
 	}
+	if err := s.loadHistory(ctx, rules, &f); err != nil {
+		return domain.Evaluation{}, err
+	}
+	ev := domain.Evaluate(rules, f, s.policy, s.now())
+	return s.evals.Save(ctx, ev)
+}
+
+// loadHistory fills what the enabled rules need to know about the
+// account's past: recent counts for velocity rules and the transfer
+// neighbourhood for graph rules. Only history before f.OccurredAt counts.
+// Live scoring and the replay of past evaluations share it, so both see
+// the same facts.
+func (s *Service) loadHistory(ctx context.Context, rules []*domain.Rule, f *domain.Facts) error {
 	f.RecentCounts = map[time.Duration]int{}
 	for _, w := range domain.VelocityWindows(rules) {
 		n, err := s.evals.CountRecent(ctx, f.AccountID, f.OccurredAt.Add(-w), f.OccurredAt, f.TransactionID)
 		if err != nil {
-			return domain.Evaluation{}, err
+			return err
 		}
 		f.RecentCounts[w] = n
 	}
@@ -55,15 +68,13 @@ func (s *Service) Evaluate(ctx context.Context, in EvaluateInput) (domain.Evalua
 			edges, err := s.evals.TransferNeighbourhood(ctx, []string{f.AccountID, f.CounterpartyID},
 				need.Hops, f.OccurredAt.Add(-need.Window), f.OccurredAt, s.graphEdgeLimit)
 			if err != nil {
-				return domain.Evaluation{}, err
+				return err
 			}
-			// History does not hold this transfer yet; the rules need it.
+			// History stops before this transfer; the rules need it.
 			f.Graphs[need.Window] = append(edges, domain.Transfer{From: f.AccountID, To: f.CounterpartyID, Count: 1})
 		}
 	}
-
-	ev := domain.Evaluate(rules, f, s.policy, s.now())
-	return s.evals.Save(ctx, ev)
+	return nil
 }
 
 // GetEvaluation explains an earlier decision.

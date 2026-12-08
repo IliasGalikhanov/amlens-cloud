@@ -173,3 +173,21 @@ func (e *Evaluations) CountHits(_ context.Context, w domain.Window) (int, map[do
 	}
 	return n, hits, nil
 }
+
+func (e *Evaluations) InWindow(_ context.Context, w domain.Window, limit int) ([]domain.Evaluation, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	out := []domain.Evaluation{}
+	for _, ev := range e.evals {
+		if !ev.OccurredAt.Before(w.From) && ev.OccurredAt.Before(w.To) {
+			out = append(out, ev)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if !out[i].OccurredAt.Equal(out[j].OccurredAt) {
+			return out[i].OccurredAt.Before(out[j].OccurredAt)
+		}
+		return out[i].TransactionID < out[j].TransactionID
+	})
+	return out[:min(limit, len(out))], nil
+}

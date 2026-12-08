@@ -211,3 +211,66 @@ func TestCountHitsInWindow(t *testing.T) {
 		t.Fatalf("hits: %+v", hits)
 	}
 }
+
+// A replay without changes must reproduce live scoring, graph rules
+// included: it reuses the same history loaders on the same rows.
+func TestReplayMatchesLiveScoring(t *testing.T) {
+	rules, evals := newRepos(t)
+	ctx := context.Background()
+	policy, _ := domain.NewPolicy(40, 80)
+	s := app.NewService(rules, evals, policy, time.UTC)
+	at := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
+
+	m := []string{uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()}
+	n := 0
+	evaluate := func(in app.EvaluateInput) {
+		t.Helper()
+		n++
+		in.TransactionID, in.Currency = uuid.NewString(), "KZT"
+		in.OccurredAt = at.Add(time.Duration(n) * 7 * time.Minute)
+		if _, err := s.Evaluate(ctx, in); err != nil {
+			t.Fatal(err)
+		}
+	}
+	transfer := func(from, to string) {
+		evaluate(app.EvaluateInput{AccountID: from, Kind: "transfer", Amount: "1000", CounterpartyAccountID: to})
+	}
+	for _, p := range [][2]int{{0, 1}, {1, 2}, {2, 3}, {0, 2}, {1, 3}, {3, 0}} {
+		transfer(m[p[0]], m[p[1]])
+	}
+	for range 7 { // a burst for the velocity rule
+		evaluate(app.EvaluateInput{AccountID: m[0], Kind: "purchase", Amount: "100", MerchantName: "Royal Casino"})
+	}
+
+	from, to := at.Format(time.RFC3339), at.Add(24*time.Hour).Format(time.RFC3339)
+	sim, err := s.Simulate(ctx, app.SimulateInput{From: from, To: to})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sim.Evaluations != 13 || sim.Before != sim.After || len(sim.Changed) != 0 || sim.Before.Decline == 0 || sim.Incomplete != 0 {
+		t.Fatalf("replay differs: %+v", sim)
+	}
+
+	// Without the ring and loop rules the last transfer is no longer declined.
+	sim, err = s.Simulate(ctx, app.SimulateInput{From: from, To: to, Changes: []app.ChangeInput{
+		{Op: "disable", RuleID: "7a0c1e2b-0001-4000-8000-000000000005"},
+		{Op: "disable", RuleID: "7a0c1e2b-0001-4000-8000-000000000006"},
+	}})
+	if err != nil || len(sim.Transitions) == 0 || sim.Transitions[0].To != domain.DecisionApprove {
+		t.Fatalf("without graph rules: %v %+v", err, sim.Transitions)
+	}
+
+	// Rows stored before migration 0005 have no merchant name.
+	if _, err := evals.Pool().Exec(ctx, `UPDATE scoring.evaluations SET merchant_name = '' WHERE kind = 'purchase'`); err != nil {
+		t.Fatal(err)
+	}
+	sim, _ = s.Simulate(ctx, app.SimulateInput{From: from, To: to})
+	if sim.Incomplete != 7 || sim.IncompleteReasons[0] != domain.ReasonMerchantNameMissing {
+		t.Fatalf("incomplete: %d %v", sim.Incomplete, sim.IncompleteReasons)
+	}
+
+	page, err := evals.InWindow(ctx, domain.Window{From: at, To: at.Add(24 * time.Hour)}, 5)
+	if err != nil || len(page) != 5 || !page[0].OccurredAt.Before(page[4].OccurredAt) || page[0].CounterpartyID != m[1] {
+		t.Fatalf("in window: %v %+v", err, page)
+	}
+}

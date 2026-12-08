@@ -190,5 +190,10 @@ Suggested alerts besides node CPU/RAM:
 
 The best endpoint for the HPA demo is `POST /api/v1/transactions` with a
 service or admin token: it touches all three services and the database.
-`GET /api/v1/accounts/{id}` is a cheap read-only alternative. Get an admin
+`GET /api/v1/accounts/{id}` is a cheap read-only alternative.
+
+Keep `POST /api/v1/rules/simulate` out of load tests: it is the heaviest
+call. It replays up to 50 000 evaluations with one to five history queries
+each (4 in parallel, so it holds up to 4 database connections) and stops
+after 25 s. Locally 48 000 evaluations take about 20 s. Get an admin
 token from `POST /api/v1/auth/login`.

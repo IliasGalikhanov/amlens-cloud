@@ -136,4 +136,7 @@ type EvaluationRepository interface {
 	// CountHits counts the evaluations with OccurredAt in w and, per rule
 	// id, how often the rule fired in them.
 	CountHits(ctx context.Context, w Window) (evaluations int, hits map[ID]RuleHits, err error)
+	// InWindow returns at most limit evaluations with OccurredAt in w,
+	// oldest first.
+	InWindow(ctx context.Context, w Window, limit int) ([]Evaluation, error)
 }

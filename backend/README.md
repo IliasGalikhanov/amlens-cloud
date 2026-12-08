@@ -256,6 +256,7 @@ outside account touches it.
 |---|---|---|---|
 | `GET /api/v1/rules` | admin, analyst | | 200 `{items}` |
 | `GET /api/v1/rules/stats` | admin, analyst | query: `from`, `to` (as in transactions statistics: default the last 24 h, at most 92 days) | 200 `{evaluations, items[{rule_id, name, kind, enabled, hits, points, by_decision}]}`: every rule, including those with 0 hits, most hits first |
+| `POST /api/v1/rules/simulate` | admin, analyst | `from`, `to` (at most 31 days), `changes[{op: replace\|add\|disable, rule_id, rule}]`, `policy{review_at, decline_at}`, `sample` (0-100, default 25) | 200 `{evaluations, before, after, transitions, daily, rules, changed, incomplete}` |
 | `GET /api/v1/rules/{id}` | admin, analyst | | 200 rule |
 | `POST /api/v1/rules` | admin | `name`, `kind`, `params`, `score` (1-100), `enabled` (default true) | 201 rule |
 | `PUT /api/v1/rules/{id}` | admin | same as create | 200 rule |
@@ -267,6 +268,19 @@ outside account touches it.
 returns the stored result even if rules changed in between. Evaluations keep
 the facts the rules looked at, the merchant name included (migration 0005;
 older evaluations have `''`), so past decisions can be replayed.
+
+`POST /api/v1/rules/simulate` answers "what if": it re-scores the stored
+evaluations of a window with the current rules after `changes` and the
+thresholds after `policy`, and compares scoring's decisions before and after
+(totals, transitions, per bank day, hits per rule and a sample of changed
+operations, biggest score change first). It only reads: nothing is stored
+and no metric moves. Facts are rebuilt with the same history loaders as live
+scoring. Rules in `changes` are validated like `POST /api/v1/rules`, with
+fields named `changes[i].rule.<field>`; a name clash is 409
+`rule_name_taken`. More than 50 000 evaluations in the window, or a replay
+longer than 25 s, is 422 on `to`. Purchases stored before merchant names were kept are counted in
+`incomplete` (`merchant_name_missing`) when a `merchant_keywords` rule is
+enabled: for them that rule cannot fire.
 
 ## Checks
 
