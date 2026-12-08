@@ -81,7 +81,7 @@ After that every push to `main` updates the images through CI.
 
 | Stage | When | What |
 |---|---|---|
-| 1. Test & Lint | every push and PR | `go vet`, `go test -race` (services and `receipt-ocr`), `terraform fmt -check` + `validate` for `terraform/environments/{dev,prod}` and `deploy/monitoring/terraform`, hadolint, kubeconform |
+| 1. Test & Lint | every push and PR | `go vet`, `go test -race` (services and `receipt-ocr`), ZIP of `receipt-ocr` as an artifact, `terraform fmt -check` + `validate` for `terraform/environments/{dev,prod}` and `deploy/monitoring/terraform`, hadolint, kubeconform |
 | 2. Build & Push | push to `main` | 3 images -> `cr.yandex/<registry-id>/<service>-service:${{ github.sha }}` (+ `latest`) |
 | 3. Deploy | after stage 2 | `kubectl set image` for each Deployment, `kubectl rollout status`, automatic `rollout undo` on failure |
 
@@ -154,3 +154,18 @@ k6 load test with HPA: step-by-step in [load/DEMO.md](load/DEMO.md).
 | W3 | After merging `feature/antifraud-backend`, the old `ci.yml` job `containers` (`scripts/smoke-compose.mjs`) and `compose*.yaml` still point to the deleted `backend/Dockerfile`; decide together: switch them to `deploy/docker/Dockerfile` or drop the old monolith checks | `main` stays green |
 | W4 | If `sslmode=verify-full` is wanted: read the Yandex root CA from a mounted file (`sslrootcert=/etc/ssl/yandex/root.crt`); the manifests can mount it from a ConfigMap | the template uses `sslmode=require` |
 | W5 | Login for the load test: an admin account (bootstrap admin from the Secret) | k6 `ADMIN_EMAIL` / `ADMIN_PASSWORD` |
+
+## Known limitations
+
+- Manifests are schema-checked (kubeconform, K8s 1.33) and the images were
+  run with PostgreSQL in docker compose, but nothing has been applied to the
+  real cluster yet: the cloud side (items A1-A12) is not ready.
+- The dashboard uses only built-in Yandex Cloud metrics. The services'
+  own Prometheus metrics (`/metrics`: per-route latency, fraud decisions)
+  are not shipped yet; next step is Yandex Managed Prometheus with a
+  scraping agent in the cluster.
+- No NetworkPolicy yet (Calico is enabled in the cluster). A default-deny
+  policy with exceptions for the ALB, the service calls and PostgreSQL is
+  the next hardening step.
+- Yandex Monitoring alerts are created in the console from the YAML specs,
+  because the Terraform provider has no alert resource.
