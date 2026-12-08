@@ -38,3 +38,13 @@ export function Avatar({ name, size = 36, tone = 'neutral' }: { name: string | u
     </span>
   );
 }
+
+/** The score as a rounded tile tinted by its zone, the way fintech apps mark a category. */
+export function ScoreChip({ score, policy }: { score: number | undefined; policy: Policy | undefined }) {
+  const zone = score === undefined ? 'none' : policy ? zoneFor(score, policy) : 'review';
+  return (
+    <span className={`score-chip score-chip--${zone}`} aria-label={score === undefined ? 'нет балла' : `балл ${score}`}>
+      {score ?? '—'}
+    </span>
+  );
+}

@@ -41,7 +41,7 @@ export function TransactionPage() {
       />
       <div className="txn">
         <div className="txn__main">
-          <section className="panel" aria-label="Операция">
+          <section className="panel hero-card txn__hero" aria-label="Операция">
             <div className="panel__body txn__summary">
               <p className="amount">{formatMoney(data.amount.amount, data.amount.currency)}</p>
               <Parties transaction={data} />

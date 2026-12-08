@@ -9,3 +9,6 @@
   .profile__summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .profile__pair { grid-template-columns: 1fr; }
 }
+
+.profile__summary > div { padding: var(--space-5); }
+.profile__summary dd { font-size: 30px; }

@@ -39,7 +39,7 @@ export function QueueDetail({ transaction, accounts, now, onDecided }: Props) {
 
   return (
     <article className="queue__detail" aria-labelledby="queue-detail-title">
-      <header className="hero">
+      <header className="hero hero-card">
         <div className="hero__text">
           <p className="hero__kind"><Icon name={kindIcon[transaction.kind]} size={16} />{transactionKindLabel[transaction.kind]}</p>
           <h2 id="queue-detail-title" className="hero__amount">{formatMoney(transaction.amount.amount, transaction.amount.currency)}</h2>

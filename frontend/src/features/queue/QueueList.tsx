@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import type { Account, Transaction, TransactionKind } from '../../shared/api/types.ts';
 import { formatMoney } from '../../shared/lib/money.ts';
 import { Icon, type IconName } from '../../shared/ui/Icon.tsx';
-import { ScoreRing } from '../../shared/ui/ScoreRing.tsx';
+import { ScoreChip } from '../../shared/ui/ScoreRing.tsx';
 import { usePolicy } from '../scoring/queries.ts';
 import { describeTransaction } from '../transactions/TransactionsTable.tsx';
 import type { QueueOrder } from './queueOrder.ts';
@@ -65,7 +65,7 @@ export function QueueList({ items, counts, kind, onKind, selectedId, order, onOr
                 to={`/queue/${item.id}`} replace ref={current ? selectedRef : undefined}
                 className="queue-item" aria-current={current ? 'true' : undefined}
               >
-                <ScoreRing score={item.risk_score} policy={policy.data} size={40} />
+                <ScoreChip score={item.risk_score} policy={policy.data} />
                 <span className="queue-item__main">
                   <span className="queue-item__who">{accounts?.get(item.account_id)?.holder_name ?? 'Счёт ' + item.account_id.slice(0, 8)}</span>
                   <span className="queue-item__what"><Icon name={kindIcon[item.kind]} size={14} />{describeTransaction(item)}</span>

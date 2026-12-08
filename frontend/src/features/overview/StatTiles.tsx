@@ -2,7 +2,6 @@ import { Link } from 'react-router';
 import { Area, AreaChart, ResponsiveContainer } from 'recharts';
 import { plural } from '../../shared/lib/format.ts';
 import { useCountUp } from '../../shared/lib/useCountUp.ts';
-import { chartColors } from '../../shared/ui/charts/chartTheme.ts';
 import type { Kpis, Range } from './stats.ts';
 
 const before: Record<Range, string> = { day: 'к прошлым суткам', week: 'к прошлой неделе', month: 'к прошлым 30 дням' };
@@ -43,11 +42,10 @@ function waitedText(minutes: number | null) {
 }
 
 export function StatTiles({ kpis, range, spark }: { kpis: Kpis; range: Range; spark: number[] }) {
-  const colors = chartColors();
   const sparkData = spark.map((value, i) => ({ i, value }));
   return (
     <section className="tiles" aria-label="Главные показатели">
-      <article className="tile">
+      <article className="tile hero-card">
         <h2 className="tile__label">Операций</h2>
         <p className="tile__value"><Count value={kpis.total} /></p>
         <Delta now={kpis.total} then={kpis.totalBefore} goodWhenUp range={range} />
@@ -56,11 +54,11 @@ export function StatTiles({ kpis, range, spark }: { kpis: Kpis; range: Range; sp
             <AreaChart data={sparkData} margin={{ top: 2, right: 0, bottom: 0, left: 0 }}>
               <defs>
                 <linearGradient id="spark-fill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={colors.accent} stopOpacity={0.18} />
-                  <stop offset="100%" stopColor={colors.accent} stopOpacity={0} />
+                  <stop offset="0%" stopColor="#FFFFFF" stopOpacity={0.35} />
+                  <stop offset="100%" stopColor="#FFFFFF" stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <Area type="monotone" dataKey="value" stroke={colors.accent} strokeWidth={2} fill="url(#spark-fill)" isAnimationActive={false} />
+              <Area type="monotone" dataKey="value" stroke="#FFFFFF" strokeWidth={2} fill="url(#spark-fill)" isAnimationActive={false} />
             </AreaChart>
           </ResponsiveContainer>
         </div>

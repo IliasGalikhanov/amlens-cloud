@@ -21,3 +21,12 @@
 .avatar--approve { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--chart-approve); }
 .avatar--review { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--chart-review); }
 .avatar--decline { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--chart-decline); }
+
+.score-chip {
+  display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 14px;
+  font-weight: 700; font-size: 15px; letter-spacing: -0.02em;
+}
+.score-chip--approve { background: var(--approve-wash); color: var(--approve); }
+.score-chip--review { background: var(--review-wash); color: var(--review-ink); }
+.score-chip--decline { background: var(--decline-wash); color: var(--decline); }
+.score-chip--none { background: var(--neutral-wash); color: var(--ink-3); }

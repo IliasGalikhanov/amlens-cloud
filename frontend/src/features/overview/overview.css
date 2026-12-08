@@ -12,12 +12,12 @@
   background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card); color: var(--ink); overflow: hidden;
 }
 .tile__label { font-size: var(--text-sm); font-weight: 500; color: var(--ink-2); letter-spacing: -0.005em; }
-.tile__value { font-size: 36px; font-weight: 700; letter-spacing: -0.035em; line-height: 1.05; }
+.tile__value { font-size: 40px; font-weight: 700; letter-spacing: -0.035em; line-height: 1.05; }
 .tile__delta { font-size: var(--text-sm); color: var(--ink-3); position: relative; z-index: 1; }
 .tile__delta--good { color: var(--approve); }
 .tile__delta--bad { color: var(--decline); }
 .tile__delta-rest { color: var(--ink-3); }
-.tile__spark { position: absolute; left: 0; right: 0; bottom: 0; height: 52px; opacity: 0.9; pointer-events: none; }
+.tile__spark { position: absolute; left: 0; right: 0; bottom: 0; height: 56px; pointer-events: none; }
 .tile--link { transition: transform var(--spring), box-shadow var(--motion); }
 .tile--link:hover { text-decoration: none; box-shadow: var(--shadow-raised); transform: translateY(-2px); }
 .tile__more { margin-top: auto; padding-top: var(--space-2); font-size: var(--text-sm); color: var(--accent); font-weight: 500; }
