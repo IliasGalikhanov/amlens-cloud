@@ -23,7 +23,7 @@ export function Layout() {
         <div className="topbar__inner">
           <NavLink to="/" className="topbar__brand">
             <span className="brand-mark" aria-hidden="true" />
-            Антифрод
+            AERO
           </NavLink>
           <nav className="topbar__nav" aria-label="Разделы">
             {sections.map((section) => (

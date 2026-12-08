@@ -1,6 +1,6 @@
 .login { display: grid; place-items: center; min-height: 100vh; padding: var(--space-6) var(--space-4); }
 .login__box { width: min(400px, 100%); display: grid; gap: var(--space-5); }
-.login__brand { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: var(--text-md); font-weight: 650; letter-spacing: -0.02em; }
+.login__brand { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: var(--text-md); font-weight: 700; letter-spacing: 0.06em; }
 .login__form {
   display: grid; gap: var(--space-4); padding: var(--space-6);
   background: var(--surface); border-radius: 20px; box-shadow: var(--shadow-raised);

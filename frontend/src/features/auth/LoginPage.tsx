@@ -35,7 +35,7 @@ export function LoginPage() {
   return (
     <main className="login">
       <div className="login__box">
-        <div className="login__brand"><span className="brand-mark" aria-hidden="true" />Антифрод</div>
+        <div className="login__brand"><span className="brand-mark" aria-hidden="true" />AERO</div>
         <form className="login__form" onSubmit={submit} noValidate>
           <div className="login__heading">
             <h1>Вход в консоль</h1>
