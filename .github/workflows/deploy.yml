@@ -54,7 +54,6 @@ jobs:
           go test -count=1 ./...
 
       - uses: hashicorp/setup-terraform@v3
-        if: hashFiles('terraform/**/*.tf') != ''
         with:
           terraform_version: "~1.11"
 
@@ -71,6 +70,12 @@ jobs:
             terraform -chdir=terraform/environments/$env validate
             echo "::endgroup::"
           done
+
+      - name: Terraform fmt and validate (deploy/monitoring)
+        run: |
+          terraform fmt -check -recursive -diff deploy/monitoring/terraform
+          terraform -chdir=deploy/monitoring/terraform init -backend=false -input=false
+          terraform -chdir=deploy/monitoring/terraform validate
 
       - name: Dockerfile lint (hadolint)
         uses: hadolint/hadolint-action@v3.1.0
