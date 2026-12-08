@@ -68,7 +68,7 @@
 .panel__body { padding: var(--space-4) var(--space-5) var(--space-5); }
 .panel__title { font-size: var(--text-md); font-weight: 600; letter-spacing: -0.015em; }
 .panel__subtitle { font-size: var(--text-sm); color: var(--ink-3); }
-.panel + .panel, .panel + .section { margin-top: var(--space-5); }
+.panel + .section { margin-top: var(--space-5); }
 
 .details { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--space-4) var(--space-5); margin: 0; }
 .details dt { font-size: var(--text-xs); color: var(--ink-3); margin-bottom: 2px; }

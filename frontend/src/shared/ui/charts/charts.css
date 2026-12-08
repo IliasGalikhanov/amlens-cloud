@@ -17,3 +17,13 @@
 /* Recharts draws focus rings on SVG wrappers; keep them off, the tooltip shows what is under the pointer */
 .recharts-wrapper, .recharts-surface { outline: none; }
 .recharts-wrapper :focus { outline: none; }
+
+/* Chart cards: a titled card with an optional legend or control on the right */
+.chart-card { display: grid; align-content: start; gap: var(--space-3); padding: var(--space-5); min-width: 0; }
+.chart-card--wide { grid-column: span 2; }
+.chart-card__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+.chart-card__plot { width: 100%; min-width: 0; }
+.chart-card__note { font-size: var(--text-xs); color: var(--ink-3); }
+.chart-card__link { font-size: var(--text-sm); font-weight: 500; }
+.chart-card__empty { padding: var(--space-5) 0; font-size: var(--text-sm); }
+

@@ -1,6 +1,5 @@
 .txn { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--space-5); align-items: start; }
 .txn__main, .txn__side { display: grid; gap: var(--space-5); }
-.txn__main > .panel + .panel, .txn__side > .panel + .panel { margin-top: 0; }
 .txn__title { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
 .txn__summary { display: grid; gap: var(--space-4); }
 .txn__summary .amount { margin: 0; }

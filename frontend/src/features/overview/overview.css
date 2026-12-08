@@ -2,6 +2,9 @@
 .overview__updated { font-size: var(--text-sm); margin-right: var(--space-2); }
 .overview__note { font-size: var(--text-xs); }
 
+/* Grid of chart cards */
+.overview__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
+
 /* Stat tiles: the numbers first, large and calm */
 .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); }
 .tile {
@@ -18,16 +21,6 @@
 .tile--link { transition: transform var(--spring), box-shadow var(--motion); }
 .tile--link:hover { text-decoration: none; box-shadow: var(--shadow-raised); transform: translateY(-2px); }
 .tile__more { margin-top: auto; padding-top: var(--space-2); font-size: var(--text-sm); color: var(--accent); font-weight: 500; }
-
-/* Chart cards */
-.overview__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
-.chart-card { display: grid; align-content: start; gap: var(--space-3); padding: var(--space-5); min-width: 0; }
-.chart-card--wide { grid-column: span 2; }
-.chart-card__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
-.chart-card__plot { width: 100%; min-width: 0; }
-.chart-card__note { font-size: var(--text-xs); color: var(--ink-3); }
-.chart-card__link { font-size: var(--text-sm); font-weight: 500; }
-.chart-card__empty { padding: var(--space-5) 0; font-size: var(--text-sm); }
 
 .donut { display: grid; grid-template-columns: 148px minmax(0, 1fr); align-items: center; gap: var(--space-5); padding-top: var(--space-2); }
 .donut__plot { position: relative; height: 148px; }

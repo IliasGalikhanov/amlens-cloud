@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
 import { transactionsApi } from '../../shared/api/transactions.ts';
@@ -10,6 +11,9 @@ import { TransactionsTable } from '../transactions/TransactionsTable.tsx';
 import { AccountActions } from './AccountActions.tsx';
 import { useAccount } from './queries.ts';
 import './accounts.css';
+
+// The charts come with their own chunk, so the card itself opens fast.
+const AccountRiskProfile = lazy(() => import('./profile/AccountRiskProfile.tsx'));
 
 export function AccountPage() {
   const { accountId } = useParams();
@@ -49,6 +53,9 @@ export function AccountPage() {
               </dl>
             </div>
           </section>
+          <Suspense fallback={<Loading label="Строим профиль риска…" />}>
+            <AccountRiskProfile account={data} />
+          </Suspense>
           <AccountTransactions accountId={data.id} />
         </div>
         <AccountActions account={data} />
