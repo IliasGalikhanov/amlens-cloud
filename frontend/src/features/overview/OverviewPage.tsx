@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { ErrorNotice, Loading } from '../../shared/ui/Notice.tsx';
 import { PageHeader } from '../../shared/ui/PageHeader.tsx';
 import { usePolicy } from '../scoring/queries.ts';
-import { TRANSACTION_CAP, useAllTransactions } from '../transactions/queries.ts';
+import { useAllTransactions } from '../transactions/queries.ts';
 import { useAccountDirectory } from '../transfers/queries.ts';
 import { buildTransferGraph } from '../transfers/transferGraph.ts';
 import { ActivityChart } from './ActivityChart.tsx';
@@ -12,8 +12,10 @@ import { RingsCard } from './RingsCard.tsx';
 import { RulesChart } from './RulesChart.tsx';
 import { ScoreChart } from './ScoreChart.tsx';
 import { StatTiles } from './StatTiles.tsx';
-import { useEvaluations } from './queries.ts';
-import { activity, heatmap, kpis, outcomes, rangeLength, ruleHits, scoreHistogram, scoredWithHits, sparkline, within, type Range } from './stats.ts';
+import { useOverviewStats } from './queries.ts';
+import {
+  binsFromScores, bucketsFromActivity, cellsFromHeatmap, hitsFromRuleStats, kpisFromSummary, outcomesFromSummary, rangeLength, within, type Range,
+} from './stats.ts';
 import '../../shared/ui/charts/charts.css';
 import './overview.css';
 
@@ -23,41 +25,32 @@ const ranges: { value: Range; label: string }[] = [
   { value: 'month', label: '30 дней' },
 ];
 
-const RULE_SAMPLE = 150;
 const time = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' });
 
-/** The first screen: how the day is going, in numbers and pictures. */
+/** The first screen: how the day is going, in numbers and pictures, from the statistics endpoints. */
 export function OverviewPage() {
   const [range, setRange] = useState<Range>('day');
-  const all = useAllTransactions();
+  const stats = useOverviewStats(range);
   const policy = usePolicy();
   const accounts = useAccountDirectory();
+  // Circles of transfers need the transfers themselves, not totals: they still come from the operation list.
+  const all = useAllTransactions();
 
-  const view = useMemo(() => {
+  const updatedAt = stats.summary.dataUpdatedAt;
+  const kpis = useMemo(() => stats.summary.data && kpisFromSummary(stats.summary.data, updatedAt), [stats.summary.data, updatedAt]);
+  const loops = useMemo(() => {
     if (!all.data) return null;
     const now = all.data.loadedAt;
-    const items = all.data.items;
-    const inRange = within(items, now - rangeLength[range], now + 1);
-    return {
-      kpis: kpis(items, range, now),
-      activity: activity(items, range, now),
-      scores: scoreHistogram(inRange),
-      outcomes: outcomes(inRange),
-      spark: sparkline(items, now),
-      explained: scoredWithHits(inRange, RULE_SAMPLE),
-      loops: buildTransferGraph(inRange),
-      // A rhythm needs several weeks; the heatmap always looks at the last 30 days.
-      heat: heatmap(within(items, now - rangeLength.month, now + 1)),
-    };
+    return buildTransferGraph(within(all.data.items, now - rangeLength[range], now + 1));
   }, [all.data, range]);
 
-  const evaluations = useEvaluations(view?.explained ?? []);
-  const rules = useMemo(() => ruleHits(evaluations.data ?? []), [evaluations.data]);
+  const error = stats.summary.error ?? stats.activity.error ?? stats.scores.error;
+  const ready = stats.summary.data && stats.activity.data && stats.scores.data && policy.data;
 
   return (
     <>
       <PageHeader title="Обзор">
-        {all.data && <span className="muted overview__updated">Обновлено в {time.format(all.data.loadedAt)}</span>}
+        {updatedAt > 0 && <span className="muted overview__updated">Обновлено в {time.format(updatedAt)}</span>}
         <div className="segmented" role="group" aria-label="Период">
           {ranges.map((item) => (
             <button key={item.value} type="button" className="segmented__item" aria-pressed={range === item.value} onClick={() => setRange(item.value)}>
@@ -67,23 +60,24 @@ export function OverviewPage() {
         </div>
       </PageHeader>
 
-      {all.isError && <ErrorNotice error={all.error} onRetry={() => void all.refetch()} />}
-      {(all.isPending || policy.isPending) && <Loading label="Считаем показатели…" />}
+      {error && <ErrorNotice error={error} onRetry={() => { void stats.summary.refetch(); void stats.activity.refetch(); void stats.scores.refetch(); }} />}
+      {!ready && !error && <Loading label="Считаем показатели…" />}
 
-      {view && policy.data && (
+      {ready && kpis && (
         <div className="overview">
-          <StatTiles kpis={view.kpis} range={range} spark={view.spark} />
+          <StatTiles kpis={kpis} range={range} spark={(stats.spark.data?.items ?? []).map((item) => item.total)} />
           <div className="overview__grid">
-            <ActivityChart data={view.activity} range={range} />
-            <OutcomeDonut totals={view.outcomes} />
-            <ScoreChart bins={view.scores} policy={policy.data} />
-            <RulesChart rules={rules} sample={view.explained.length} loading={evaluations.isPending && view.explained.length > 0} />
-            <RingsCard graph={view.loops} accounts={accounts.data} />
-            <ActivityHeatmap cells={view.heat} days={30} />
+            <ActivityChart data={bucketsFromActivity(stats.activity.data!)} range={range} />
+            <OutcomeDonut totals={outcomesFromSummary(stats.summary.data!)} />
+            <ScoreChart bins={binsFromScores(stats.scores.data!)} policy={policy.data!} />
+            <RulesChart
+              rules={stats.rules.data ? hitsFromRuleStats(stats.rules.data).filter((r) => r.hits > 0) : []}
+              sample={stats.rules.data?.evaluations ?? 0}
+              loading={stats.rules.isPending}
+            />
+            {loops && <RingsCard graph={loops} accounts={accounts.data} />}
+            {stats.heatmap.data && <ActivityHeatmap cells={cellsFromHeatmap(stats.heatmap.data)} days={30} />}
           </div>
-          {all.data?.capped && (
-            <p className="muted overview__note">Показатели посчитаны по последним {TRANSACTION_CAP} операциям.</p>
-          )}
         </div>
       )}
     </>

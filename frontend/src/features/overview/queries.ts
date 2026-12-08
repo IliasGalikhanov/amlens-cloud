@@ -1,5 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { scoringApi } from '../../shared/api/scoring.ts';
+import { statsApi } from '../../shared/api/stats.ts';
+import { windowFor, type Range } from './stats.ts';
 import type { Evaluation, Transaction } from '../../shared/api/types.ts';
 
 /** Runs `work` over the items with at most `limit` requests in flight. */
@@ -31,5 +33,36 @@ export function useEvaluations(transactions: Transaction[]) {
     },
     enabled: ids.length > 0,
     staleTime: Infinity,
+  });
+}
+
+/**
+ * Everything the overview draws, from the statistics endpoints. The window is
+ * taken at fetch time, so keys stay stable and a refetch moves it forward.
+ */
+export function useOverviewStats(range: Range) {
+  const day = range === 'day';
+  const fresh = { staleTime: 30_000, refetchInterval: 60_000 } as const;
+  const summary = useQuery({ queryKey: ['stats', 'summary', range], queryFn: () => statsApi.summary(windowFor(range, Date.now())), ...fresh });
+  const activity = useQuery({
+    queryKey: ['stats', 'activity', range],
+    queryFn: () => statsApi.activity(windowFor(range, Date.now()), day ? 'hour' : 'day'),
+    ...fresh,
+  });
+  // The tile's sparkline is always the last 24 hours, hour by hour.
+  const spark = useQuery({ queryKey: ['stats', 'activity', 'day'], queryFn: () => statsApi.activity(windowFor('day', Date.now()), 'hour'), ...fresh });
+  const scores = useQuery({ queryKey: ['stats', 'scores', range], queryFn: () => statsApi.scores(windowFor(range, Date.now())), ...fresh });
+  // A weekly rhythm needs several weeks: the heatmap always looks at 30 days.
+  const heatmap = useQuery({ queryKey: ['stats', 'heatmap', 'month'], queryFn: () => statsApi.heatmap(windowFor('month', Date.now())), ...fresh });
+  const rules = useRuleStats(range);
+  return { summary, activity, spark, scores, heatmap, rules };
+}
+
+export function useRuleStats(range: Range) {
+  return useQuery({
+    queryKey: ['stats', 'rules', range],
+    queryFn: () => statsApi.ruleStats(windowFor(range, Date.now())),
+    staleTime: 30_000,
+    refetchInterval: 60_000,
   });
 }

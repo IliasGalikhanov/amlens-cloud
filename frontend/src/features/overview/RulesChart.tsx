@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { Bar, BarChart, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { plural } from '../../shared/lib/format.ts';
 import { ruleKindLabel } from '../../shared/lib/labels.ts';
 import type { RuleKind } from '../../shared/api/types.ts';
 import { Loading } from '../../shared/ui/Notice.tsx';
@@ -16,7 +17,7 @@ export function RulesChart({ rules, sample, loading }: { rules: RuleHits[]; samp
       <div className="chart-card__head">
         <div>
           <h2 id="rules-title" className="panel__title">Какие правила срабатывают</h2>
-          <p className="panel__subtitle">по {sample} последним операциям, где сработало хоть одно правило</p>
+          <p className="panel__subtitle">из {sample.toLocaleString('ru-RU')} {plural(sample, ['оценки', 'оценок', 'оценок'])} скоринга за период</p>
         </div>
         <Link to="/rules" className="chart-card__link">Правила</Link>
       </div>

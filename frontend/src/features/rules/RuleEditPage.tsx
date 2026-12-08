@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../shared/api/http.ts';
 import { currencies, type Rule, type RuleKind } from '../../shared/api/types.ts';
@@ -10,6 +10,9 @@ import { useAuth } from '../auth/AuthProvider.tsx';
 import { useRule, useSaveRule } from './queries.ts';
 import { describeCondition, draftFromRule, inputFromDraft, paramFields, validateDraft, withKind, type RuleDraft } from './ruleParams.ts';
 import './rules.css';
+
+// Charts of the backtest come with their own chunk.
+const RuleBacktest = lazy(() => import('./RuleBacktest.tsx'));
 
 const kinds = Object.keys(paramFields) as RuleKind[];
 
@@ -66,7 +69,9 @@ function RuleForm({ rule }: { rule: Rule | null }) {
 
   const preview = Object.keys(errors).some((key) => key.startsWith('params.')) ? null : describeCondition(draft.kind, inputFromDraft(draft).params);
 
+  const backtestInput = Object.keys(errors).length === 0 ? inputFromDraft(draft) : null;
   return (
+    <>
     <form className="rule-form panel" onSubmit={submit} noValidate>
       <fieldset className="panel__body rule-form__body" disabled={!editable || save.isPending}>
         {!editable && <p className="rules__readonly">Менять правила может администратор.</p>}
@@ -127,6 +132,12 @@ function RuleForm({ rule }: { rule: Rule | null }) {
         {rule && <p className="muted rule-form__meta">Создано {formatDateTime(rule.created_at)}, изменено {formatDateTime(rule.updated_at)}</p>}
       </fieldset>
     </form>
+    {editable && (
+      <Suspense fallback={<Loading label="Готовим проверку на истории…" />}>
+        <RuleBacktest rule={rule} input={backtestInput} />
+      </Suspense>
+    )}
+    </>
   );
 }
 

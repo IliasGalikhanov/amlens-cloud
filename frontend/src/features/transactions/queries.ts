@@ -60,6 +60,7 @@ export function useDecide() {
       client.setQueryData(transactionKeys.list(reviewFilter), (page: { items: Transaction[] } | undefined) =>
         page && { ...page, items: page.items.filter((item) => item.id !== transaction.id) });
       void client.invalidateQueries({ queryKey: ['transactions', 'list'] });
+      void client.invalidateQueries({ queryKey: ['stats'] });
     },
   });
 }

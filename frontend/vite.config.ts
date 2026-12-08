@@ -13,7 +13,7 @@ export default defineConfig({
   server: {
     proxy: {
       '^/api/v1/(auth|users|accounts)': service('ACCOUNTS_URL', 18081),
-      '^/api/v1/(transactions|receipts)': service('TRANSACTIONS_URL', 18091),
+      '^/api/v1/(transactions|receipts|stats)': service('TRANSACTIONS_URL', 18091),
       '^/api/v1/(rules|policy|evaluations)': service('SCORING_URL', 18085),
     },
   },
