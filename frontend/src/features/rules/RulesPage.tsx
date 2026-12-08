@@ -4,6 +4,7 @@ import type { Rule } from '../../shared/api/types.ts';
 import { ruleKindLabel } from '../../shared/lib/labels.ts';
 import { EmptyState, ErrorNotice, Loading } from '../../shared/ui/Notice.tsx';
 import { PageHeader } from '../../shared/ui/PageHeader.tsx';
+import { PageIntro } from '../../shared/ui/PageIntro.tsx';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { usePolicy } from '../scoring/queries.ts';
 import { useRuleStats } from '../overview/queries.ts';
@@ -32,13 +33,17 @@ export function RulesPage() {
         {editable && <Link className="button button--primary" to="/rules/new">Новое правило</Link>}
       </PageHeader>
 
-      {policy.data && (
-        <p className="rules__policy">
-          Баллы сработавших правил складываются, максимум {policy.data.max_score}. Колонка «Срабатывало» — сколько раз правило сработало за 30 дней из {evaluated.toLocaleString('ru-RU')} оценок.
-          От <strong>{policy.data.review_at}</strong> операция уходит на проверку, от <strong>{policy.data.decline_at}</strong> отклоняется.
-          {' '}Изменения правил действуют сразу, для уже оценённых операций баллы не пересчитываются.
-        </p>
-      )}
+      <PageIntro
+        icon="shield"
+        facts={policy.data ? [
+          { label: 'На проверку от', value: policy.data.review_at, tone: 'review' },
+          { label: 'Отказ от', value: policy.data.decline_at, tone: 'decline' },
+          { label: 'Оценок за 30 дней', value: evaluated.toLocaleString('ru-RU') },
+        ] : []}
+      >
+        Баллы сработавших правил складываются, максимум {policy.data?.max_score ?? 100}. Изменения действуют сразу,
+        уже оценённые операции не пересчитываются. «Срабатывало» — сколько раз правило сработало за 30 дней.
+      </PageIntro>
 
       {rules.isPending && <Loading />}
       {rules.isError && <ErrorNotice error={rules.error} onRetry={() => void rules.refetch()} />}

@@ -1,14 +1,14 @@
-.overview { display: grid; gap: var(--space-5); }
+.overview { display: grid; gap: var(--gap); }
 .overview__updated { font-size: var(--text-sm); margin-right: var(--space-2); }
 .overview__note { font-size: var(--text-xs); }
 
 /* Grid of chart cards */
-.overview__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
+.overview__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
 
 /* Stat tiles: the numbers first, large and calm */
-.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); }
 .tile {
-  position: relative; display: grid; align-content: start; gap: 6px; min-height: 148px; padding: var(--space-5);
+  position: relative; display: grid; align-content: start; gap: 6px; min-height: 148px; padding: var(--card-pad);
   background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card); color: var(--ink); overflow: hidden;
 }
 .tile__label { font-size: var(--text-sm); font-weight: 500; color: var(--ink-2); letter-spacing: -0.005em; }

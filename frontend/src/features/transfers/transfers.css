@@ -2,7 +2,7 @@
 .transfers__only { margin-top: 0; min-height: 36px; }
 .transfers__note { margin-bottom: var(--space-3); font-size: var(--text-sm); color: var(--review-ink); }
 
-.transfers { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: var(--space-5); align-items: start; }
+.transfers { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: var(--gap); align-items: start; }
 .transfers__stage {
   position: relative; background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card); overflow: hidden;
 }

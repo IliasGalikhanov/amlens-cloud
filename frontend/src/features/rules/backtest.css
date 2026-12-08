@@ -1,4 +1,4 @@
-.backtest { max-width: 720px; margin-top: var(--space-5); }
+.backtest { min-width: 0; }
 .backtest__body { display: grid; gap: var(--space-4); }
 .backtest__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
 .backtest__controls { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
@@ -9,6 +9,7 @@
 .backtest__meta { font-size: var(--text-sm); margin-top: calc(-1 * var(--space-3)); }
 
 .backtest__rows { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
+.backtest__empty { display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-6) var(--space-4); text-align: center; color: var(--ink-3); font-size: var(--text-sm); border-radius: 18px; background: var(--surface-sunk); }
 .backtest__row { display: grid; gap: 4px; padding: var(--space-4); border-radius: 18px; background: var(--surface-sunk); }
 .backtest__label { font-size: var(--text-sm); color: var(--ink-2); }
 .backtest__numbers { display: flex; align-items: baseline; gap: 8px; font-size: 26px; font-weight: 700; letter-spacing: -0.03em; }

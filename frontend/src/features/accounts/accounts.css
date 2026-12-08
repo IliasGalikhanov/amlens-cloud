@@ -1,5 +1,5 @@
 /* Account card */
-.account { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--space-5); align-items: start; }
+.account { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--gap); align-items: start; }
 .account__title { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
 .account__number { margin-top: var(--space-1); color: var(--ink-2); }
 

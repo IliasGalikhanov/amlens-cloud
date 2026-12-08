@@ -71,7 +71,7 @@ function RuleForm({ rule }: { rule: Rule | null }) {
 
   const backtestInput = Object.keys(errors).length === 0 ? inputFromDraft(draft) : null;
   return (
-    <>
+    <div className={editable ? 'rule-edit' : 'rule-edit rule-edit--single'}>
     <form className="rule-form panel" onSubmit={submit} noValidate>
       <fieldset className="panel__body rule-form__body" disabled={!editable || save.isPending}>
         {!editable && <p className="rules__readonly">Менять правила может администратор.</p>}
@@ -137,7 +137,7 @@ function RuleForm({ rule }: { rule: Rule | null }) {
         <RuleBacktest rule={rule} input={backtestInput} />
       </Suspense>
     )}
-    </>
+    </div>
   );
 }
 

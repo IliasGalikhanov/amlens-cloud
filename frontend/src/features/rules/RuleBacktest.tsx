@@ -63,7 +63,13 @@ export default function RuleBacktest({ rule, input }: Props) {
         </div>
         {!input && <p className="field__hint">Исправьте ошибки в форме, чтобы проверить правило.</p>}
         {run.isError && <ErrorNotice error={run.error} />}
-        {run.data && <Result sim={run.data} days={days} />}
+        {run.data ? <Result sim={run.data} days={days} /> : !run.isPending && (
+          <div className="backtest__empty">
+            <strong>Сколько операций ушло бы на проверку с этим правилом?</strong>
+            Измените условия или балл слева и нажмите «Проверить»: увидите одобрение, проверку и отказ «было → стало»,
+            нагрузку по дням и операции, у которых поменялось бы решение.
+          </div>
+        )}
       </div>
     </section>
   );

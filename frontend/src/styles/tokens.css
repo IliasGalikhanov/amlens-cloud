@@ -72,6 +72,9 @@
   --radius-pill: 999px;      /* buttons, chips */
   --radius-card: 24px;       /* cards */
   --control-height: 40px;
+  /* One rhythm for every screen: padding inside a card, gap between cards */
+  --card-pad: 24px;
+  --gap: 16px;
   --bar-height: 56px;
   --content-width: 1280px;
 

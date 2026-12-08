@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { plural } from '../../shared/lib/format.ts';
 import { EmptyState, ErrorNotice, Loading } from '../../shared/ui/Notice.tsx';
 import { PageHeader } from '../../shared/ui/PageHeader.tsx';
+import { PageIntro } from '../../shared/ui/PageIntro.tsx';
 import { useRules } from '../rules/queries.ts';
 import { loopsCount } from './loopNames.ts';
 import { SelectionPanel } from './SelectionPanel.tsx';
@@ -69,11 +70,17 @@ export function TransfersPage() {
   return (
     <>
       <PageHeader title="Схема переводов" />
-      <p className="transfers__intro">
-        Люди и переводы между ними. Круг — деньги вернулись к отправителю не больше чем за {maxLength}{' '}
-        {plural(maxLength, ['шаг', 'шага', 'шагов'])}, как их ищет правило скоринга; круги с общими участниками собраны в группы.
-        Нажмите на человека, чтобы увидеть его окружение и подробности.
-      </p>
+      <PageIntro
+        icon="loop"
+        facts={[
+          { label: 'Круг', value: `до ${maxLength} ${plural(maxLength, ['шага', 'шагов', 'шагов'])}` },
+          { label: 'Групп', value: full.groups.length, tone: full.groups.length ? 'review' : 'neutral' },
+          { label: 'Кругов', value: full.rings.length, tone: full.rings.length ? 'review' : 'neutral' },
+        ]}
+      >
+        Люди и переводы между ними. Круг — деньги вернулись к отправителю, как их ищет правило скоринга;
+        круги с общими участниками собраны в группы. Нажмите на человека, чтобы увидеть его окружение.
+      </PageIntro>
 
       <div className="toolbar">
         <div className="segmented" role="group" aria-label="Период">

@@ -1,5 +1,5 @@
 /* Shift summary */
-.queue-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.4fr); gap: var(--space-4); margin-bottom: var(--space-5); }
+.queue-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.4fr); gap: var(--gap); margin-bottom: var(--gap); }
 .queue-stat {
   display: flex; align-items: center; gap: var(--space-3); padding: var(--space-4);
   background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card); min-width: 0;
@@ -7,7 +7,7 @@
 .queue-stat__icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; flex: none; }
 .queue-stat__icon--review { background: var(--review-wash); color: var(--review-ink); }
 .queue-stat__icon--hero { background: rgb(255 255 255 / 0.18); color: #fff; }
-.queue-stat { padding: var(--space-5); }
+.queue-stat { padding: var(--card-pad); }
 .queue-stat .queue-progress { background: var(--fill); }
 .queue-stat__icon--fresh { background: var(--approve-wash); color: var(--approve); }
 .queue-stat__icon--long { background: var(--review-wash); color: var(--review-ink); }
@@ -72,13 +72,13 @@
 .wait--overdue { background: var(--decline-wash); color: var(--decline); }
 
 /* Detail */
-.queue__detail { display: flex; flex-direction: column; gap: var(--space-5); padding: var(--space-5) var(--space-6) 0; min-width: 0; animation: detail-in 260ms cubic-bezier(0.25, 0.1, 0.25, 1); }
+.queue__detail { display: flex; flex-direction: column; gap: var(--card-pad); padding: var(--card-pad) var(--card-pad) 0; min-width: 0; animation: detail-in 260ms cubic-bezier(0.25, 0.1, 0.25, 1); }
 @keyframes detail-in { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { .queue__detail { animation: none; } }
 
 .hero {
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-5);
-  padding: var(--space-5) var(--space-6); border-radius: var(--radius-card);
+  padding: var(--card-pad); border-radius: var(--radius-card);
 }
 .hero__kind { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; background: rgb(255 255 255 / 0.18); font-size: var(--text-sm); font-weight: 600; }
 .hero .wait { background: rgb(255 255 255 / 0.18); color: #fff; }
@@ -132,7 +132,7 @@ a.flow__party:hover { background: var(--fill); text-decoration: none; }
 .client-history__legend { font-size: var(--text-xs); }
 
 .queue__decision {
-  position: sticky; bottom: 0; margin: auto calc(-1 * var(--space-6)) 0; padding: var(--space-4) var(--space-6);
+  position: sticky; bottom: 0; margin: auto calc(-1 * var(--card-pad)) 0; padding: var(--space-4) var(--card-pad);
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap;
   background: var(--material); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
   border-top: 1px solid var(--line);
