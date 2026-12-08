@@ -45,8 +45,9 @@ yc managed-postgresql cluster start-failover <cluster-name>      # switch master
 
 Requests fail for a few seconds while the master moves, `/readyz` turns
 red, pods are not restarted (liveness checks only the process), then the
-pool reconnects through the `c-<id>.rw` host. No committed transaction is
-lost: the replica was synchronous.
+pool reconnects through the `c-<id>.rw` host. Check before the defense
+that the cluster uses synchronous replication (Almas): then no committed
+transaction is lost.
 
 ## 2. Load test with HPA (about 8 minutes)
 
