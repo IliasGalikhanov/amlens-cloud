@@ -1,82 +1,125 @@
-# AMLens frontend
+# AERO frontend
 
-React, TypeScript, Vite, Cytoscape.js and plain CSS. The single-page analyst workspace connects to the Go HTTP API.
+The analyst console of the FinTech anti-fraud system: review queue, accounts,
+scoring rules, money-movement graph and analytics. React 19, TypeScript, Vite,
+TanStack Query, React Router, Recharts, react-force-graph. The interface is in
+Russian.
 
-## Development
+The backend API is the source of truth: see [`backend/README.md`](../backend/README.md),
+[`backend/docs/contracts.md`](../backend/docs/contracts.md) and the services'
+`openapi.yaml`. The analytics endpoints follow
+[`docs/analytics-api.md`](docs/analytics-api.md).
 
-Use Node.js 24.11.0 (see `.nvmrc`) and npm 11.6.1. From `frontend`:
+## Screens
+
+| Path | What it does | API |
+|---|---|---|
+| `/login` | Sign-in; the session (JWT) lives in `sessionStorage` until `expires_at`, the role comes from `/auth/me` | accounts |
+| `/overview` | Tiles, operations per hour or day, outcomes, score bins, rule hits, transfer circles, weekday × hour heatmap | `/stats/*`, `/rules/stats`, transactions |
+| `/queue/:id?` | Operations in review: J/K to move, A to approve, D to decline with a reason; client history, fired rules | transactions, evaluations |
+| `/transactions/:id` | Operation card: parties, scoring explanation, decision, cash receipt upload (presigned PUT) and verdict | transactions, evaluations, Object Storage |
+| `/accounts`, `/accounts/:id` | List with status and IIN filters; card with risk profile and role-aware actions (block, unblock, limit, close) | accounts, transactions |
+| `/rules`, `/rules/:id`, `/rules/new` | Rules with hit counts; editor (admin) with "Проверить на истории" backtest | rules, `/rules/stats`, `/rules/simulate` |
+| `/transfers` | Force-directed transfer graph; circles of money and groups of circles; focus on one person with a contact-like card | transactions, accounts |
+
+Roles: `admin` can do everything; `analyst` reads, blocks accounts and decides
+operations, but cannot unblock, close, change limits or edit rules. The
+interface hides what a role cannot do; the backend checks every call.
+
+## Layout
+
+```
+src/
+  app/            router, top bar, user menu, error page
+  shared/
+    api/          typed clients: http.ts (errors → ApiError), accounts, transactions, scoring, stats
+    lib/          money as decimal strings, dates in Asia/Almaty, labels, error texts
+    ui/           notices, badges, score ring and chip, icons, chart theme and tooltips
+  features/
+    auth/ accounts/ queue/ transactions/ receipts/ scoring/ rules/ overview/ transfers/
+dev/              local backend, demo data, OCR stand-in (not shipped)
+docs/             analytics API contract
+```
+
+Pure logic (money, stats mapping, graph and circles, layouts, filters, backtest
+comparison) sits in `*.ts` files next to the screens and is tested with
+`node --test` (`*.test.mjs`); components stay thin.
+
+## Run locally
+
+Node from [`.nvmrc`](.nvmrc) (24.11), Go 1.25 and Docker running.
 
 ```sh
 npm ci
-npm run dev
+npm run backend   # PostgreSQL :15432 and MinIO :9000 in Docker, the three Go services on :18081, :18091, :18085
+npm run seed      # analyst user, accounts, review cases, a ring of transfers, a blocked account
+npm run history   # optional: 400 operations spread over the last 7 days, for the charts
+npm run dev       # http://localhost:5173
 ```
 
-Real API mode is the default. Before data is uploaded, the workspace is empty. Backend connection failures are shown with a retry action.
+Sign in as `admin@bank.kz` / `change-me-please` or `analyst@bank.kz` /
+`analyst-pass-2026` (values in [`dev/config.mjs`](dev/config.mjs), local only).
 
-Start Go separately from `backend` (Go 1.25.5+). Example for PowerShell:
+Vite forwards API paths to the service that owns them, the same split the load
+balancer makes in the cloud:
 
-```powershell
-go mod download
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-go run ./cmd/amlens serve --env-file .env
-```
-
-Vite proxies `/api` to http://127.0.0.1:8000 and normally serves the frontend at http://127.0.0.1:5173. For another API origin, copy `.env.example` to `.env` and set `VITE_API_BASE_URL`. Direct cross-origin requests also require the frontend origin in backend `CORS_ORIGINS`. Restart Vite after changing its environment.
-
-Configure AI in `backend/.env` as described in the [backend guide](../backend/README.md). Go only reads that file when `--env-file .env` is supplied. Restart the backend after changes. Never put keys in `VITE_*` variables. Graph analysis works without AI.
-
-AI readiness is checked when opening the assistant and with “Check connection”. This does not reset the graph or selected client. Network errors and missing configuration are distinguished. `ai_configured=true` confirms server settings; the key and model are exercised only when sending a question.
-
-Docker Compose already includes Caddy as a reverse proxy. For another deployment, configure a proxy or set the full `VITE_API_BASE_URL` before building. Vite's development proxy is not part of the production bundle. One API process serves a shared workspace without authentication; SQLite history survives restart.
-
-## Localization
-
-English is the initial language. The header selector provides English, Russian and Kazakh. The choice is stored as `amlens.language` in local storage and synchronized across tabs. Blocked storage does not prevent changing the current session language.
-
-`src/i18n/messages.json` contains the three translations. `core.ts` handles preferences and interpolation; `react.ts` provides the subscription hook. Components translate visible labels and accessible names. Dates, amounts and scores use the active locale; currency remains KZT. The document title and HTML language also update.
-
-API requests carry `Accept-Language`. Switching language refreshes analysis descriptions while preserving the chosen client and list filters. Existing assistant answers are cleared and pending answers are cancelled; no replacement AI request is sent automatically. User questions, filenames and identifiers are not translated.
-
-## API integration
-
-The canonical contract is [backend/docs/data_contract.md](../backend/docs/data_contract.md).
-
-| Endpoint | Purpose |
+| Path | Service |
 |---|---|
-| GET /api/health | Availability, analysis readiness and AI configuration |
-| POST /api/analyze | Three multipart files; response after calculation |
-| GET /api/analysis | Full nodes, edges, clusters, rankings and summary |
-| GET /api/analyses | Saved analysis history |
-| POST /api/analyses/{id}/activate | Restore a saved analysis |
-| GET /api/nodes/{gid} | Client metrics, connections, limitations and data gaps |
-| GET /api/exports/{name} | nodes_roles.csv, clusters.csv, top_nodes.csv |
-| POST /api/ask | Question using the active analysis ID and selected client |
+| `/api/v1/auth`, `/users`, `/accounts` | accounts :18081 (`ACCOUNTS_URL`) |
+| `/api/v1/transactions`, `/receipts`, `/stats` | transactions :18091 (`TRANSACTIONS_URL`) |
+| `/api/v1/rules`, `/policy`, `/evaluations` | scoring :18085 (`SCORING_URL`) |
 
-HTTP requests and API environment handling live in `src/shared/api`. Wire DTOs are in `types.ts`; UI contracts are in `src/shared/contracts.ts`. `analysisModel.ts` adapts data to the graph. Int64 identifiers stay strings during search, comparison and transmission. Errors are displayed in the relevant operation; obsolete requests are cancelled.
+Dev scripts:
 
-`VITE_API_MOCK=true` explicitly enables synthetic frontend JSON fixtures. Its graph only contains fixture edges, and its detailed example card uses gid 1005. Upload and AI are disabled. The application never silently switches to mock data on an API failure. The Compose demo instead runs the real Go analysis on generated Parquet.
+- `npm run seed -- --force` adds another batch; `npm run seed -- --review` adds a few review cases.
+- `npm run history -- 800 14` creates operations through the API and moves them
+  into the past days directly in the local database (the backend stamps
+  operations with the current time). Local Docker database only.
+- `node dev/receipt-result.mjs <transaction_id> [verified|mismatch|unreadable]`
+  plays the receipt-ocr Cloud Function: after a receipt is uploaded, it posts
+  the OCR result with a service token, so the verdict appears in the card.
 
-## Analyst workflow
+Notes:
 
-1. Open file import and choose or drop three Parquet files. Local checks validate extension, the 25 MiB size limit, PAR1 markers and footer boundaries; column validation belongs to the server.
-2. “Upload and analyze” sends the complete dataset. The API is synchronous, with no precise progress percentage or job polling. Slots become ready after the service confirms completion. Failed imports preserve the previous analysis.
-3. Statistics cover the full analysis, including isolates, and volume comes from all directed edges. List filters do not change these totals or truncate the global graph.
-4. Search exact gid values, filter roles/clusters and inspect a client card. Role and priority explanations remain hypotheses to verify. A local neighborhood can be expanded; the global view includes all clients and links.
-5. Export the filtered list or a server-generated CSV. The client checks the analysis version before accepting a server export. Questions go to AI only after an explicit send action.
+- **Backend repository tests need their own database.** They empty the tables
+  they use, so never point `TEST_DATABASE_URL` at the dev database:
+  ```sh
+  docker exec af-pg createdb -U postgres antifraud_test
+  TEST_DATABASE_URL="postgres://postgres:dev@localhost:15432/antifraud_test?sslmode=disable" go test ./...
+  ```
+- On Windows, Hyper-V reserves port ranges after a reboot
+  (`netsh interface ipv4 show excludedportrange protocol=tcp`). If a port
+  is taken, change it in `dev/config.mjs` and remove the container
+  (`docker rm -f af-pg`).
+- Stop the services with Ctrl+C; the containers keep running
+  (`docker rm -f af-pg af-minio` removes them with their data).
 
-The graph uses a Web Worker and Barnes–Hut repulsion. WebGL 2 has a Canvas fallback. Settled layouts stop computing and resume when dragged or adjusted. Changing the network cancels obsolete work. Large dense graphs may still be slow; zoom in or inspect a local neighborhood for detail.
-
-Side panels collapse independently. Below 1100 px they open one at a time over the graph and close with Escape. Lists and cards scroll locally. Import and assistant expansion extend the page; reduced-motion preferences are respected.
-
-## Verification
+## Checks
 
 ```sh
-npm test
-npm run build
+npm test        # node --test over src/**/*.test.mjs
+npm run build   # tsc -b and vite build
 ```
 
-Node tests cover HTTP errors, int64 preservation, global graph completeness, disconnected components, local limits, statistics, filters, Parquet envelopes, CSV escaping, translation completeness, language preferences and localized API headers. No external AI requests are made.
+CI runs both (`.github/workflows/ci.yml`).
 
-From `backend`, also run `go test ./...` and `go vet ./...` for the real API integration tests. Manual checks should cover import, long-ID search, graph/card selection, exports, invalid reimport, history and reload. Verify each language, preference persistence, server errors and AI without configuration. A real AI answer requires a configured key and a deliberate user request.
+## Deployment
 
-All fixtures are synthetic. Hackathon materials and results derived from them are excluded.
+`npm run build` produces a static site in `dist/` that calls the API on the
+same origin under `/api/v1/...`. The web server serves `dist/` with a fallback
+to `index.html` and routes the API prefixes to the services as in the table
+above (including `/api/v1/stats` → transactions-service). The browser uploads
+receipts straight to Object Storage, so the `raw-uploads` bucket needs CORS
+allowing `PUT` with `Content-Type` from the site's origin.
+
+Charts, the transfer graph and the rule backtest load in their own chunks, so
+the first screen stays light.
+
+## Design
+
+Light grey page, flat white cards rounded to 24 px, black pill buttons, one
+blue-violet gradient tile per screen for the main figure, Inter as the
+typeface. Colour carries meaning only: green approved, orange review, red
+declined; the accent marks what you can act on. Tokens live in
+`src/styles/tokens.css`; shared controls in `src/styles/base.css` and
+`src/shared/ui/ui.css`.
