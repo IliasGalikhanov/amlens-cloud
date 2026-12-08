@@ -4,7 +4,7 @@
 
 .transfers { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: var(--space-5); align-items: start; }
 .transfers__stage {
-  position: relative; background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card); overflow: hidden;
+  position: relative; background: var(--glass); border: 1px solid var(--glass-edge); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border-radius: var(--radius-card); box-shadow: var(--shadow-card); overflow: hidden;
 }
 .transfer-canvas { width: 100%; height: min(68vh, 640px); min-height: 420px; }
 .transfers__stats { position: absolute; top: var(--space-3); left: var(--space-4); font-size: var(--text-xs); color: var(--ink-3); }

@@ -103,7 +103,7 @@ export function PersonCard({ id, graph, transfers, accounts, flowSteps, now, onS
               if (!ring) return null;
               return (
                 <li key={index}>
-                  <button type="button" className="person__ring" onClick={() => onSelect({ type: 'ring', index })}>
+                  <button type="button" className="person__ring lift" onClick={() => onSelect({ type: 'ring', index })}>
                     <span className="person__ring-title">{loopTitle(ring)}</span>
                     <span className="person__ring-path">{loopPath(ring, (m) => accounts.get(m)?.holder_name.split(' ')[0] ?? shortId(m))}</span>
                     <span className="muted">{formatMoney(ring.total, ring.currency)}</span>

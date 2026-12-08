@@ -63,7 +63,7 @@
 .pager .muted { margin-right: var(--space-2); }
 
 /* Cards (grouped content), detail lists, sections, action blocks */
-.panel { background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
+.panel { background: var(--glass); border: 1px solid var(--glass-edge); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
 .panel__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-4) var(--space-5) 0; }
 .panel__body { padding: var(--space-4) var(--space-5) var(--space-5); }
 .panel__title { font-size: var(--text-md); font-weight: 600; letter-spacing: -0.015em; }

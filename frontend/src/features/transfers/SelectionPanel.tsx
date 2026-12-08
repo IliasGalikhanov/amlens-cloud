@@ -135,7 +135,7 @@ function GroupCard({ group, graph, accounts, onSelect }: { group: RingGroup; gra
   const mutual = loops.filter((r) => r.members.length === 2).length;
   return (
     <li>
-      <button type="button" className={`ring-card ring-card--${group.worst}`} onClick={() => onSelect({ type: 'group', index: group.index })}>
+      <button type="button" className={`ring-card ring-card--${group.worst} lift`} onClick={() => onSelect({ type: 'group', index: group.index })}>
         <span className="ring-card__title">{groupTitle(group, (id) => shortName(accounts, id))}</span>
         <span className="ring-card__names">{group.members.map((id) => firstName(accounts, id)).join(', ')}</span>
         <span className="ring-card__meta">
@@ -159,7 +159,7 @@ function LoopList({ loops, accounts, onSelect }: { loops: Ring[]; accounts: Map<
           <ul className="side__rings">
             {loops.filter((r) => loopTitle(r) === kind).map((r) => (
               <li key={r.index}>
-                <button type="button" className="ring-card" onClick={() => onSelect({ type: 'ring', index: r.index })}>
+                <button type="button" className="ring-card lift" onClick={() => onSelect({ type: 'ring', index: r.index })}>
                   <span className="ring-card__names">{loopPath(r, (id) => firstName(accounts, id))}</span>
                   <span className="ring-card__meta">
                     <span>{r.transfers} {plural(r.transfers, ['перевод', 'перевода', 'переводов'])}</span>

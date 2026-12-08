@@ -89,6 +89,41 @@ a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .table a:hover { color: var(--accent); }
 
 .table-wrap {
-  overflow-x: auto; background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card);
+  overflow-x: auto; background: var(--glass); border: 1px solid var(--glass-edge); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border-radius: var(--radius-card); box-shadow: var(--shadow-card);
 }
 .table-wrap .table tbody tr:last-child td { border-bottom: 0; }
+
+/* The colour glow behind the glass, like a macOS wallpaper: soft, static, far behind the content */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(38% 46% at 8% 0%, rgb(61 111 214 / 0.20), transparent 70%),
+    radial-gradient(32% 40% at 96% 6%, rgb(142 91 216 / 0.16), transparent 70%),
+    radial-gradient(40% 46% at 70% 100%, rgb(43 159 176 / 0.14), transparent 70%),
+    radial-gradient(30% 36% at 0% 92%, rgb(52 162 106 / 0.10), transparent 70%),
+    var(--canvas);
+}
+
+/* Tinted tiles: an icon chip and a glow in the corner in the tile's own colour */
+[data-tint="blue"] { --tint: var(--tint-blue); }
+[data-tint="orange"] { --tint: var(--tint-orange); }
+[data-tint="red"] { --tint: var(--tint-red); }
+[data-tint="green"] { --tint: var(--tint-green); }
+[data-tint="purple"] { --tint: var(--tint-purple); }
+[data-tint="teal"] { --tint: var(--tint-teal); }
+[data-tint] { position: relative; isolation: isolate; }
+[data-tint]::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(120% 90% at 100% 0%, color-mix(in oklab, var(--tint) 16%, transparent), transparent 60%);
+}
+.tint-icon {
+  display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; flex: none;
+  background: linear-gradient(160deg, color-mix(in oklab, var(--tint) 85%, white), var(--tint));
+  color: #fff; box-shadow: 0 4px 10px -2px color-mix(in oklab, var(--tint) 45%, transparent);
+}
+
+/* Cards you can press lift a little towards the pointer */
+.lift { transition: transform var(--spring), box-shadow var(--motion), background var(--motion); }
+.lift:hover { transform: translateY(-2px); box-shadow: var(--shadow-hover); }
+.lift:active { transform: translateY(0) scale(0.99); }
+@media (prefers-reduced-motion: reduce) { .lift:hover { transform: none; } }
