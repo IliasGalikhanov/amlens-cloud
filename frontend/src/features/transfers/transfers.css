@@ -2,7 +2,7 @@
 .transfers__only { margin-top: 0; min-height: 36px; }
 .transfers__note { margin-bottom: var(--space-3); font-size: var(--text-sm); color: var(--review-ink); }
 
-.transfers { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--space-5); align-items: start; }
+.transfers { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: var(--space-5); align-items: start; }
 .transfers__stage {
   position: relative; background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card); overflow: hidden;
 }
@@ -57,3 +57,6 @@
 .side__loop li { position: relative; padding-left: 18px; }
 .side__loop li::before { content: ""; position: absolute; left: 4px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: var(--accent); }
 .side__loop li:not(:last-child)::after { content: ""; position: absolute; left: 7px; top: calc(50% + 6px); height: calc(100% - 4px); width: 1px; background: var(--line-strong); }
+.transfers__focus { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.transfers__focus-name { font-size: var(--text-sm); color: var(--ink-2); }
+.transfers__side { width: 100%; }

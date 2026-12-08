@@ -108,3 +108,46 @@ export function flowOrder(members: string[], out: Map<string, string[]>): string
   }
   return order;
 }
+
+/**
+ * Layout around one person: them in the middle, the people they deal with on a
+ * circle around (members of a ring next to each other), the second step on an
+ * outer circle, each placed towards the people it is linked to.
+ */
+export function layoutEgo(graph: TransferGraph, centre: string, distance: Map<string, number>): Map<string, Point> {
+  const positions = new Map<string, Point>([[centre, { x: 0, y: 0, label: 'bottom' }]]);
+  const out = new Map<string, string[]>();
+  const links = new Map<string, string[]>();
+  for (const edge of graph.edges) {
+    out.set(edge.source, [...(out.get(edge.source) ?? []), edge.target]);
+    links.set(edge.source, [...(links.get(edge.source) ?? []), edge.target]);
+    links.set(edge.target, [...(links.get(edge.target) ?? []), edge.source]);
+  }
+
+  const first = graph.nodes.filter((n) => distance.get(n.id) === 1).map((n) => n.id);
+  const ordered = flowOrder(first, out);
+  const r1 = Math.max(170, (ordered.length * 78) / (2 * Math.PI));
+  const angleOf = new Map<string, number>();
+  ordered.forEach((id, i) => {
+    const angle = -Math.PI / 2 + (2 * Math.PI * i) / Math.max(ordered.length, 1);
+    angleOf.set(id, angle);
+    positions.set(id, { x: Math.round(r1 * Math.cos(angle)), y: Math.round(r1 * Math.sin(angle)), label: sideFor(angle) });
+  });
+
+  // Outer circle: each person goes towards the average direction of its inner links, then they are spread apart.
+  const second = graph.nodes.filter((n) => distance.get(n.id) === 2).map((n) => {
+    const inner = (links.get(n.id) ?? []).filter((id) => angleOf.has(id));
+    const x = inner.reduce((sum, id) => sum + Math.cos(angleOf.get(id)!), 0);
+    const y = inner.reduce((sum, id) => sum + Math.sin(angleOf.get(id)!), 0);
+    return { id: n.id, want: Math.atan2(y, x) };
+  }).sort((a, b) => a.want - b.want);
+  const r2 = r1 + 170;
+  const gap = Math.min(80 / r2, (2 * Math.PI) / Math.max(second.length, 1));
+  let previous = -Infinity;
+  for (const item of second) {
+    const angle = Math.max(item.want, previous + gap);
+    previous = angle;
+    positions.set(item.id, { x: Math.round(r2 * Math.cos(angle)), y: Math.round(r2 * Math.sin(angle)), label: sideFor(angle) });
+  }
+  return positions;
+}

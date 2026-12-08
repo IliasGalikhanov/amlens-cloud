@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compareAmounts, formatMoney, parseAmount, sumAmounts } from './money.ts';
+import { compareAmounts, formatMoney, parseAmount, subtractAmounts, sumAmounts } from './money.ts';
 
 const space = ' ';
 const nbsp = ' ';
@@ -28,4 +28,11 @@ test('compares and sums without floating point errors', () => {
   assert.equal(sumAmounts(['0.10', '0.20']), '0.30');
   assert.equal(sumAmounts(['999999999999.99', '0.01']), '1000000000000.00');
   assert.equal(sumAmounts([]), '0.00');
+});
+
+test('subtracts into a signed decimal string', () => {
+  assert.equal(subtractAmounts('388500.00', '412000.00'), '-23500.00');
+  assert.equal(subtractAmounts('10.05', '0.10'), '9.95');
+  assert.equal(subtractAmounts('1', '1'), '0.00');
+  assert.equal(formatMoney('-23500.00', 'KZT'), `-23${space}500${nbsp}₸`);
 });

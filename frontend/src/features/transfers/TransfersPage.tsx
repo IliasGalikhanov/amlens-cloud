@@ -2,10 +2,11 @@ import { useMemo, useState } from 'react';
 import { plural } from '../../shared/lib/format.ts';
 import { EmptyState, ErrorNotice, Loading } from '../../shared/ui/Notice.tsx';
 import { PageHeader } from '../../shared/ui/PageHeader.tsx';
+import { useRules } from '../rules/queries.ts';
 import { SelectionPanel } from './SelectionPanel.tsx';
 import { TransferCanvas, type Selection } from './TransferCanvas.tsx';
-import { useRules } from '../rules/queries.ts';
-import { buildTransferGraph, DEFAULT_MAX_CYCLE, inPeriod, ringsOnly, type Period } from './transferGraph.ts';
+import { buildTransferGraph, DEFAULT_MAX_CYCLE, inPeriod, neighbourhood, ringsOnly, type Period } from './transferGraph.ts';
+import { layoutEgo, layoutTransfers } from './transferLayout.ts';
 import { TRANSACTION_CAP, useAccountDirectory, useTransfers } from './queries.ts';
 import './transfers.css';
 
@@ -16,25 +17,49 @@ const periods: { value: Period; label: string }[] = [
   { value: 'all', label: 'Всё время' },
 ];
 
+/** How the person card buckets money over time for each period. */
+const flowSteps: Record<Period, { steps: number; hourly: boolean }> = {
+  day: { steps: 24, hourly: true }, week: { steps: 7, hourly: false }, month: { steps: 30, hourly: false }, all: { steps: 30, hourly: false },
+};
+
 export function TransfersPage() {
   const transfers = useTransfers();
   const accounts = useAccountDirectory();
   const [period, setPeriod] = useState<Period>('week');
   const [onlyRings, setOnlyRings] = useState(false);
   const [selection, setSelection] = useState<Selection>(null);
+  // The person the picture is built around; null shows everyone.
+  const [focus, setFocus] = useState<string | null>(null);
+  const [hops, setHops] = useState<1 | 2>(1);
 
   // Rings are as long as the transfer_cycle rule allows, so the picture matches what scoring flags.
   const rules = useRules();
   const cycleRule = rules.data?.find((rule) => rule.kind === 'transfer_cycle' && rule.enabled);
   const maxLength = Number(cycleRule?.params.max_length) || DEFAULT_MAX_CYCLE;
-  const full = useMemo(
-    () => buildTransferGraph(inPeriod(transfers.data?.transfers ?? [], period), maxLength),
-    [transfers.data, period, maxLength],
-  );
-  const graph = useMemo(() => (onlyRings ? ringsOnly(full) : full), [full, onlyRings]);
+
+  const inRange = useMemo(() => inPeriod(transfers.data?.transfers ?? [], period), [transfers.data, period]);
+  const full = useMemo(() => buildTransferGraph(inRange, maxLength), [inRange, maxLength]);
+  const focused = focus && full.nodes.some((n) => n.id === focus) ? focus : null;
+
+  const view = useMemo(() => {
+    if (focused) {
+      const around = neighbourhood(full, focused, hops);
+      return { graph: around, positions: layoutEgo(around, focused, around.distance) };
+    }
+    const graph = onlyRings ? ringsOnly(full) : full;
+    return { graph, positions: layoutTransfers(graph) };
+  }, [full, focused, hops, onlyRings]);
+
+  // Choosing a person also builds the picture around them.
+  const select = (next: Selection) => {
+    setSelection(next);
+    if (next?.type === 'account') setFocus(next.id);
+  };
+  const showAll = () => { setFocus(null); setSelection(null); };
 
   const loading = transfers.isPending || accounts.isPending;
   const error = transfers.error ?? accounts.error;
+  const focusName = focused ? accounts.data?.get(focused)?.holder_name ?? focused.slice(0, 8) : '';
 
   return (
     <>
@@ -42,21 +67,33 @@ export function TransfersPage() {
       <p className="transfers__intro">
         Счета и переводы между ними. Кольцо — круг переводов, которым деньги вернулись к отправителю
         не больше чем за {maxLength} {plural(maxLength, ['шаг', 'шага', 'шагов'])}, как его ищет правило скоринга.
+        Нажмите на человека, чтобы увидеть его окружение и подробности.
       </p>
 
       <div className="toolbar">
         <div className="segmented" role="group" aria-label="Период">
           {periods.map((item) => (
             <button key={item.value} type="button" className="segmented__item" aria-pressed={period === item.value}
-              onClick={() => { setPeriod(item.value); setSelection(null); }}>
+              onClick={() => { setPeriod(item.value); setSelection(focused ? { type: 'account', id: focused } : null); }}>
               {item.label}
             </button>
           ))}
         </div>
-        <label className="checkbox transfers__only">
-          <input type="checkbox" checked={onlyRings} onChange={(e) => { setOnlyRings(e.target.checked); setSelection(null); }} />
-          Только кольца
-        </label>
+        {focused ? (
+          <div className="transfers__focus">
+            <span className="transfers__focus-name">Вокруг: <strong>{focusName}</strong></span>
+            <div className="segmented" role="group" aria-label="Сколько шагов показать">
+              <button type="button" className="segmented__item" aria-pressed={hops === 1} onClick={() => setHops(1)}>1 шаг</button>
+              <button type="button" className="segmented__item" aria-pressed={hops === 2} onClick={() => setHops(2)}>2 шага</button>
+            </div>
+            <button type="button" className="button" onClick={showAll}>Вся схема</button>
+          </div>
+        ) : (
+          <label className="checkbox transfers__only">
+            <input type="checkbox" checked={onlyRings} onChange={(e) => { setOnlyRings(e.target.checked); setSelection(null); }} />
+            Только кольца
+          </label>
+        )}
       </div>
 
       {error && <ErrorNotice error={error} onRetry={() => { void transfers.refetch(); void accounts.refetch(); }} />}
@@ -65,23 +102,30 @@ export function TransfersPage() {
         <p className="transfers__note">Показаны последние {TRANSACTION_CAP} операций; более старые переводы на схему не попали.</p>
       )}
 
-      {!loading && !error && graph.nodes.length === 0 && (
+      {!loading && !error && view.graph.nodes.length === 0 && (
         <EmptyState title={onlyRings ? 'Колец за этот период нет' : 'Переводов за этот период нет'}>
           {period !== 'all' && <button type="button" className="button button--quiet" onClick={() => setPeriod('all')}>Показать за всё время</button>}
         </EmptyState>
       )}
 
-      {!loading && !error && graph.nodes.length > 0 && accounts.data && (
+      {!loading && !error && view.graph.nodes.length > 0 && accounts.data && (
         <div className="transfers">
           <div className="transfers__stage">
-            <TransferCanvas graph={graph} accounts={accounts.data} selection={selection} onSelect={setSelection} />
+            <TransferCanvas
+              graph={view.graph} positions={view.positions} focus={focused}
+              accounts={accounts.data} selection={selection} onSelect={select}
+            />
             <Legend />
             <p className="transfers__stats">
-              {graph.nodes.length} {plural(graph.nodes.length, ['счёт', 'счёта', 'счетов'])},{' '}
-              {full.rings.length} {plural(full.rings.length, ['кольцо', 'кольца', 'колец'])}
+              {view.graph.nodes.length} {plural(view.graph.nodes.length, ['счёт', 'счёта', 'счетов'])},{' '}
+              {view.graph.rings.length} {plural(view.graph.rings.length, ['кольцо', 'кольца', 'колец'])}
             </p>
           </div>
-          <SelectionPanel maxLength={maxLength} graph={full} accounts={accounts.data} selection={selection} onSelect={setSelection} />
+          <SelectionPanel
+            maxLength={maxLength} graph={full} transfers={inRange} flowSteps={flowSteps[period]}
+            now={transfers.data ? Date.now() : 0} accounts={accounts.data} selection={selection}
+            onSelect={(next) => (next === null && focused ? showAll() : select(next))}
+          />
         </div>
       )}
     </>

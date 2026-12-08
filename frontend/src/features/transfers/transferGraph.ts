@@ -28,6 +28,10 @@ export interface TransferNode {
   ring: number | null;
   /** Every ring the account is in. */
   rings: number[];
+  /** Money sent and received in the period, as a number for sizing the node. */
+  volume: number;
+  /** The most serious status among the account's transfers. */
+  status: TransactionStatus;
   sent: number;
   received: number;
 }
@@ -76,10 +80,14 @@ export function buildTransferGraph(transactions: Transaction[], maxLength = DEFA
   const nodes = new Map<string, TransferNode>();
   const node = (id: string) => {
     let n = nodes.get(id);
-    if (!n) { n = { id, ring: null, rings: [], sent: 0, received: 0 }; nodes.set(id, n); }
+    if (!n) { n = { id, ring: null, rings: [], sent: 0, received: 0, volume: 0, status: 'approved' }; nodes.set(id, n); }
     return n;
   };
   for (const edge of edges.values()) {
+    for (const end of [node(edge.source), node(edge.target)]) {
+      end.volume += Number(edge.total);
+      if (severity[edge.status] > severity[end.status]) end.status = edge.status;
+    }
     node(edge.source).sent += edge.count;
     node(edge.target).received += edge.count;
   }
@@ -219,4 +227,44 @@ export function ringsOnly(graph: TransferGraph): TransferGraph {
     rings: graph.rings,
     ringsCapped: graph.ringsCapped,
   };
+}
+
+/**
+ * One person and the people around them: everyone within `hops` transfers in
+ * either direction, the transfers among them and the rings fully inside.
+ */
+export function neighbourhood(graph: TransferGraph, centre: string, hops: 1 | 2): TransferGraph & { distance: Map<string, number> } {
+  const around = new Map<string, Set<string>>();
+  for (const e of graph.edges) {
+    if (!around.has(e.source)) around.set(e.source, new Set());
+    if (!around.has(e.target)) around.set(e.target, new Set());
+    around.get(e.source)!.add(e.target);
+    around.get(e.target)!.add(e.source);
+  }
+  const distance = new Map<string, number>([[centre, 0]]);
+  let frontier = [centre];
+  for (let step = 1; step <= hops; step += 1) {
+    const next: string[] = [];
+    for (const id of frontier) {
+      for (const other of around.get(id) ?? []) {
+        if (!distance.has(other)) { distance.set(other, step); next.push(other); }
+      }
+    }
+    frontier = next;
+  }
+  const inside = (id: string) => distance.has(id);
+  return {
+    nodes: graph.nodes.filter((n) => inside(n.id)),
+    // At two hops, links between outer people are noise: keep only links that touch an inner person.
+    edges: graph.edges.filter((e) => inside(e.source) && inside(e.target)
+      && Math.min(distance.get(e.source)!, distance.get(e.target)!) < hops),
+    rings: graph.rings.filter((r) => r.members.every(inside)),
+    ringsCapped: graph.ringsCapped,
+    distance,
+  };
+}
+
+/** Leaves out transfers below the amount, so the big flows stand out. */
+export function atLeast(transactions: Transaction[], minAmount: number) {
+  return minAmount > 0 ? transactions.filter((t) => Number(t.amount.amount) >= minAmount) : transactions;
 }

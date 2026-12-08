@@ -51,3 +51,15 @@ export function sumAmounts(values: string[]): string {
   const text = total.toString().padStart(3, '0');
   return `${text.slice(0, -2)}.${text.slice(-2)}`;
 }
+
+/** a − b for decimal strings; the result may be negative ("-23500.00"). */
+export function subtractAmounts(a: string, b: string): string {
+  const cents = (value: string) => {
+    const [whole, fraction = ''] = value.split('.');
+    return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0').slice(0, 2));
+  };
+  const diff = cents(a) - cents(b);
+  const sign = diff < 0n ? '-' : '';
+  const text = (diff < 0n ? -diff : diff).toString().padStart(3, '0');
+  return `${sign}${text.slice(0, -2)}.${text.slice(-2)}`;
+}

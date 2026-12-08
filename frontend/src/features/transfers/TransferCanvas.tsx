@@ -3,12 +3,16 @@ import { useEffect, useRef } from 'react';
 import type { Account } from '../../shared/api/types.ts';
 import { formatMoney } from '../../shared/lib/money.ts';
 import type { TransferGraph } from './transferGraph.ts';
-import { layoutTransfers } from './transferLayout.ts';
+import type { Point } from './transferLayout.ts';
 
 export type Selection = { type: 'account'; id: string } | { type: 'edge'; id: string } | { type: 'ring'; index: number } | null;
 
 interface Props {
   graph: TransferGraph;
+  /** Where each account goes; the page picks the whole-graph or the around-one-person layout. */
+  positions: Map<string, Point>;
+  /** The person the picture is built around, drawn larger. */
+  focus: string | null;
   accounts: Map<string, Account>;
   selection: Selection;
   onSelect: (selection: Selection) => void;
@@ -25,8 +29,7 @@ const shortName = (account: Account | undefined, id: string) => {
   return last ? `${first} ${last[0]}.` : first;
 };
 
-function elements(graph: TransferGraph, accounts: Map<string, Account>): ElementDefinition[] {
-  const positions = layoutTransfers(graph);
+function elements(graph: TransferGraph, accounts: Map<string, Account>, positions: Map<string, Point>, focus: string | null): ElementDefinition[] {
   const maxCount = Math.max(1, ...graph.edges.map((e) => e.count));
   return [
     ...graph.nodes.map((node) => {
@@ -36,6 +39,7 @@ function elements(graph: TransferGraph, accounts: Map<string, Account>): Element
         position: positions.get(node.id),
         classes: [
           node.ring ? 'in-ring' : '',
+          node.id === focus ? 'focus' : '',
           account && account.status !== 'active' ? 'inactive' : '',
           `label-${positions.get(node.id)?.label ?? 'bottom'}`,
         ].join(' '),
@@ -53,7 +57,7 @@ function elements(graph: TransferGraph, accounts: Map<string, Account>): Element
   ];
 }
 
-export function TransferCanvas({ graph, accounts, selection, onSelect }: Props) {
+export function TransferCanvas({ graph, positions, focus, accounts, selection, onSelect }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const cy = useRef<Core | null>(null);
   const select = useRef(onSelect);
@@ -66,7 +70,7 @@ export function TransferCanvas({ graph, accounts, selection, onSelect }: Props) 
 
     const instance = cytoscape({
       container: container.current,
-      elements: elements(graph, accounts),
+      elements: elements(graph, accounts, positions, focus),
       minZoom: 0.2,
       maxZoom: 1.8,
       wheelSensitivity: 0.3,
@@ -80,6 +84,7 @@ export function TransferCanvas({ graph, accounts, selection, onSelect }: Props) 
         { selector: 'node.label-left', style: { 'text-valign': 'center', 'text-halign': 'left', 'text-margin-x': -6, 'text-margin-y': 0 } },
         { selector: 'node.label-right', style: { 'text-valign': 'center', 'text-halign': 'right', 'text-margin-x': 6, 'text-margin-y': 0 } },
         { selector: 'node.in-ring', style: { 'border-color': accent, 'background-color': token('--accent-wash') } },
+        { selector: 'node.focus', style: { width: 26, height: 26, 'border-width': 3, 'border-color': ink, 'font-size': 12, 'font-weight': 700 } },
         { selector: 'node.inactive', style: { 'border-style': 'dashed', color: ink3 } },
         { selector: 'edge', style: {
           width: 'data(width)', 'line-color': line, 'target-arrow-color': line, 'target-arrow-shape': 'triangle',
@@ -104,7 +109,7 @@ export function TransferCanvas({ graph, accounts, selection, onSelect }: Props) 
     instance.on('tap', (event) => { if (event.target === instance) select.current(null); });
     cy.current = instance;
     return () => { instance.destroy(); cy.current = null; };
-  }, [graph, accounts]);
+  }, [graph, accounts, positions, focus]);
 
   // Keep the canvas highlight in step with a selection made in the side lists.
   useEffect(() => {
