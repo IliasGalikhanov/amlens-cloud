@@ -6,13 +6,14 @@ import { TRANSACTION_CAP, useAllTransactions } from '../transactions/queries.ts'
 import { useAccountDirectory } from '../transfers/queries.ts';
 import { buildTransferGraph } from '../transfers/transferGraph.ts';
 import { ActivityChart } from './ActivityChart.tsx';
+import { ActivityHeatmap } from './ActivityHeatmap.tsx';
 import { OutcomeDonut } from './OutcomeDonut.tsx';
 import { RingsCard } from './RingsCard.tsx';
 import { RulesChart } from './RulesChart.tsx';
 import { ScoreChart } from './ScoreChart.tsx';
 import { StatTiles } from './StatTiles.tsx';
 import { useEvaluations } from './queries.ts';
-import { activity, kpis, outcomes, rangeLength, ruleHits, scoreHistogram, scoredWithHits, sparkline, within, type Range } from './stats.ts';
+import { activity, heatmap, kpis, outcomes, rangeLength, ruleHits, scoreHistogram, scoredWithHits, sparkline, within, type Range } from './stats.ts';
 import '../../shared/ui/charts/charts.css';
 import './overview.css';
 
@@ -45,6 +46,8 @@ export function OverviewPage() {
       spark: sparkline(items, now),
       explained: scoredWithHits(inRange, RULE_SAMPLE),
       rings: buildTransferGraph(inRange).rings,
+      // A rhythm needs several weeks; the heatmap always looks at the last 30 days.
+      heat: heatmap(within(items, now - rangeLength.month, now + 1)),
     };
   }, [all.data, range]);
 
@@ -76,6 +79,7 @@ export function OverviewPage() {
             <ScoreChart bins={view.scores} policy={policy.data} />
             <RulesChart rules={rules} sample={view.explained.length} loading={evaluations.isPending && view.explained.length > 0} />
             <RingsCard rings={view.rings} accounts={accounts.data} />
+            <ActivityHeatmap cells={view.heat} days={30} />
           </div>
           {all.data?.capped && (
             <p className="muted overview__note">Показатели посчитаны по последним {TRANSACTION_CAP} операциям.</p>

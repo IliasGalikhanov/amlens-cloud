@@ -130,3 +130,26 @@ export function sparkline(items: Transaction[], now: number, points = 24): numbe
 }
 
 export const rangeLength = rangeMs;
+
+export interface HeatCell { day: number; hour: number; count: number; risky: number }
+
+const weekdayFormat = new Intl.DateTimeFormat('en-US', { timeZone: BANK_TIME_ZONE, weekday: 'short' });
+const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+/**
+ * Day of week (Monday first) × hour of the bank day. "risky" counts operations
+ * that went to review or were declined, so the share of risk can be shown as well.
+ */
+export function heatmap(items: Transaction[]): HeatCell[] {
+  const cells: HeatCell[] = [];
+  for (let day = 0; day < 7; day += 1) for (let hour = 0; hour < 24; hour += 1) cells.push({ day, hour, count: 0, risky: 0 });
+  for (const t of items) {
+    const ms = time(t);
+    const day = weekdays.indexOf(weekdayFormat.format(ms));
+    const hour = Number(hourFormat.format(ms)) % 24;
+    const cell = cells[day * 24 + hour];
+    cell.count += 1;
+    if (t.status === 'review' || t.status === 'declined' || t.status === 'pending') cell.risky += 1;
+  }
+  return cells;
+}
