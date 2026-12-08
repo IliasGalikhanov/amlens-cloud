@@ -127,3 +127,30 @@ cd - && LOG_GROUP_ID=... SA_ID=... K8S_CLUSTER_ID=... deploy/monitoring/logging/
 
 Failover (`kubectl delete pod`, Managed PostgreSQL master switch) and the
 k6 load test with HPA: step-by-step in [load/DEMO.md](load/DEMO.md).
+
+## What is needed from Almas (role 1, Terraform)
+
+| # | Need | Used in | Why |
+|---|---|---|---|
+| A1 | Container Registry ID (`terraform output registry`) | `k8s/kustomization.yaml`, variable `YC_REGISTRY_ID` | image addresses |
+| A2 | Cluster ID and folder ID (`terraform output kubernetes`) | variables `K8S_CLUSTER_ID`, `YC_FOLDER_ID`, `monitoring/terraform.tfvars` | deploy, dashboard |
+| A3 | Access to the private Kubernetes API from CI: a self-hosted runner inside the VPC (its CIDR in `trusted_admin_cidrs`) **or** a public master endpoint limited to GitHub runner IPs for the demo | `deploy.yml` stage 3 | `master.public_ip = false` now; GitHub-hosted runners cannot reach it |
+| A4 | CI service account (`ci`) roles: keep `container-registry.images.pusher` on the registry, add `k8s.cluster-api.editor` (or `k8s.editor`) on the folder, or a namespace RoleBinding for it | `deploy.yml` stages 2-3 | it has only `k8s.viewer` now, which cannot `set image` |
+| A5 | Authorized key of the CI service account, put into GitHub secret `YC_CI_SA_KEY_JSON` | `deploy.yml` | no personal keys |
+| A6 | Ingress decision: install the **ALB Ingress controller** (Marketplace chart, its SA needs `alb.editor`, `vpc.publicAdmin`, `certificate-manager.certificates.downloader`, `compute.viewer`) and disable the `edge` module's own ALB, **or** keep the Terraform ALB and route `/api/v1/*` to NodePorts 30081-30083 | `k8s/ingress.yaml` | the current `edge` module targets the old AMLens Caddy (NodePort 30808, health check `/api/health`) |
+| A7 | For `ingress.yaml`: ALB subnet IDs, ALB security group ID, reserved public IP, API domain, Certificate Manager certificate ID | `PARAM_*` in `k8s/ingress.yaml` | TLS and placement |
+| A8 | Node security group: allow TCP 30081-30083 from the ALB subnets and ALB health checks (`loadbalancer_healthchecks`) | Services | now only `ingress_node_port` (30808) is open |
+| A9 | Managed PostgreSQL: database `antifraud`, users `accounts_svc`, `transactions_svc`, `scoring_svc` (each may `CREATE` its schema), the `c-<id>.rw` host; confirm synchronous replication for the failover demo | Secret keys `*_DATABASE_URL` | each service owns its schema |
+| A10 | Buckets `raw-uploads` / `processed-data` real names and the static key of `sa-receipts-signer` (`storage.editor` on `raw-uploads`) | ConfigMap `RECEIPTS_BUCKET`, Secret `S3_*` | receipt upload links |
+| A11 | Worker capacity for the HPA demo: dev has 1 node of 2 vCPU / 4 GB; 3 services x 5 pods x 100m plus system pods needs node autoscaling (e.g. 1-3) or 2 nodes | node group | otherwise new pods stay `Pending` |
+| A12 | IDs for the dashboard: PostgreSQL cluster ID, ALB ID | `monitoring/terraform.tfvars` | dashboard queries |
+
+## What is needed from whiteRR (role 2, backend)
+
+| # | Need | Why |
+|---|---|---|
+| W1 | Keep `backend/docs/contracts.md` in step: port 8080, `/healthz`, `/readyz`, `/metrics`, variable names | manifests and ConfigMap are built from it |
+| W2 | `receipt-ocr` function: `TRANSACTIONS_URL = https://<API domain>` (through the Ingress), the same `JWT_SECRET` as in `antifraud-secrets` | receipt results reach transactions-service |
+| W3 | After merging `feature/antifraud-backend`, the old `ci.yml` job `containers` (`scripts/smoke-compose.mjs`) and `compose*.yaml` still point to the deleted `backend/Dockerfile`; decide together: switch them to `deploy/docker/Dockerfile` or drop the old monolith checks | `main` stays green |
+| W4 | If `sslmode=verify-full` is wanted: read the Yandex root CA from a mounted file (`sslrootcert=/etc/ssl/yandex/root.crt`); the manifests can mount it from a ConfigMap | the template uses `sslmode=require` |
+| W5 | Login for the load test: an admin account (bootstrap admin from the Secret) | k6 `ADMIN_EMAIL` / `ADMIN_PASSWORD` |
