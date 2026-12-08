@@ -74,3 +74,56 @@ kubectl -n antifraud get pods,hpa,ingress
 ```
 
 After that every push to `main` updates the images through CI.
+
+## CI/CD
+
+`.github/workflows/deploy.yml` (the old `ci.yml` is left untouched):
+
+| Stage | When | What |
+|---|---|---|
+| 1. Test & Lint | every push and PR | `go vet`, `go test -race` (services and `receipt-ocr`), `terraform fmt -check` + `validate` for `terraform/environments/{dev,prod}` and `deploy/monitoring/terraform`, hadolint, kubeconform |
+| 2. Build & Push | push to `main` | 3 images -> `cr.yandex/<registry-id>/<service>-service:${{ github.sha }}` (+ `latest`) |
+| 3. Deploy | after stage 2 | `kubectl set image` for each Deployment, `kubectl rollout status`, automatic `rollout undo` on failure |
+
+Stages 2 and 3 start only when the variable `YC_REGISTRY_ID` exists, so
+`main` stays green until the cloud is ready.
+
+GitHub settings -> Secrets and variables -> Actions:
+
+| Name | Kind | Value |
+|---|---|---|
+| `YC_CI_SA_KEY_JSON` | secret | authorized key (JSON) of the CI service account: `yc iam key create --service-account-id <ci-sa-id> -o key.json` |
+| `YC_REGISTRY_ID` | variable | `terraform output -json registry` -> ID |
+| `YC_FOLDER_ID` | variable | folder of the environment |
+| `K8S_CLUSTER_ID` | variable | `terraform output -json kubernetes` -> cluster_id |
+| `K8S_ENDPOINT` | variable, optional | `internal` (default) or `external` |
+| `DEPLOY_RUNNER` | variable, optional | runner label for stage 3, e.g. `self-hosted` (the cluster API is private) |
+| `K8S_NAMESPACE` | variable, optional | default `antifraud` |
+
+Create a GitHub environment `production` (Settings -> Environments) to see
+deployments and, if wanted, require a manual approval.
+
+## Monitoring and logging
+
+```sh
+cd deploy/monitoring/terraform
+cp terraform.tfvars.example terraform.tfvars    # IDs from the main stack outputs
+terraform init && terraform apply                # dashboard, log group, Fluent Bit SA
+cd - && LOG_GROUP_ID=... SA_ID=... K8S_CLUSTER_ID=... deploy/monitoring/logging/install-fluent-bit.sh
+```
+
+- Dashboard `antifraud-overview`: node CPU/RAM, ALB RPS by code and 5xx %,
+  pod CPU vs the HPA target, pod memory, PostgreSQL connections, CPU and
+  replication lag. Only built-in Yandex Cloud metrics, no agent.
+- Alerts (the Terraform provider has no alert resource, create them in
+  Monitoring -> Alerts from these files, notification channel = team e-mail):
+  `monitoring/alerts/node-cpu-high.yaml` (node CPU > 80 % for 3 min) and
+  `monitoring/alerts/http-5xx-rate.yaml` (5xx > 1 % for 5 min).
+- Logs: Fluent Bit -> log group `antifraud-pods`; queries for the
+  screenshots (`level = "ERROR"`, one `request_id` across services) are in
+  `monitoring/logging/queries.md`.
+
+## Live demo
+
+Failover (`kubectl delete pod`, Managed PostgreSQL master switch) and the
+k6 load test with HPA: step-by-step in [load/DEMO.md](load/DEMO.md).
