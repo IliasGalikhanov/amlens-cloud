@@ -15,6 +15,18 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* A faint 32px grid behind everything, fading out towards the bottom of the screen. */
+body::before {
+  content: "";
+  position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(25, 28, 31, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(25, 28, 31, 0.045) 1px, transparent 1px);
+  background-size: 32px 32px;
+  background-position: -1px -1px;
+  mask-image: linear-gradient(to bottom, #000 0, #000 35%, transparent 100%);
+}
+
 h1, h2, h3 { margin: 0; line-height: var(--leading-tight); }
 h1 { font-size: var(--text-xl); font-weight: 700; letter-spacing: -0.028em; }
 h2 { font-size: var(--text-lg); font-weight: 650; letter-spacing: -0.02em; }

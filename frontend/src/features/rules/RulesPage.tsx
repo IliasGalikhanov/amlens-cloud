@@ -4,7 +4,6 @@ import type { Rule } from '../../shared/api/types.ts';
 import { ruleKindLabel } from '../../shared/lib/labels.ts';
 import { EmptyState, ErrorNotice, Loading } from '../../shared/ui/Notice.tsx';
 import { PageHeader } from '../../shared/ui/PageHeader.tsx';
-import { PageIntro } from '../../shared/ui/PageIntro.tsx';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { usePolicy } from '../scoring/queries.ts';
 import { useRuleStats } from '../overview/queries.ts';
@@ -22,28 +21,15 @@ export function RulesPage() {
   // How often each rule fired in the last 30 days, counted by scoring-service.
   const stats = useRuleStats('month');
   const hits = useMemo(() => new Map((stats.data?.items ?? []).map((r) => [r.rule_id, r.hits])), [stats.data]);
-  const evaluated = stats.data?.evaluations ?? 0;
   const maxHits = Math.max(1, ...hits.values());
 
   const sorted = [...(rules.data ?? [])].sort((a, b) => Number(b.enabled) - Number(a.enabled) || b.score - a.score);
 
   return (
     <>
-      <PageHeader title="Правила скоринга">
+      <PageHeader title="Правила скоринга" subtitle={<>Баллы сработавших правил складываются: от {policy.data?.review_at ?? 40} — на проверку, от {policy.data?.decline_at ?? 80} — отказ.</>}>
         {editable && <Link className="button button--primary" to="/rules/new">Новое правило</Link>}
       </PageHeader>
-
-      <PageIntro
-        icon="shield"
-        facts={policy.data ? [
-          { label: 'На проверку от', value: policy.data.review_at, tone: 'review' },
-          { label: 'Отказ от', value: policy.data.decline_at, tone: 'decline' },
-          { label: 'Оценок за 30 дней', value: evaluated.toLocaleString('ru-RU') },
-        ] : []}
-      >
-        Баллы сработавших правил складываются, максимум {policy.data?.max_score ?? 100}. Изменения действуют сразу,
-        уже оценённые операции не пересчитываются. «Срабатывало» — сколько раз правило сработало за 30 дней.
-      </PageIntro>
 
       {rules.isPending && <Loading />}
       {rules.isError && <ErrorNotice error={rules.error} onRetry={() => void rules.refetch()} />}
