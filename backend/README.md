@@ -264,7 +264,9 @@ outside account touches it.
 | `GET /api/v1/evaluations/{transaction_id}` | all roles | | 200 evaluation with `hits[].detail` |
 
 `POST /api/v1/evaluations` is idempotent per `transaction_id`: a repeated call
-returns the stored result even if rules changed in between.
+returns the stored result even if rules changed in between. Evaluations keep
+the facts the rules looked at, the merchant name included (migration 0005;
+older evaluations have `''`), so past decisions can be replayed.
 
 ## Checks
 

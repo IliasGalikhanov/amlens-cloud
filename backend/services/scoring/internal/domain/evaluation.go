@@ -56,6 +56,7 @@ type Evaluation struct {
 	AccountID      string
 	Kind           string
 	CounterpartyID string // transfers only; builds the transfer graph
+	MerchantName   string // purchases only; lets a replay run merchant rules
 	Amount         Money
 	OccurredAt     time.Time
 	Score          int
@@ -72,6 +73,7 @@ func Evaluate(rules []*Rule, f Facts, p Policy, now time.Time) Evaluation {
 		AccountID:      f.AccountID,
 		Kind:           f.Kind,
 		CounterpartyID: f.CounterpartyID,
+		MerchantName:   f.MerchantName,
 		Amount:         f.Amount,
 		OccurredAt:     normaliseTime(f.OccurredAt),
 		Hits:           []Hit{},

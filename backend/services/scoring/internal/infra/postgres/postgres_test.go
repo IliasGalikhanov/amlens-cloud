@@ -103,7 +103,8 @@ func TestEvaluateWithSeededRules(t *testing.T) {
 		t.Fatalf("casino: %+v", casinoBig)
 	}
 	stored, err := evals.Get(ctx, casinoBig.TransactionID)
-	if err != nil || stored.Hits[0].RuleName != "High-risk merchant" || !stored.OccurredAt.Equal(casinoBig.OccurredAt) {
+	if err != nil || stored.Hits[0].RuleName != "High-risk merchant" || !stored.OccurredAt.Equal(casinoBig.OccurredAt) ||
+		stored.MerchantName != "Royal Casino" {
 		t.Fatalf("stored: %v %+v", err, stored)
 	}
 
