@@ -53,5 +53,5 @@ export function clearSession(store: Store) {
 export function safeNext(next: string | null) {
   return next && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/\\') && !next.startsWith('/login')
     ? next
-    : '/queue';
+    : '/overview';
 }

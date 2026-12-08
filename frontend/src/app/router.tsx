@@ -21,7 +21,9 @@ export const router = createBrowserRouter([
       {
         element: <RequireAuth><Layout /></RequireAuth>,
         children: [
-          { index: true, element: <Navigate to="/queue" replace /> },
+          { index: true, element: <Navigate to="/overview" replace /> },
+          // Charts are large: the overview loads with its own chunk.
+          { path: 'overview', lazy: async () => ({ Component: (await import('../features/overview/OverviewPage.tsx')).OverviewPage }) },
           { path: 'queue/:transactionId?', element: <QueuePage /> },
           { path: 'accounts', element: <AccountsPage /> },
           { path: 'accounts/:accountId', element: <AccountPage /> },

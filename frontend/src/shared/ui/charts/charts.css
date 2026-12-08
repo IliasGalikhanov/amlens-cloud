@@ -1,0 +1,19 @@
+.chart-tooltip {
+  min-width: 180px; padding: 10px 12px; display: grid; gap: 4px;
+  background: rgb(255 255 255 / 0.92); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  border-radius: 12px; box-shadow: var(--shadow-raised); font-size: var(--text-sm); color: var(--ink);
+}
+.chart-tooltip__title { font-weight: 600; margin-bottom: 2px; }
+.chart-tooltip__row { display: flex; align-items: center; gap: 8px; }
+.chart-tooltip__label { color: var(--ink-2); }
+.chart-tooltip__value { margin-left: auto; font-weight: 600; }
+.chart-tooltip__footer { margin-top: 2px; padding-top: 6px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: var(--text-xs); }
+
+.chart-key { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 3px; }
+
+.chart-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); color: var(--ink-2); }
+.chart-legend li { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Recharts draws focus rings on SVG wrappers; keep them off, the tooltip shows what is under the pointer */
+.recharts-wrapper, .recharts-surface { outline: none; }
+.recharts-wrapper :focus { outline: none; }

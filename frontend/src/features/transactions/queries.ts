@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { transactionsApi } from '../../shared/api/transactions.ts';
+import { listAllTransactions, transactionsApi } from '../../shared/api/transactions.ts';
 import type { Transaction, TransactionFilter } from '../../shared/api/types.ts';
 
 export const transactionKeys = {
@@ -17,6 +17,24 @@ export function useReviewQueue() {
     queryKey: transactionKeys.list(reviewFilter),
     queryFn: ({ signal }) => transactionsApi.list(reviewFilter, signal),
     refetchInterval: 30_000,
+  });
+}
+
+/**
+ * Every operation the backend will give, newest first, for analytics and the transfer graph.
+ * There is no statistics endpoint yet, so the browser reads up to TRANSACTION_CAP operations.
+ */
+export const TRANSACTION_CAP = 2000;
+
+export function useAllTransactions() {
+  return useQuery({
+    queryKey: ['transactions', 'list', 'all'],
+    queryFn: async () => {
+      const items = await listAllTransactions({}, TRANSACTION_CAP);
+      return { items, capped: items.length >= TRANSACTION_CAP, loadedAt: Date.now() };
+    },
+    staleTime: 60_000,
+    refetchInterval: 60_000,
   });
 }
 

@@ -37,11 +37,11 @@ test('broken or foreign data is dropped, not trusted', () => {
 
 test('after sign-in only app paths are followed', () => {
   assert.equal(safeNext('/accounts?status=blocked'), '/accounts?status=blocked');
-  assert.equal(safeNext(null), '/queue');
-  assert.equal(safeNext('https://evil.example'), '/queue');
-  assert.equal(safeNext('//evil.example'), '/queue');
-  assert.equal(safeNext('/\\evil.example'), '/queue');
-  assert.equal(safeNext('/login'), '/queue');
+  assert.equal(safeNext(null), '/overview');
+  assert.equal(safeNext('https://evil.example'), '/overview');
+  assert.equal(safeNext('//evil.example'), '/overview');
+  assert.equal(safeNext('/\\evil.example'), '/overview');
+  assert.equal(safeNext('/login'), '/overview');
 });
 
 test('roles get what the backend allows them', () => {

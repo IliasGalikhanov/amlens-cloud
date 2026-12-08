@@ -1,24 +1,19 @@
 import { useQuery } from '@tanstack/react-query';
 import { accountsApi } from '../../shared/api/accounts.ts';
-import { listAllTransactions } from '../../shared/api/transactions.ts';
+import { useMemo } from 'react';
 import type { Account } from '../../shared/api/types.ts';
+import { useAllTransactions } from '../transactions/queries.ts';
 
-/**
- * There is no graph endpoint: the graph is built here from the transaction list
- * (the backend has no kind filter, so all operations are read and transfers kept).
- * Capped at 2000 operations, like scoring's own neighbourhood limit.
- */
-export const TRANSACTION_CAP = 2000;
+export { TRANSACTION_CAP } from '../transactions/queries.ts';
 
+/** There is no graph endpoint: the graph is built from the transfers in the shared transaction list. */
 export function useTransfers() {
-  return useQuery({
-    queryKey: ['transactions', 'all-transfers'],
-    queryFn: async () => {
-      const all = await listAllTransactions({}, TRANSACTION_CAP);
-      return { transfers: all.filter((t) => t.kind === 'transfer'), capped: all.length >= TRANSACTION_CAP };
-    },
-    staleTime: 60_000,
-  });
+  const all = useAllTransactions();
+  const data = useMemo(
+    () => all.data && { transfers: all.data.items.filter((t) => t.kind === 'transfer'), capped: all.data.capped },
+    [all.data],
+  );
+  return { ...all, data };
 }
 
 /** Names for the nodes. */

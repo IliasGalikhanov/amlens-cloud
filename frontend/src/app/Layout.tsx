@@ -5,6 +5,7 @@ import { UserMenu } from './UserMenu.tsx';
 import './Layout.css';
 
 const sections = [
+  { to: '/overview', label: 'Обзор' },
   { to: '/queue', label: 'Очередь' },
   { to: '/accounts', label: 'Счета' },
   { to: '/rules', label: 'Правила' },
