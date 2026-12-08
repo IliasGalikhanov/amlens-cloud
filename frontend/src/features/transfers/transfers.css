@@ -14,12 +14,13 @@
   list-style: none; border-top: 1px solid var(--line); font-size: var(--text-xs); color: var(--ink-2);
 }
 .legend li { display: inline-flex; align-items: center; gap: 6px; }
-.legend__line { width: 18px; height: 2px; background: var(--line-strong); }
-.legend__line--review { background: var(--review); }
-.legend__line--declined { background: repeating-linear-gradient(90deg, var(--decline) 0 4px, transparent 4px 7px); }
-.legend__node { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--ink-3); background: #fff; }
+.legend__line { width: 18px; height: 3px; border-radius: 2px; background: #C7C7CC; }
+.legend__line--review { background: var(--chart-review); }
+.legend__line--declined { background: repeating-linear-gradient(90deg, var(--chart-decline) 0 6px, transparent 6px 9px); }
+.legend__node { width: 12px; height: 12px; border-radius: 50%; border: 2.5px solid var(--chart-approve); background: #8E9BB3; }
+.legend__node--review { border-color: var(--chart-review); }
 .legend__node--ring { border-color: var(--accent); background: var(--accent-wash); }
-.legend__node--inactive { border-style: dashed; }
+.legend__node--inactive { border-style: dashed; border-color: var(--ink-3); }
 
 .transfers__side { position: sticky; top: var(--space-5); max-height: calc(100vh - 2 * var(--space-5)); overflow-y: auto; }
 .side { display: grid; gap: var(--space-4); }
@@ -60,3 +61,8 @@
 .transfers__focus { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
 .transfers__focus-name { font-size: var(--text-sm); color: var(--ink-2); }
 .transfers__side { width: 100%; }
+.transfer-canvas-wrap { position: relative; }
+.canvas-hover { position: absolute; z-index: 5; transform: translate(-50%, calc(-100% - 12px)); pointer-events: none; animation: pop-in var(--spring); }
+.transfers__min { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); color: var(--ink-2); }
+.transfers__min .select { width: auto; min-height: 32px; padding: 0 28px 0 10px; }
+.transfers__tools { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; }

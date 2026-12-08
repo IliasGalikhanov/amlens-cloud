@@ -87,3 +87,23 @@ test('rings are short loops like transfer_cycle sees them, an account can be in 
   assert.deepEqual(graph.nodes.find((n) => n.id === 'B').rings, [1, 2]);
   assert.equal(buildTransferGraph(graph.edges.flatMap((e) => e.transactions), 5).rings.length, 3);
 });
+
+test('accounts trading with a ring sit just outside it, apart from everyone', async () => {
+  const { layoutTransfers } = await import('./transferLayout.ts');
+  const graph = buildTransferGraph([
+    transfer('A', 'B', '1'), transfer('B', 'C', '1'), transfer('C', 'A', '1'),
+    transfer('X', 'A', '1'), transfer('Y', 'A', '1'), transfer('P', 'Q', '1'),
+  ]);
+  const at = layoutTransfers(graph);
+  assert.equal(at.size, 7);
+  const centre = ['A', 'B', 'C'].map((id) => at.get(id)).reduce((c, p) => ({ x: c.x + p.x / 3, y: c.y + p.y / 3 }), { x: 0, y: 0 });
+  const ringRadius = Math.hypot(at.get('A').x - centre.x, at.get('A').y - centre.y);
+  for (const id of ['X', 'Y']) {
+    assert.ok(Math.hypot(at.get(id).x - centre.x, at.get(id).y - centre.y) > ringRadius, `${id} outside the ring`);
+    assert.ok(Math.hypot(at.get(id).x - at.get('A').x, at.get(id).y - at.get('A').y) < 200, `${id} near A`);
+  }
+  const points = [...at.values()];
+  for (let i = 0; i < points.length; i += 1) for (let j = i + 1; j < points.length; j += 1) {
+    assert.ok(Math.hypot(points[i].x - points[j].x, points[i].y - points[j].y) >= 60, 'no two accounts on top of each other');
+  }
+});

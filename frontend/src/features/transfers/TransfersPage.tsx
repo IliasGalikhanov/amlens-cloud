@@ -5,7 +5,7 @@ import { PageHeader } from '../../shared/ui/PageHeader.tsx';
 import { useRules } from '../rules/queries.ts';
 import { SelectionPanel } from './SelectionPanel.tsx';
 import { TransferCanvas, type Selection } from './TransferCanvas.tsx';
-import { buildTransferGraph, DEFAULT_MAX_CYCLE, inPeriod, neighbourhood, ringsOnly, type Period } from './transferGraph.ts';
+import { atLeast, buildTransferGraph, DEFAULT_MAX_CYCLE, inPeriod, neighbourhood, ringsOnly, type Period } from './transferGraph.ts';
 import { layoutEgo, layoutTransfers } from './transferLayout.ts';
 import { TRANSACTION_CAP, useAccountDirectory, useTransfers } from './queries.ts';
 import './transfers.css';
@@ -18,6 +18,8 @@ const periods: { value: Period; label: string }[] = [
 ];
 
 /** How the person card buckets money over time for each period. */
+const minimums = [0, 10_000, 50_000, 100_000];
+
 const flowSteps: Record<Period, { steps: number; hourly: boolean }> = {
   day: { steps: 24, hourly: true }, week: { steps: 7, hourly: false }, month: { steps: 30, hourly: false }, all: { steps: 30, hourly: false },
 };
@@ -31,6 +33,7 @@ export function TransfersPage() {
   // The person the picture is built around; null shows everyone.
   const [focus, setFocus] = useState<string | null>(null);
   const [hops, setHops] = useState<1 | 2>(1);
+  const [minAmount, setMinAmount] = useState(0);
 
   // Rings are as long as the transfer_cycle rule allows, so the picture matches what scoring flags.
   const rules = useRules();
@@ -38,7 +41,8 @@ export function TransfersPage() {
   const maxLength = Number(cycleRule?.params.max_length) || DEFAULT_MAX_CYCLE;
 
   const inRange = useMemo(() => inPeriod(transfers.data?.transfers ?? [], period), [transfers.data, period]);
-  const full = useMemo(() => buildTransferGraph(inRange, maxLength), [inRange, maxLength]);
+  const shown = useMemo(() => atLeast(inRange, minAmount), [inRange, minAmount]);
+  const full = useMemo(() => buildTransferGraph(shown, maxLength), [shown, maxLength]);
   const focused = focus && full.nodes.some((n) => n.id === focus) ? focus : null;
 
   const view = useMemo(() => {
@@ -79,6 +83,15 @@ export function TransfersPage() {
             </button>
           ))}
         </div>
+        <div className="transfers__tools">
+        <label className="transfers__min">
+          Переводы
+          <select className="select" value={minAmount} onChange={(e) => setMinAmount(Number(e.target.value))}>
+            {minimums.map((value) => (
+              <option key={value} value={value}>{value === 0 ? 'любой суммы' : `от ${value.toLocaleString('ru-RU')} ₸`}</option>
+            ))}
+          </select>
+        </label>
         {focused ? (
           <div className="transfers__focus">
             <span className="transfers__focus-name">Вокруг: <strong>{focusName}</strong></span>
@@ -94,6 +107,7 @@ export function TransfersPage() {
             Только кольца
           </label>
         )}
+        </div>
       </div>
 
       {error && <ErrorNotice error={error} onRetry={() => { void transfers.refetch(); void accounts.refetch(); }} />}
@@ -122,7 +136,7 @@ export function TransfersPage() {
             </p>
           </div>
           <SelectionPanel
-            maxLength={maxLength} graph={full} transfers={inRange} flowSteps={flowSteps[period]}
+            maxLength={maxLength} graph={full} transfers={shown} flowSteps={flowSteps[period]}
             now={transfers.data ? Date.now() : 0} accounts={accounts.data} selection={selection}
             onSelect={(next) => (next === null && focused ? showAll() : select(next))}
           />
@@ -135,12 +149,12 @@ export function TransfersPage() {
 function Legend() {
   return (
     <ul className="legend" aria-label="Обозначения">
-      <li><span className="legend__line" />одобрены</li>
+      <li><span className="legend__line" />переводы одобрены</li>
       <li><span className="legend__line legend__line--review" />есть на проверке</li>
       <li><span className="legend__line legend__line--declined" />есть отклонённые</li>
-      <li><span className="legend__node legend__node--ring" />счёт в кольце</li>
-      <li><span className="legend__line legend__line--loop" />выбранное кольцо</li>
+      <li><span className="legend__node legend__node--review" />обводка — худший статус человека</li>
       <li><span className="legend__node legend__node--inactive" />счёт заблокирован</li>
+      <li>размер — сколько денег прошло, толщина — сумма переводов</li>
     </ul>
   );
 }
