@@ -53,6 +53,22 @@ jobs:
           go vet ./...
           go test -count=1 ./...
 
+      # Cloud Function package (entry point index.Handler): Terraform of
+      # role 1 deploys this ZIP. Kept as a build artifact of every run.
+      - name: Package receipt-ocr function
+        if: hashFiles('backend/functions/receipt-ocr/go.mod') != ''
+        working-directory: backend/functions/receipt-ocr
+        run: |
+          zip -qr "$RUNNER_TEMP/receipt-ocr-${GITHUB_SHA}.zip" . -x '*_test.go' 'README.md'
+          sha256sum "$RUNNER_TEMP/receipt-ocr-${GITHUB_SHA}.zip"
+
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('backend/functions/receipt-ocr/go.mod') != ''
+        with:
+          name: receipt-ocr-function
+          path: ${{ runner.temp }}/receipt-ocr-*.zip
+          retention-days: 14
+
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: "~1.11"
