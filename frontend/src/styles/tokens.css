@@ -1,49 +1,59 @@
 /*
- * Design tokens of the analyst console.
- * Minimal and neutral: greys carry the structure, one cobalt accent marks
- * what you can act on, and muted state colours appear only where a decision is shown.
+ * Design tokens, after Apple's Human Interface Guidelines for the web:
+ * a quiet grey canvas, content in white grouped cards with soft depth,
+ * one cobalt accent for actions, muted system-like tints for decisions.
  */
 :root {
   color-scheme: light;
 
   /* Base */
-  --ink: #101828;            /* text */
-  --ink-2: #475467;          /* secondary text */
-  --ink-3: #667085;          /* hints, captions */
-  --canvas: #F8F9FB;
-  --surface: #FFFFFF;
-  --surface-sunk: #F9FAFB;
-  --line: #EAECF0;
-  --line-strong: #D0D5DD;
+  --ink: #1D1D1F;            /* primary label */
+  --ink-2: #424245;          /* secondary label */
+  --ink-3: #6E6E73;          /* tertiary label, 4.6:1 on canvas */
+  --canvas: #F5F5F7;         /* grouped background */
+  --surface: #FFFFFF;        /* card */
+  --surface-sunk: #F5F5F7;
+  --fill: #E8E8ED;           /* grey buttons, tracks */
+  --fill-strong: #DCDCE1;
+  --line: #E5E5EA;           /* hairline separators */
+  --line-strong: #D2D2D7;    /* field borders */
 
   /* Action */
   --accent: #1849A9;
   --accent-strong: #133A87;
-  --accent-wash: #EFF4FF;
+  --accent-wash: #EAF0FB;
   --focus: #1849A9;
+  --focus-ring: 0 0 0 4px rgb(24 73 169 / 0.22);
 
-  /* Decisions, muted */
-  --approve: #067647;
-  --approve-wash: #ECFDF3;
-  --review: #B54708;
-  --review-ink: #93370D;
-  --review-wash: #FFFAEB;
-  --decline: #B42318;
-  --decline-wash: #FEF3F2;
-  --neutral-wash: #F2F4F7;
+  /* Decisions */
+  --approve: #1A7F45;
+  --approve-wash: #E8F5EC;
+  --review: #C26A00;
+  --review-ink: #8F4E00;
+  --review-wash: #FFF4E0;
+  --decline: #C8312A;
+  --decline-wash: #FDECEA;
+  --neutral-wash: #F0F0F3;
 
-  /* Type */
-  --font-ui: "Golos Text", "Segoe UI", system-ui, sans-serif;
-  --font-id: "IBM Plex Mono", Consolas, monospace;
-  --text-xs: 12px;
-  --text-sm: 13px;
-  --text-base: 14px;
-  --text-md: 15px;
-  --text-lg: 18px;
-  --text-xl: 22px;
-  --text-amount: 30px;
-  --leading: 1.5;
-  --leading-tight: 1.25;
+  /* Charts: the same meanings, plus calm series colours */
+  --chart-approve: #34A26A;
+  --chart-review: #F0A23B;
+  --chart-decline: #E2554D;
+  --chart-accent: #3D6FD6;
+  --chart-grid: #ECECF0;
+
+  /* Type: Inter as the open stand-in for SF Pro */
+  --font-ui: "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-id: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --text-xs: 12px;           /* caption */
+  --text-sm: 13px;           /* footnote */
+  --text-base: 15px;         /* body */
+  --text-md: 17px;           /* headline */
+  --text-lg: 22px;           /* title 2 */
+  --text-xl: 34px;           /* large title */
+  --text-amount: 34px;
+  --leading: 1.47;
+  --leading-tight: 1.18;
 
   /* Space and shape */
   --space-1: 4px;
@@ -53,14 +63,23 @@
   --space-5: 24px;
   --space-6: 32px;
   --space-7: 48px;
-  --radius-sm: 4px;
-  --radius: 6px;
-  --rail-width: 220px;
+  --radius-sm: 6px;
+  --radius: 10px;            /* controls */
+  --radius-card: 16px;       /* grouped cards */
   --control-height: 36px;
+  --bar-height: 56px;
+  --content-width: 1280px;
 
-  --motion: 140ms cubic-bezier(0.2, 0, 0, 1);
+  /* Depth */
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.04), 0 6px 20px rgb(0 0 0 / 0.04);
+  --shadow-raised: 0 2px 6px rgb(0 0 0 / 0.06), 0 16px 40px rgb(0 0 0 / 0.10);
+  --material: rgb(255 255 255 / 0.72);
+
+  /* Motion: quick ease-out for state, a soft spring for pressing */
+  --motion: 180ms cubic-bezier(0.25, 0.1, 0.25, 1);
+  --spring: 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root { --motion: 0ms linear; }
+  :root { --motion: 0ms linear; --spring: 0ms linear; }
 }

@@ -1,6 +1,6 @@
 .queue {
   display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
-  background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+  background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card);
   min-height: 560px; overflow: hidden;
 }
 

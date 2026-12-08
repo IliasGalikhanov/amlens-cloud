@@ -7,7 +7,6 @@ import { QueuePage } from '../features/queue/QueuePage.tsx';
 import { RuleEditPage } from '../features/rules/RuleEditPage.tsx';
 import { RulesPage } from '../features/rules/RulesPage.tsx';
 import { TransactionPage } from '../features/transactions/TransactionPage.tsx';
-import { TransfersPage } from '../features/transfers/TransfersPage.tsx';
 import { RequireAuth } from '../features/auth/RequireAuth.tsx';
 import { Layout } from './Layout.tsx';
 import { NotFound } from './NotFound.tsx';
@@ -30,7 +29,8 @@ export const router = createBrowserRouter([
           { path: 'rules', element: <RulesPage /> },
           { path: 'rules/new', element: <RuleEditPage /> },
           { path: 'rules/:ruleId', element: <RuleEditPage /> },
-          { path: 'transfers', element: <TransfersPage /> },
+          // The graph library is large: load it only when the screen is opened.
+          { path: 'transfers', lazy: async () => ({ Component: (await import('../features/transfers/TransfersPage.tsx')).TransfersPage }) },
           { path: '*', element: <NotFound /> },
         ],
       },
