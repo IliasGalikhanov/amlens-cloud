@@ -163,3 +163,41 @@ func TestGraphRulesUseTransferHistory(t *testing.T) {
 		t.Fatal("bad counterparty accepted")
 	}
 }
+
+func TestRuleStatsCountHitsInWindow(t *testing.T) {
+	ctx := context.Background()
+	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+	policy, _ := domain.NewPolicy(40, 80)
+	s := app.NewService(memory.NewRules(), memory.NewEvaluations(), policy, almaty, app.WithClock(func() time.Time { return now }))
+	big := addRule(t, s, "big", "amount_above", `{"min_amount":"1000","currency":"KZT"}`, 50)
+	addRule(t, s, "never", "merchant_keywords", `{"keywords":["casino"]}`, 10)
+
+	for _, at := range []time.Time{now.Add(-time.Hour), now.Add(-2 * time.Hour), now.Add(-30 * time.Hour)} {
+		if _, err := s.Evaluate(ctx, tx(uuid.NewString(), "5000", at)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.Evaluate(ctx, tx(uuid.NewString(), "10", now.Add(-time.Hour))); err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := s.RuleStats(ctx, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Evaluations != 3 || len(res.Items) != 2 {
+		t.Fatalf("result: %+v", res)
+	}
+	top := res.Items[0]
+	if top.Rule.ID() != big.ID() || top.Hits != 2 || top.Points != 100 || top.ByDecision.Review != 2 || res.Items[1].Hits != 0 {
+		t.Fatalf("items: %+v", res.Items)
+	}
+
+	var ve *domain.ValidationError
+	if _, err := s.RuleStats(ctx, "2026-01-01T00:00:00Z", ""); !errors.As(err, &ve) || ve.Field != "to" {
+		t.Fatalf("too long: %v", err)
+	}
+	if _, err := s.RuleStats(ctx, "", "soon"); !errors.As(err, &ve) || ve.Field != "to" {
+		t.Fatalf("bad to: %v", err)
+	}
+}

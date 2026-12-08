@@ -45,6 +45,7 @@ func NewRouter(d Deps) http.Handler {
 	mux.HandleFunc("GET /openapi.yaml", serveOpenAPI)
 
 	mux.HandleFunc("GET /api/v1/rules", need(h.listRules, people...))
+	mux.HandleFunc("GET /api/v1/rules/stats", need(h.ruleStats, people...))
 	mux.HandleFunc("GET /api/v1/rules/{id}", need(h.getRule, people...))
 	mux.HandleFunc("POST /api/v1/rules", need(h.createRule, admins...))
 	mux.HandleFunc("PUT /api/v1/rules/{id}", need(h.updateRule, admins...))

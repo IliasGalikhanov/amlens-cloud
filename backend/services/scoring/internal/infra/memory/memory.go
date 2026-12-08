@@ -153,3 +153,23 @@ func (e *Evaluations) TransferNeighbourhood(_ context.Context, seeds []string, h
 	})
 	return out, nil
 }
+
+func (e *Evaluations) CountHits(_ context.Context, w domain.Window) (int, map[domain.ID]domain.RuleHits, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	n, hits := 0, map[domain.ID]domain.RuleHits{}
+	for _, ev := range e.evals {
+		if ev.OccurredAt.Before(w.From) || !ev.OccurredAt.Before(w.To) {
+			continue
+		}
+		n++
+		for _, h := range ev.Hits {
+			rh := hits[h.RuleID]
+			rh.Hits++
+			rh.Points += h.Score
+			rh.ByDecision.Add(ev.Decision)
+			hits[h.RuleID] = rh
+		}
+	}
+	return n, hits, nil
+}

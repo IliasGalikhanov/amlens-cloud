@@ -6,7 +6,8 @@ info:
     Fraud rules and the risk score of transactions. Rules are data: the
     scores of rules that fire are added (max 100) and the policy turns the
     score into approve, review or decline. Every evaluation is stored with
-    the rules that fired. Errors use `{"error": {"code", "message"}}`.
+    the rules that fired. Errors use `{"error": {"code", "message"}}`; 422
+    also has `field`.
 servers:
   - url: /
 security:
@@ -36,6 +37,43 @@ paths:
       responses:
         "201": { $ref: "#/components/responses/Rule" }
         "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /api/v1/rules/stats:
+    get:
+      tags: [rules]
+      summary: How often each rule fired in a window (admin, analyst)
+      description: >
+        Counts evaluations of transactions that occurred in `from` (inclusive)
+        .. `to` (exclusive), RFC 3339; by default the 24 hours before now, at
+        most 92 days.
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date-time }, description: "Inclusive; default to - 24 h" }
+        - { name: to, in: query, schema: { type: string, format: date-time }, description: "Exclusive; default now" }
+      responses:
+        "200":
+          description: Every rule, including those that never fired (hits 0), most hits first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [evaluations, items]
+                properties:
+                  evaluations: { type: integer, description: Evaluations in the window }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [rule_id, name, kind, enabled, hits, points, by_decision]
+                      properties:
+                        rule_id: { type: string, format: uuid }
+                        name: { type: string }
+                        kind: { $ref: "#/components/schemas/RuleKind" }
+                        enabled: { type: boolean }
+                        hits: { type: integer, description: Evaluations where the rule fired }
+                        points: { type: integer, description: Score it added in total }
+                        by_decision:
+                          description: The scoring decision of the evaluations it fired in.
+                          allOf: [{ $ref: "#/components/schemas/DecisionCounts" }]
         "422": { $ref: "#/components/responses/Error" }
   /api/v1/rules/{id}:
     parameters:
@@ -153,6 +191,13 @@ components:
               detail: { type: string, example: "money returns to the sender in 3 steps: 6ea1fcd0 -> f238fb24 -> 492c477a -> 6ea1fcd0 (last 168 h)" }
         occurred_at: { type: string, format: date-time }
         evaluated_at: { type: string, format: date-time }
+    DecisionCounts:
+      type: object
+      required: [approve, review, decline]
+      properties:
+        approve: { type: integer }
+        review: { type: integer }
+        decline: { type: integer }
     Error:
       type: object
       properties:

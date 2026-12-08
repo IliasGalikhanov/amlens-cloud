@@ -176,3 +176,37 @@ func TestTransferGraphRulesOnPostgres(t *testing.T) {
 		t.Fatalf("stored edge: %v %+v", err, got)
 	}
 }
+
+func TestCountHitsInWindow(t *testing.T) {
+	rules, evals := newRepos(t)
+	ctx := context.Background()
+	policy, _ := domain.NewPolicy(40, 80)
+	s := app.NewService(rules, evals, policy, time.UTC)
+	noon := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+	evaluate := func(amount, merchant string, at time.Time) {
+		t.Helper()
+		if _, err := s.Evaluate(ctx, app.EvaluateInput{TransactionID: uuid.NewString(), AccountID: uuid.NewString(),
+			Kind: "purchase", Amount: amount, Currency: "KZT", MerchantName: merchant, OccurredAt: at}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	evaluate("600000", "Royal Casino", noon)           // large amount + merchant: decline
+	evaluate("600000", "Magnum", noon.Add(time.Hour))  // large amount: review
+	evaluate("10", "Magnum", noon.Add(2*time.Hour))    // nothing
+	evaluate("600000", "Magnum", noon.Add(-time.Hour)) // outside the window
+
+	n, hits, err := evals.CountHits(ctx, domain.Window{From: noon, To: noon.Add(3 * time.Hour)})
+	if err != nil || n != 3 {
+		t.Fatalf("count: %v %d", err, n)
+	}
+	large := hits["7a0c1e2b-0001-4000-8000-000000000001"]
+	if large.Hits != 2 || large.Points != 80 || large.ByDecision != (domain.DecisionCounts{Review: 1, Decline: 1}) {
+		t.Fatalf("large amount: %+v", large)
+	}
+	if merchant := hits["7a0c1e2b-0001-4000-8000-000000000004"]; merchant.Hits != 1 || merchant.ByDecision.Decline != 1 {
+		t.Fatalf("merchant: %+v", merchant)
+	}
+	if len(hits) != 2 {
+		t.Fatalf("hits: %+v", hits)
+	}
+}

@@ -131,4 +131,7 @@ type EvaluationRepository interface {
 	// seeds, in either direction, aggregated per direction. At most limit
 	// edges are returned, so a huge hub cannot stall scoring.
 	TransferNeighbourhood(ctx context.Context, seeds []string, hops int, since, until time.Time, limit int) ([]Transfer, error)
+	// CountHits counts the evaluations with OccurredAt in w and, per rule
+	// id, how often the rule fired in them.
+	CountHits(ctx context.Context, w Window) (evaluations int, hits map[ID]RuleHits, err error)
 }

@@ -255,6 +255,7 @@ outside account touches it.
 | Method and path | Access | Body | Result |
 |---|---|---|---|
 | `GET /api/v1/rules` | admin, analyst | | 200 `{items}` |
+| `GET /api/v1/rules/stats` | admin, analyst | query: `from`, `to` (as in transactions statistics: default the last 24 h, at most 92 days) | 200 `{evaluations, items[{rule_id, name, kind, enabled, hits, points, by_decision}]}`: every rule, including those with 0 hits, most hits first |
 | `GET /api/v1/rules/{id}` | admin, analyst | | 200 rule |
 | `POST /api/v1/rules` | admin | `name`, `kind`, `params`, `score` (1-100), `enabled` (default true) | 201 rule |
 | `PUT /api/v1/rules/{id}` | admin | same as create | 200 rule |
