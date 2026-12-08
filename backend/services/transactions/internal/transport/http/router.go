@@ -19,6 +19,7 @@ type Deps struct {
 	Probes       *health.Registry
 	Transactions *app.Service
 	Receipts     *app.ReceiptService
+	Stats        *app.StatsService
 	Tokens       *auth.Tokens
 	// Metrics is optional; tests may leave it nil.
 	Metrics *metrics.Registry
@@ -33,6 +34,8 @@ var (
 	reviewers = []auth.Role{auth.RoleAdmin, auth.RoleAnalyst}
 	// Only the OCR function (a service) reports what it read.
 	ocr = []auth.Role{auth.RoleService}
+	// Statistics are for the people behind the overview screens.
+	people = []auth.Role{auth.RoleAdmin, auth.RoleAnalyst}
 )
 
 // NewRouter builds the service's HTTP handler.
@@ -44,6 +47,7 @@ func NewRouter(d Deps) http.Handler {
 	bm := newBusinessMetrics(m)
 	h := &handlers{svc: d.Transactions, log: d.Log, bm: bm}
 	rh := &receiptHandlers{svc: d.Receipts, log: d.Log, bm: bm}
+	sh := &statsHandlers{svc: d.Stats, log: d.Log}
 	need := d.Tokens.Require
 
 	mux := http.NewServeMux()
@@ -60,6 +64,11 @@ func NewRouter(d Deps) http.Handler {
 	mux.HandleFunc("POST /api/v1/transactions/{id}/receipts", need(rh.requestUpload, readers...))
 	mux.HandleFunc("GET /api/v1/transactions/{id}/receipt", need(rh.get, readers...))
 	mux.HandleFunc("PUT /api/v1/receipts/{id}/result", need(rh.recordResult, ocr...))
+
+	mux.HandleFunc("GET /api/v1/stats/summary", need(sh.summary, people...))
+	mux.HandleFunc("GET /api/v1/stats/activity", need(sh.activity, people...))
+	mux.HandleFunc("GET /api/v1/stats/scores", need(sh.scores, people...))
+	mux.HandleFunc("GET /api/v1/stats/heatmap", need(sh.heatmap, people...))
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		httpx.WriteError(w, http.StatusNotFound, "not_found", "route not found")

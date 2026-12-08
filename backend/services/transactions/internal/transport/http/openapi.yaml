@@ -10,6 +10,13 @@ info:
     scoring-service for a risk score and checks the daily limit; the
     transaction is stored once, already decided. Errors use
     `{"error": {"code", "message"}}`; 422 also has `field`.
+
+    Statistics (`/api/v1/stats/*`) look at transactions created in a window
+    `from` (inclusive) .. `to` (exclusive), RFC 3339 instants; by default the
+    24 hours before now (or before `to`), at most 92 days. Buckets, weekdays
+    and hours are counted in `BANK_TIME_ZONE`. Statuses are the stored ones
+    at the time of the request. Sums of money are never added across
+    currencies: they come as a list, one entry per currency.
 servers:
   - url: /
 security:
@@ -17,6 +24,7 @@ security:
 tags:
   - name: transactions
   - name: receipts
+  - name: stats
   - name: probes
 paths:
   /api/v1/transactions:
@@ -189,6 +197,132 @@ paths:
           description: Already processed (receipt_already_processed); the function treats it as done
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "422": { $ref: "#/components/responses/Validation" }
+  /api/v1/stats/summary:
+    get:
+      tags: [stats]
+      summary: Headline numbers for a window and the window just before it (admin, analyst)
+      parameters:
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+      responses:
+        "200":
+          description: Summary
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [from, to, current, previous, waiting]
+                properties:
+                  from: { type: string, format: date-time }
+                  to: { type: string, format: date-time }
+                  current: { $ref: "#/components/schemas/WindowTotals" }
+                  previous:
+                    description: The same length of time right before `from`, for "+12 % to the previous day".
+                    allOf: [{ $ref: "#/components/schemas/WindowTotals" }]
+                  waiting:
+                    description: Operations in review now, whatever the window.
+                    type: object
+                    required: [count]
+                    properties:
+                      count: { type: integer, example: 31 }
+                      oldest_created_at: { type: string, format: date-time, nullable: true }
+        "422": { $ref: "#/components/responses/Validation" }
+  /api/v1/stats/activity:
+    get:
+      tags: [stats]
+      summary: Operations per hour or per day, split by status (admin, analyst)
+      parameters:
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+        - name: bucket
+          in: query
+          schema: { type: string, enum: [hour, day], default: hour }
+          description: "hour allows a window of at most 7 days (168 buckets); day at most 92."
+      responses:
+        "200":
+          description: >
+            One entry per bucket, oldest first, empty buckets included. The
+            first bucket is the one holding `from`, so it may start before it.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [bucket, time_zone, items]
+                properties:
+                  bucket: { type: string, enum: [hour, day] }
+                  time_zone: { type: string, example: Asia/Almaty }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [start, total, by_status]
+                      properties:
+                        start: { type: string, format: date-time, description: "Bucket start as an instant, with the bank's offset", example: "2026-12-07T00:00:00+05:00" }
+                        total: { type: integer }
+                        by_status: { $ref: "#/components/schemas/StatusCounts" }
+        "422": { $ref: "#/components/responses/Validation" }
+  /api/v1/stats/scores:
+    get:
+      tags: [stats]
+      summary: How many operations got each risk score, in bins (admin, analyst)
+      parameters:
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+        - name: width
+          in: query
+          schema: { type: integer, enum: [5, 10, 20], default: 10 }
+      responses:
+        "200":
+          description: Bins from 0 up; the last bin includes 100
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [bins, unscored]
+                properties:
+                  bins:
+                    type: array
+                    items:
+                      type: object
+                      required: [from, to, count]
+                      properties:
+                        from: { type: integer, example: 40 }
+                        to: { type: integer, example: 49, description: Inclusive }
+                        count: { type: integer }
+                  unscored:
+                    type: integer
+                    description: Operations without a score (declined before scoring, or scoring was down).
+        "422": { $ref: "#/components/responses/Validation" }
+  /api/v1/stats/heatmap:
+    get:
+      tags: [stats]
+      summary: Operations by weekday and hour of the bank day (admin, analyst)
+      parameters:
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+      responses:
+        "200":
+          description: Always 168 cells, Monday 00 first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [time_zone, cells]
+                properties:
+                  time_zone: { type: string, example: Asia/Almaty }
+                  cells:
+                    type: array
+                    minItems: 168
+                    maxItems: 168
+                    items:
+                      type: object
+                      required: [weekday, hour, count, flagged]
+                      properties:
+                        weekday: { type: integer, minimum: 1, maximum: 7, description: ISO, 1 = Monday }
+                        hour: { type: integer, minimum: 0, maximum: 23 }
+                        count: { type: integer }
+                        flagged: { type: integer, description: Of these, in review or declined }
+        "422": { $ref: "#/components/responses/Validation" }
   /healthz:
     get: { tags: [probes], summary: Liveness probe, security: [], responses: { "200": { description: Alive } } }
   /readyz:
@@ -200,6 +334,8 @@ components:
     bearer: { type: http, scheme: bearer, bearerFormat: JWT }
   parameters:
     TransactionID: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    From: { name: from, in: query, schema: { type: string, format: date-time }, description: "Inclusive; default to - 24 h" }
+    To: { name: to, in: query, schema: { type: string, format: date-time }, description: "Exclusive; default now" }
   schemas:
     Status: { type: string, enum: [pending, review, approved, declined] }
     Transaction:
@@ -225,6 +361,28 @@ components:
         review_reason: { type: string, enum: [risk_score, scoring_unavailable] }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+    StatusCounts:
+      type: object
+      required: [pending, review, approved, declined]
+      properties:
+        pending: { type: integer }
+        review: { type: integer }
+        approved: { type: integer }
+        declined: { type: integer }
+    WindowTotals:
+      type: object
+      required: [total, by_status, at_risk]
+      properties:
+        total: { type: integer, example: 123 }
+        by_status: { $ref: "#/components/schemas/StatusCounts" }
+        at_risk:
+          description: Sum of operations in review or declined, one entry per currency, by currency code.
+          type: array
+          items:
+            type: object
+            properties:
+              amount: { type: string, example: "11600000.00" }
+              currency: { type: string, example: KZT }
     Receipt:
       type: object
       properties:

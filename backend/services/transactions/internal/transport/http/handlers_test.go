@@ -40,6 +40,7 @@ func newAPI(t *testing.T) *api {
 		Transactions: app.NewService(repo, a.accounts, a.scorer, time.UTC),
 		Receipts: app.NewReceiptService(repo, memory.NewReceipts(), memory.Storage{},
 			app.ReceiptConfig{UploadTTL: 15 * time.Minute, DownloadTTL: 5 * time.Minute}),
+		Stats:  app.NewStatsService(repo, time.UTC),
 		Tokens: tokens,
 	})
 	return a

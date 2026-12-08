@@ -169,6 +169,24 @@ transaction once, with its decision:
 The same `Idempotency-Key` for the same account returns the original
 transaction; with a different body it is 409 `idempotency_conflict`.
 
+### Statistics
+
+Aggregates for the overview screens, computed in PostgreSQL (one query
+each) instead of in the browser. Access: admin and analyst.
+
+| Method and path | Query | Result |
+|---|---|---|
+| `GET /api/v1/stats/summary` | `from`, `to` | 200 `{from, to, current, previous, waiting}`: totals by status and sums in review or declined per currency, for the window and the same length before it; the review queue now |
+| `GET /api/v1/stats/activity` | `from`, `to`, `bucket` (`hour` default, `day`) | 200 `{bucket, time_zone, items[{start, total, by_status}]}` |
+| `GET /api/v1/stats/scores` | `from`, `to`, `width` (5, 10 default, 20) | 200 `{bins[{from, to, count}], unscored}`; the last bin includes 100 |
+| `GET /api/v1/stats/heatmap` | `from`, `to` | 200 `{time_zone, cells}`: 168 cells, weekday (ISO, 1 = Monday) by hour, `count` and `flagged` (review or declined) |
+
+The window is `from` (inclusive) .. `to` (exclusive), RFC 3339; by default the
+24 hours before now. At most 92 days, and 7 days for hourly buckets;
+otherwise 422 `validation_failed` with `field` `from` or `to`. Buckets,
+weekdays and hours follow `BANK_TIME_ZONE`; empty buckets come as zeros.
+Money is never summed across currencies.
+
 ## Cash receipts
 
 A purchase can be confirmed with a photo or scan of its cash receipt. Files

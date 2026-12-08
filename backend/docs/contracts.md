@@ -10,8 +10,8 @@ to run the backend. The backend owner keeps this page in step with the code.
                                   |
                    Application Load Balancer / API Gateway
         /api/v1/auth, /api/v1/users,   /api/v1/transactions,   /api/v1/rules,
-        /api/v1/accounts               /api/v1/receipts        /api/v1/policy,
-                                                               /api/v1/evaluations
+        /api/v1/accounts               /api/v1/receipts,       /api/v1/policy,
+                                       /api/v1/stats           /api/v1/evaluations
               |                              |                        |
       accounts-service  <--GET--  transactions-service  --POST-->  scoring-service
               |                     |            |                     |
@@ -24,6 +24,17 @@ to run the backend. The backend owner keeps this page in step with the code.
                                   scoring schema        |  PUT /api/v1/receipts/{id}/result
                                                         +--> through the load balancer
 ```
+
+The load balancer routes by path prefix:
+
+| Path prefix | Service |
+|---|---|
+| `/api/v1/auth`, `/api/v1/users`, `/api/v1/accounts` | accounts-service |
+| `/api/v1/transactions`, `/api/v1/receipts`, `/api/v1/stats` | transactions-service |
+| `/api/v1/rules`, `/api/v1/policy`, `/api/v1/evaluations` | scoring-service |
+
+`/api/v1/stats` (overview statistics) is new: it goes to transactions-service
+next to `/api/v1/transactions`.
 
 | Component | Source | Build | Listens |
 |---|---|---|---|
