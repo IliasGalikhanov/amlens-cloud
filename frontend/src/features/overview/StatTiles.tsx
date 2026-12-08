@@ -3,7 +3,6 @@ import { Area, AreaChart, ResponsiveContainer } from 'recharts';
 import { plural } from '../../shared/lib/format.ts';
 import { useCountUp } from '../../shared/lib/useCountUp.ts';
 import { chartColors } from '../../shared/ui/charts/chartTheme.ts';
-import { Icon } from '../../shared/ui/Icon.tsx';
 import type { Kpis, Range } from './stats.ts';
 
 const before: Record<Range, string> = { day: 'к прошлым суткам', week: 'к прошлой неделе', month: 'к прошлым 30 дням' };
@@ -48,8 +47,7 @@ export function StatTiles({ kpis, range, spark }: { kpis: Kpis; range: Range; sp
   const sparkData = spark.map((value, i) => ({ i, value }));
   return (
     <section className="tiles" aria-label="Главные показатели">
-      <article className="tile" data-tint="blue">
-        <span className="tint-icon"><Icon name="transfer" /></span>
+      <article className="tile">
         <h2 className="tile__label">Операций</h2>
         <p className="tile__value"><Count value={kpis.total} /></p>
         <Delta now={kpis.total} then={kpis.totalBefore} goodWhenUp range={range} />
@@ -68,16 +66,14 @@ export function StatTiles({ kpis, range, spark }: { kpis: Kpis; range: Range; sp
         </div>
       </article>
 
-      <Link to="/queue" className="tile tile--link lift" data-tint="orange">
-        <span className="tint-icon"><Icon name="shield" /></span>
+      <Link to="/queue" className="tile tile--link">
         <h2 className="tile__label">Ждут проверки</h2>
         <p className="tile__value"><Count value={kpis.waiting} /></p>
         <span className="tile__delta">{waitedText(kpis.oldestWaitingMinutes)}</span>
         <span className="tile__more">Открыть очередь</span>
       </Link>
 
-      <article className="tile" data-tint="red">
-        <span className="tint-icon"><Icon name="cross" /></span>
+      <article className="tile">
         <h2 className="tile__label">Доля отклонённых</h2>
         <p className="tile__value">
           <Count value={kpis.declinedShare * 100} format={(n) => `${n.toLocaleString('ru-RU', { maximumFractionDigits: 1 })} %`} />
@@ -85,8 +81,7 @@ export function StatTiles({ kpis, range, spark }: { kpis: Kpis; range: Range; sp
         <Delta now={kpis.declinedShare} then={kpis.declinedShareBefore} goodWhenUp={false} range={range} percentPoints />
       </article>
 
-      <article className="tile" data-tint="purple">
-        <span className="tint-icon"><Icon name="coin" /></span>
+      <article className="tile">
         <h2 className="tile__label">Сумма под риском</h2>
         <p className="tile__value"><Count value={Number(kpis.atRisk)} format={tenge} /></p>
         <span className="tile__delta">операции на проверке и отклонённые, в тенге</span>

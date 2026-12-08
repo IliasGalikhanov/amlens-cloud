@@ -18,23 +18,23 @@ export function QueueStats({ waiting, all, policy, now }: { waiting: Transaction
 
   return (
     <section className="queue-stats" aria-label="Сводка по очереди">
-      <article className="queue-stat" data-tint="orange">
-        <span className="tint-icon"><Icon name="shield" /></span>
+      <article className="queue-stat">
+        <span className="queue-stat__icon queue-stat__icon--review"><Icon name="shield" /></span>
         <div>
           <p className="queue-stat__label">Ждут решения</p>
           <p className="queue-stat__value"><Count value={waiting.length} /></p>
         </div>
       </article>
 
-      <article className="queue-stat" data-tint={oldest === null || waitTone(oldest) === 'fresh' ? 'green' : waitTone(oldest) === 'long' ? 'orange' : 'red'}>
-        <span className="tint-icon"><Icon name="clock" /></span>
+      <article className="queue-stat">
+        <span className={`queue-stat__icon queue-stat__icon--${oldest === null ? 'fresh' : waitTone(oldest)}`}><Icon name="clock" /></span>
         <div>
           <p className="queue-stat__label">Дольше всех ждёт</p>
           <p className="queue-stat__value">{oldest === null ? '—' : waitLabel(oldest)}</p>
         </div>
       </article>
 
-      <article className="queue-stat" data-tint="purple">
+      <article className="queue-stat">
         <ScoreRing score={average ?? undefined} policy={policy} size={44} />
         <div>
           <p className="queue-stat__label">Средний балл в очереди</p>
@@ -42,7 +42,7 @@ export function QueueStats({ waiting, all, policy, now }: { waiting: Transaction
         </div>
       </article>
 
-      <article className="queue-stat queue-stat--progress" data-tint="blue">
+      <article className="queue-stat queue-stat--progress">
         <div className="queue-stat__row">
           <p className="queue-stat__label">Разобрано сегодня</p>
           <p className="queue-stat__value queue-stat__value--small">{done ? <Count value={done.total} /> : '—'}</p>
