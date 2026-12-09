@@ -16,6 +16,9 @@ resources:
   - scoring/deployment.yaml
   - scoring/service.yaml
   - scoring/hpa.yaml
+  - frontend/deployment.yaml
+  - frontend/service.yaml
+  - frontend/hpa.yaml
   - pdb.yaml
   - ingress.yaml
 
@@ -31,4 +34,7 @@ images:
     newTag: latest
   - name: scoring-service
     newName: cr.yandex/PARAM_REGISTRY_ID/scoring-service
+    newTag: latest
+  - name: frontend
+    newName: cr.yandex/PARAM_REGISTRY_ID/frontend
     newTag: latest

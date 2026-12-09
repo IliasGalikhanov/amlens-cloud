@@ -60,7 +60,8 @@ curl localhost:8081/readyz   # accounts; 8082 transactions, 8083 scoring
 | PDB x3 | `minAvailable: 1` |
 | ConfigMap | non-secret settings from `backend/docs/contracts.md` |
 | Secret | created by hand or CI from `secret.example.yaml`; never committed |
-| Ingress | ALB, TLS `yc-certmgr-cert-id-<id>`, only `/api/v1/...` is public (`/metrics` stays inside) |
+| Ingress | ALB, TLS `yc-certmgr-cert-id-<id>`; `/api/v1/{auth,users,accounts}` -> accounts, `/api/v1/{transactions,receipts,stats}` -> transactions, `/api/v1/{rules,policy,evaluations}` -> scoring, `/` -> console; `/metrics` stays inside |
+| Console (frontend) | Deployment + NodePort 30084 + HPA 2-3 + PDB; Caddy from `frontend/Dockerfile`, read-only FS with emptyDir for `/data`, `/config`, `/tmp` |
 
 First deployment (once, by an operator with cluster access):
 
@@ -82,7 +83,7 @@ After that every push to `main` updates the images through CI.
 | Stage | When | What |
 |---|---|---|
 | 1. Test & Lint | every push and PR | `go vet`, `go test -race` (services and `receipt-ocr`), ZIP of `receipt-ocr` as an artifact, `terraform fmt -check` + `validate` for `terraform/environments/{dev,prod}` and `deploy/monitoring/terraform`, hadolint, kubeconform |
-| 2. Build & Push | push to `main` | 3 images -> `cr.yandex/<registry-id>/<service>-service:${{ github.sha }}` (+ `latest`) |
+| 2. Build & Push | push to `main` | 3 service images + `frontend` -> `cr.yandex/<registry-id>/<image>:${{ github.sha }}` (+ `latest`) |
 | 3. Deploy | after stage 2 | `kubectl set image` for each Deployment, `kubectl rollout status`, automatic `rollout undo` on failure |
 
 Stages 2 and 3 start only when the variable `YC_REGISTRY_ID` exists, so
@@ -139,7 +140,7 @@ k6 load test with HPA: step-by-step in [load/DEMO.md](load/DEMO.md).
 | A5 | Authorized key of the CI service account, put into GitHub secret `YC_CI_SA_KEY_JSON` | `deploy.yml` | no personal keys |
 | A6 | Ingress decision: install the **ALB Ingress controller** (Marketplace chart, its SA needs `alb.editor`, `vpc.publicAdmin`, `certificate-manager.certificates.downloader`, `compute.viewer`) and disable the `edge` module's own ALB, **or** keep the Terraform ALB and route `/api/v1/*` to NodePorts 30081-30083 | `k8s/ingress.yaml` | the current `edge` module targets the old AMLens Caddy (NodePort 30808, health check `/api/health`) |
 | A7 | For `ingress.yaml`: ALB subnet IDs, ALB security group ID, reserved public IP, API domain, Certificate Manager certificate ID | `PARAM_*` in `k8s/ingress.yaml` | TLS and placement |
-| A8 | Node security group: allow TCP 30081-30083 from the ALB subnets and ALB health checks (`loadbalancer_healthchecks`) | Services | now only `ingress_node_port` (30808) is open |
+| A8 | Node security group: allow TCP 30081-30084 from the ALB subnets and ALB health checks (`loadbalancer_healthchecks`) | Services | now only `ingress_node_port` (30808) is open |
 | A9 | Managed PostgreSQL: database `antifraud`, users `accounts_svc`, `transactions_svc`, `scoring_svc` (each may `CREATE` its schema), the `c-<id>.rw` host; confirm synchronous replication for the failover demo | Secret keys `*_DATABASE_URL` | each service owns its schema |
 | A10 | Buckets `raw-uploads` / `processed-data` real names and the static key of `sa-receipts-signer` (`storage.editor` on `raw-uploads`) | ConfigMap `RECEIPTS_BUCKET`, Secret `S3_*` | receipt upload links |
 | A11 | Worker capacity for the HPA demo: dev has 1 node of 2 vCPU / 4 GB; 3 services x 5 pods x 100m plus system pods needs node autoscaling (e.g. 1-3) or 2 nodes | node group | otherwise new pods stay `Pending` |
