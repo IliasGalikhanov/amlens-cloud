@@ -20,33 +20,28 @@ export function QueueStats({ waiting, all, policy, now }: { waiting: Transaction
     <section className="queue-stats" aria-label="Сводка по очереди">
       <article className="queue-stat">
         <span className="queue-stat__icon queue-stat__icon--hero"><Icon name="shield" /></span>
-        <div>
-          <p className="queue-stat__label">Ждут решения</p>
-          <p className="queue-stat__value"><Count value={waiting.length} /></p>
-        </div>
+        <p className="queue-stat__label">Ждут решения</p>
+        <p className="queue-stat__value"><Count value={waiting.length} /></p>
+        <p className="queue-stat__hint">{waiting.length} {plural(waiting.length, ['операция', 'операции', 'операций'])} в очереди</p>
       </article>
 
       <article className="queue-stat">
         <span className={`queue-stat__icon queue-stat__icon--${oldest === null ? 'fresh' : waitTone(oldest)}`}><Icon name="clock" /></span>
-        <div>
-          <p className="queue-stat__label">Дольше всех ждёт</p>
-          <p className="queue-stat__value">{oldest === null ? '—' : waitLabel(oldest)}</p>
-        </div>
+        <p className="queue-stat__label">Дольше всех ждёт</p>
+        <p className="queue-stat__value">{oldest === null ? '—' : waitLabel(oldest)}</p>
+        <p className="queue-stat__hint">{oldest === null ? 'очередь пуста' : 'с момента поступления'}</p>
       </article>
 
       <article className="queue-stat">
-        <ScoreRing score={average ?? undefined} policy={policy} size={44} />
-        <div>
-          <p className="queue-stat__label">Средний балл в очереди</p>
-          <p className="queue-stat__hint">порог проверки {policy?.review_at ?? '—'}, отказа {policy?.decline_at ?? '—'}</p>
-        </div>
+        <span className="queue-stat__corner"><ScoreRing score={average ?? undefined} policy={policy} size={44} /></span>
+        <p className="queue-stat__label">Средний балл</p>
+        <p className="queue-stat__value">{average === null || average === undefined ? '—' : Math.round(average)}</p>
+        <p className="queue-stat__hint">порог проверки {policy?.review_at ?? '—'}, отказа {policy?.decline_at ?? '—'}</p>
       </article>
 
       <article className="queue-stat queue-stat--progress">
-        <div className="queue-stat__row">
-          <p className="queue-stat__label">Разобрано сегодня</p>
-          <p className="queue-stat__value queue-stat__value--small">{done ? <Count value={done.total} /> : '—'}</p>
-        </div>
+        <p className="queue-stat__label">Разобрано сегодня</p>
+        <p className="queue-stat__value">{done ? <Count value={done.total} /> : '—'}</p>
         <div className="queue-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}
           aria-label="Доля разобранного за сегодня">
           <span style={{ width: `${progress * 100}%` }} />
@@ -55,7 +50,7 @@ export function QueueStats({ waiting, all, policy, now }: { waiting: Transaction
           <p className="queue-stat__hint">
             <span className="queue-dot queue-dot--approve" />одобрено {done.approved}
             <span className="queue-dot queue-dot--decline" />отклонено {done.declined}
-            {waiting.length > 0 && <>, осталось {waiting.length} {plural(waiting.length, ['операция', 'операции', 'операций'])}</>}
+            {waiting.length > 0 && <span className="queue-stat__left">· осталось {waiting.length}</span>}
           </p>
         )}
       </article>

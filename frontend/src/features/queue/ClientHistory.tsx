@@ -28,8 +28,8 @@ export function ClientHistory({ accountId, current }: { accountId: string; curre
   const at = (score: number) => H - (score / max) * H;
 
   return (
-    <section className="queue__section client-history" aria-labelledby="history-title">
-      <div className="client-history__head">
+    <section className="q-card client-history" aria-labelledby="history-title">
+      <div className="q-card__head client-history__head">
         <h3 id="history-title">История клиента</h3>
         <span className="muted">
           {items.length} {plural(items.length, ['операция', 'операции', 'операций'])}, на проверку или в отказ — {flagged}

@@ -54,7 +54,12 @@ export function QueueDetail({ transaction, accounts, now, onDecided }: Props) {
         </div>
       </header>
 
-      <section className="flow" aria-label="Кто и кому">
+      <section className="q-card" aria-labelledby="flow-title">
+        <div className="q-card__head">
+          <h3 id="flow-title">Кто и кому</h3>
+          <span className="muted">{transaction.kind === 'transfer' ? 'перевод между счетами' : transaction.kind === 'purchase' ? 'оплата продавцу' : 'снятие наличных'}</span>
+        </div>
+      <div className="flow">
         <Link to={`/accounts/${transaction.account_id}`} className="flow__party">
           <Avatar name={sender?.holder_name} size={40} />
           <span className="flow__who">
@@ -82,11 +87,15 @@ export function QueueDetail({ transaction, accounts, now, onDecided }: Props) {
             </span>
           </span>
         )}
-      </section>
+      </div>
       {transaction.description && <p className="queue__description">«{transaction.description}»</p>}
+      </section>
 
-      <section className="queue__section" aria-labelledby="why-title">
-        <h3 id="why-title">Почему на проверке</h3>
+      <section className="q-card" aria-labelledby="why-title">
+        <div className="q-card__head">
+          <h3 id="why-title">Почему на проверке</h3>
+          {evaluation.data && <span className="muted">{evaluation.data.hits.length} {evaluation.data.hits.length === 1 ? 'правило' : evaluation.data.hits.length < 5 ? 'правила' : 'правил'} сработало</span>}
+        </div>
         {transaction.review_reason === 'scoring_unavailable' && <p className="notice notice--error">{reviewReasonLabel.scoring_unavailable}</p>}
         {evaluation.isPending && <Loading label="Загружаем объяснение скоринга…" />}
         {evaluation.data && policy.data && (
