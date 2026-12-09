@@ -13,7 +13,7 @@ export function RingsCard({ graph, accounts }: { graph: Pick<TransferGraph, 'gro
     return b ? `${a} ${b[0]}.` : a;
   };
   return (
-    <section className="panel chart-card" aria-labelledby="rings-title">
+    <section className="panel chart-card card-links" aria-labelledby="rings-title">
       <div className="chart-card__head">
         <div>
           <h2 id="rings-title" className="panel__title">Круговые схемы</h2>

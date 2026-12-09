@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import { Area, AreaChart, ResponsiveContainer } from 'recharts';
 import { plural } from '../../shared/lib/format.ts';
 import { useCountUp } from '../../shared/lib/useCountUp.ts';
+import { Icon } from '../../shared/ui/Icon.tsx';
 import type { Kpis, Range } from './stats.ts';
 
 const before: Record<Range, string> = { day: 'к прошлым суткам', week: 'к прошлой неделе', month: 'к прошлым 30 дням' };
@@ -64,14 +65,15 @@ export function StatTiles({ kpis, range, spark }: { kpis: Kpis; range: Range; sp
         </div>
       </article>
 
-      <Link to="/queue" className="tile tile--link">
+      <Link to="/queue" className="tile tile--link tile--waiting">
         <h2 className="tile__label">Ждут проверки</h2>
         <p className="tile__value"><Count value={kpis.waiting} /></p>
         <span className="tile__delta">{waitedText(kpis.oldestWaitingMinutes)}</span>
         <span className="tile__more">Открыть очередь</span>
       </Link>
 
-      <article className="tile">
+      <article className="tile tile--declined">
+        <span className="tile__badge"><Icon name="shield" size={20} /></span>
         <h2 className="tile__label">Доля отклонённых</h2>
         <p className="tile__value">
           <Count value={kpis.declinedShare * 100} format={(n) => `${n.toLocaleString('ru-RU', { maximumFractionDigits: 1 })} %`} />

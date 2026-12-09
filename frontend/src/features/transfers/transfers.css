@@ -88,3 +88,12 @@
 .ring-card--declined { box-shadow: inset 3px 0 0 var(--chart-decline); }
 .ring-card--review, .ring-card--pending { box-shadow: inset 3px 0 0 var(--chart-review); }
 .person__group { justify-self: start; padding: 0; min-height: auto; }
+
+/* Side panel: a dotted pattern in the accent colour, fading out before the text */
+.panel.transfers__side {
+  background-image:
+    linear-gradient(225deg, rgb(255 255 255 / 0) 0%, #FFFFFF 42%),
+    radial-gradient(rgb(46 75 240 / 0.22) 1px, transparent 1.3px);
+  background-size: 100% 100%, 12px 12px;
+  background-color: var(--surface);
+}
