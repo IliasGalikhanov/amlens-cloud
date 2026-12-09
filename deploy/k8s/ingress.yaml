@@ -1,6 +1,7 @@
 # Public entry point: Yandex Application Load Balancer created by the
 # ALB Ingress controller, TLS certificate from Certificate Manager.
-# Only /api/v1/... is routed; /metrics, /healthz and /readyz stay private.
+# /api/v1/... goes to the services, / to the console; the services'
+# /metrics, /healthz and /readyz stay private.
 #
 # PARAM values (from Almas / Terraform outputs) are replaced in
 # kustomization.yaml patches or by CI; see deploy/README.md.
@@ -61,3 +62,10 @@ spec:
           - path: /api/v1/evaluations
             pathType: Prefix
             backend: *scoring
+          # Everything else is the AERO console (single-page app).
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port: { name: http }
