@@ -6,32 +6,45 @@
 }
 .skip-link:focus { top: var(--space-2); }
 
-/* Translucent material: the content scrolls under it, softly blurred */
+/*
+ * A floating top bar: the sections sit in a frosted-glass pill, the chosen one is
+ * a white tab lifted out of it, and the user's menu has a pill of its own.
+ * Neutral glass (white over the page), no tint.
+ */
 .topbar {
   position: sticky; top: 0; z-index: 20;
-  background: var(--material);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  backdrop-filter: saturate(180%) blur(20px);
-  border-bottom: 1px solid rgb(0 0 0 / 0.08);
+  background: linear-gradient(to bottom, rgb(247 248 250 / 0.92) 30%, rgb(247 248 250 / 0));
 }
 .topbar__inner {
   display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--space-4);
-  max-width: var(--content-width); height: var(--bar-height); margin: 0 auto; padding: 0 var(--space-6);
+  max-width: var(--content-width); height: 72px; margin: 0 auto; padding: 0 var(--space-6);
 }
 .topbar__brand {
-  justify-self: start; display: inline-flex; align-items: center; gap: 10px;
+  justify-self: start; display: inline-flex; align-items: center; gap: 10px; height: 50px; padding: 5px 18px 5px 12px;
   color: var(--ink); font-size: var(--text-md); font-weight: 700; letter-spacing: 0.06em;
 }
+.topbar__brand.glass-pill { gap: 10px; height: 50px; padding: 5px 18px 5px 12px; }
 .topbar__brand:hover { text-decoration: none; }
 
-.topbar__nav { display: flex; gap: 2px; }
-.topbar__link {
-  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; border-radius: var(--radius-button);
-  color: var(--ink-2); font-size: var(--text-sm); font-weight: 500; white-space: nowrap;
-  transition: background var(--motion), color var(--motion);
+.glass-pill {
+  display: flex; align-items: center; gap: 2px; padding: 5px; border-radius: 999px;
+  background: rgb(255 255 255 / 0.55);
+  -webkit-backdrop-filter: saturate(160%) blur(18px); backdrop-filter: saturate(160%) blur(18px);
+  border: 1px solid rgb(255 255 255 / 0.8);
+  box-shadow: 0 0 0 1px rgb(15 23 42 / 0.06), inset 0 1px 0 rgb(255 255 255 / 0.9), 0 10px 30px -14px rgb(15 23 42 / 0.25);
 }
-.topbar__link:hover { color: var(--ink); background: rgb(0 0 0 / 0.04); text-decoration: none; }
-.topbar__link.active { color: var(--ink); background: rgb(0 0 0 / 0.07); }
+
+.topbar__link {
+  display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 18px; border-radius: 999px;
+  color: var(--ink-2); font-size: var(--text-base); font-weight: 500; white-space: nowrap;
+  transition: background var(--motion), color var(--motion), box-shadow var(--motion);
+}
+.topbar__link:hover { color: var(--ink); background: rgb(255 255 255 / 0.55); text-decoration: none; }
+.topbar__link.active {
+  color: var(--ink); background: #FFFFFF;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.08), 0 6px 14px -6px rgb(15 23 42 / 0.22);
+}
+.topbar__link:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .topbar__count {
   min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
   background: var(--review); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
@@ -39,13 +52,14 @@
 
 .user-menu { justify-self: end; position: relative; }
 .user-menu__button {
-  display: inline-flex; align-items: center; gap: var(--space-2); height: 32px; padding: 0 10px 0 2px;
+  display: inline-flex; align-items: center; gap: var(--space-2); height: 38px; padding: 0 14px 0 5px;
   border: 0; border-radius: 999px; background: transparent; color: var(--ink-2); font: 500 var(--text-sm) / 1 var(--font-ui); cursor: pointer;
+  transition: background var(--motion), color var(--motion);
 }
-.user-menu__button:hover { background: rgb(0 0 0 / 0.04); color: var(--ink); }
+.user-menu__button:hover { background: #FFFFFF; color: var(--ink); }
 .user-menu__avatar {
   display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
-  background: linear-gradient(160deg, #5A86E0, var(--accent)); color: #fff; font-size: 13px; font-weight: 600;
+  background: var(--ink); color: #fff; font-size: 13px; font-weight: 600;
 }
 .user-menu__panel {
   position: absolute; right: 0; top: calc(100% + 8px); width: 240px; padding: var(--space-4);

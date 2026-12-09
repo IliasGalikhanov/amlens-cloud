@@ -21,7 +21,7 @@ export function UserMenu() {
 
   if (!user) return null;
   return (
-    <div className="user-menu" ref={root}>
+    <div className="user-menu glass-pill" ref={root}>
       <button
         type="button" className="user-menu__button" aria-expanded={open} aria-controls={panelId}
         onClick={() => setOpen((value) => !value)}

@@ -12,7 +12,7 @@ const sections = [
   { to: '/transfers', label: 'Схема переводов' },
 ];
 
-/** A translucent bar on top, the screen below it in one centred column. */
+/** A floating glass bar on top, the screen below it in one centred column. */
 export function Layout() {
   const queue = useReviewQueue();
   const waiting = queue.data?.items.length ?? 0;
@@ -21,11 +21,11 @@ export function Layout() {
       <a className="skip-link" href="#main">К содержимому</a>
       <header className="topbar">
         <div className="topbar__inner">
-          <NavLink to="/" className="topbar__brand">
+          <NavLink to="/" className="topbar__brand glass-pill">
             <span className="brand-mark" aria-hidden="true" />
             AERO
           </NavLink>
-          <nav className="topbar__nav" aria-label="Разделы">
+          <nav className="topbar__nav glass-pill" aria-label="Разделы">
             {sections.map((section) => (
               <NavLink key={section.to} to={section.to} className="topbar__link">
                 {section.label}
