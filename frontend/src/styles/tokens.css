@@ -1,46 +1,41 @@
 /*
- * Design tokens for a bank's back-office console: a deep navy bar, a cool grey
- * canvas with a faint grid, white cards with modest corners, navy primary
- * buttons, one restrained bank blue for links and selection, and red, amber
- * and green kept for decisions only. Figures are set in a monospace face.
+ * Design tokens in the spirit of modern consumer fintech (Revolut, Monzo):
+ * a light grey canvas, flat white cards with big rounded corners, black pill
+ * buttons, one vivid blue-violet gradient for the main figure of each screen,
+ * bright but readable tints for decisions.
  */
 :root {
   color-scheme: light;
 
   /* Base */
-  --ink: #0E1B2C;            /* primary label */
-  --ink-2: #3F4B5B;          /* secondary label */
-  --ink-3: #627082;          /* tertiary label, 4.6:1 on canvas */
-  --canvas: #F3F5F8;         /* page */
+  --ink: #191C1F;            /* primary label */
+  --ink-2: #464C54;          /* secondary label */
+  --ink-3: #6B7480;          /* tertiary label, 4.6:1 on canvas */
+  --canvas: #F2F3F7;         /* page */
   --surface: #FFFFFF;        /* card */
-  --surface-sunk: #F5F7FA;
-  --fill: #E8ECF1;           /* grey pill buttons, fields, tracks */
-  --fill-strong: #DCE2EA;
-  --line: #E6EAF0;           /* hairline separators */
-  --line-strong: #D3DAE3;
+  --surface-sunk: #F4F5F8;
+  --fill: #E7E9EE;           /* grey pill buttons, fields, tracks */
+  --fill-strong: #DCDFE6;
+  --line: #ECEEF2;           /* hairline separators */
+  --line-strong: #D5D9E0;
 
   /* Action */
-  --accent: #1D4ED8;
-  --accent-strong: #1740B0;
-  --accent-wash: #EAF0FC;
-  --focus: #1D4ED8;
-  --focus-ring: 0 0 0 4px rgb(29 78 216 / 0.20);
-  --hero: linear-gradient(135deg, #0B1F3A 0%, #12305A 100%);
+  --accent: #2E4BF0;
+  --accent-strong: #1F37C9;
+  --accent-wash: #ECEFFE;
+  --focus: #2E4BF0;
+  --focus-ring: 0 0 0 4px rgb(46 75 240 / 0.22);
+  --hero: linear-gradient(135deg, #1B2FE8 0%, #5B2DF2 60%, #7A2CF5 100%);
   --on-hero: #FFFFFF;
-  --on-hero-2: rgb(255 255 255 / 0.70);
-
-  /* Top bar */
-  --bar: #0B1F3A;
-  --on-bar: #FFFFFF;
-  --on-bar-2: #9FB0C8;
+  --on-hero-2: rgb(255 255 255 / 0.76);
 
   /* Decisions */
-  --approve: #0A7C55;
+  --approve: #00875A;
   --approve-wash: #E3F6EE;
   --review: #E07B00;
   --review-ink: #9A5200;
   --review-wash: #FFF1DE;
-  --decline: #C62D36;
+  --decline: #D9363E;
   --decline-wash: #FFE9E9;
   --neutral-wash: #EEF0F4;
 
@@ -48,13 +43,12 @@
   --chart-approve: #00A86B;
   --chart-review: #F5A524;
   --chart-decline: #FF4D4F;
-  --chart-accent: #2D5BD7;
+  --chart-accent: #4A5BF5;
   --chart-grid: #EEF0F4;
 
   /* Type: Inter as the open stand-in for SF Pro */
   --font-ui: "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --font-id: "IBM Plex Mono", ui-monospace, Consolas, monospace;
-  --font-figure: "IBM Plex Mono", ui-monospace, Consolas, monospace;   /* sums, scores, counts */
   --text-xs: 12px;           /* caption */
   --text-sm: 13px;           /* footnote */
   --text-base: 15px;         /* body */
@@ -73,21 +67,20 @@
   --space-5: 24px;
   --space-6: 32px;
   --space-7: 48px;
-  --radius-sm: 6px;
-  --radius: 8px;             /* fields, buttons, small blocks */
-  --radius-pill: 999px;      /* chips, badges */
-  --radius-button: 8px;
-  --radius-card: 12px;       /* cards */
+  --radius-sm: 8px;
+  --radius: 12px;            /* fields, small blocks */
+  --radius-pill: 999px;      /* buttons, chips */
+  --radius-card: 24px;       /* cards */
   --control-height: 40px;
   /* One rhythm for every screen: padding inside a card, gap between cards */
-  --card-pad: 20px;
+  --card-pad: 24px;
   --gap: 16px;
   --bar-height: 56px;
   --content-width: 1280px;
 
   /* Depth */
-  /* Cards: a hairline ring instead of a shadow */
-  --shadow-card: 0 0 0 1px var(--line);
+  /* Cards are flat: white on grey does the separating */
+  --shadow-card: none;
   --shadow-raised: 0 2px 6px rgb(0 0 0 / 0.06), 0 16px 40px rgb(0 0 0 / 0.10);
   --material: rgb(255 255 255 / 0.72);
 

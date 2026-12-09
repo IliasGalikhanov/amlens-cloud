@@ -49,17 +49,17 @@ a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .button {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
   min-height: var(--control-height); padding: 0 var(--space-5);
-  border: 0; border-radius: var(--radius-button);
+  border: 0; border-radius: var(--radius-pill);
   background: var(--fill); color: var(--ink);
   font: 600 var(--text-base) / 1 var(--font-ui); letter-spacing: -0.01em; text-decoration: none;
   cursor: pointer; transition: background var(--motion), transform var(--spring), box-shadow var(--motion);
 }
 .button:hover:not(:disabled) { background: var(--fill-strong); color: var(--ink); text-decoration: none; }
 .button:active:not(:disabled) { transform: scale(0.97); }
-.button:focus-visible { box-shadow: var(--focus-ring); }
+.button:focus-visible { box-shadow: var(--focus-ring); border-radius: var(--radius-pill); }
 .button:disabled { cursor: not-allowed; opacity: 0.45; }
 .button--primary { background: var(--ink); color: #fff; }
-.button--primary:hover:not(:disabled) { background: #1C3557; color: #fff; }
+.button--primary:hover:not(:disabled) { background: #33373D; color: #fff; }
 .button--approve { background: var(--approve); color: #fff; }
 .button--approve:hover:not(:disabled) { background: #006E49; color: #fff; }
 .button--decline { background: var(--decline-wash); color: var(--decline); }
