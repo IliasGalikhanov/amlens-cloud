@@ -126,7 +126,7 @@ function Result({ sim, days }: { sim: Simulation & { drift: number }; days: numb
                 <CartesianGrid vertical={false} stroke={c.grid} />
                 <XAxis dataKey="label" tick={axisTick} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={16} />
                 <YAxis tick={axisTick} axisLine={false} tickLine={false} allowDecimals={false} width={40} />
-                <Tooltip cursor={{ fill: 'rgb(0 0 0 / 0.04)', radius: 6 }} content={({ active, payload, label }) => {
+                <Tooltip cursor={{ fill: 'rgb(0 0 0 / 0.04)', stroke: 'none', radius: 6 }} content={({ active, payload, label }) => {
                   if (!active || !payload?.length) return null;
                   const d = payload[0].payload as { before: number; after: number };
                   return <ChartTooltipCard title={label} rows={[{ color: '#B8BDC7', label: 'Сейчас', value: d.before }, { color: c.accent, label: 'С изменением', value: d.after }]} />;

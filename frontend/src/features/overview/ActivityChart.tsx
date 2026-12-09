@@ -30,7 +30,7 @@ export function ActivityChart({ data, range }: { data: Bucket[]; range: Range })
             <XAxis dataKey="label" tick={axisTick} axisLine={false} tickLine={false} interval={range === 'month' ? 4 : range === 'day' ? 2 : 0} />
             <YAxis tick={axisTick} axisLine={false} tickLine={false} allowDecimals={false} width={44} />
             <Tooltip
-              cursor={{ fill: 'rgb(0 0 0 / 0.04)', radius: 6 }}
+              cursor={{ fill: 'rgb(0 0 0 / 0.04)', stroke: 'none', radius: 6 }}
               content={({ active, payload, label }) => {
                 if (!active || !payload?.length) return null;
                 const bucket = payload[0].payload as Bucket;

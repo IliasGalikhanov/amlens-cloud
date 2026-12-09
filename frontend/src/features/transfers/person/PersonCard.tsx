@@ -82,7 +82,7 @@ export function PersonCard({ id, graph, transfers, accounts, flowSteps, now, onS
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={flows} margin={{ top: 4, right: 0, bottom: 0, left: 0 }} barGap={1} barCategoryGap="18%">
               <XAxis dataKey="label" tick={{ ...axisTick, fontSize: 10 }} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={18} />
-              <Tooltip cursor={{ fill: 'rgb(0 0 0 / 0.04)' }} content={({ active, payload, label }) => {
+              <Tooltip cursor={{ fill: 'rgb(0 0 0 / 0.04)', stroke: 'none' }} content={({ active, payload, label }) => {
                 if (!active || !payload?.length) return null;
                 const b = payload[0].payload as { sent: number; received: number };
                 return <ChartTooltipCard title={label} rows={[{ color: c.accent, label: 'Отправил', value: money(b.sent) }, { color: c.approved, label: 'Получил', value: money(b.received) }]} />;

@@ -119,6 +119,8 @@ a:hover { text-decoration: underline; text-underline-offset: 3px; }
  * corner and following the pointer on hover. --gx / --gy come from shared/lib/glare.ts.
  */
 .panel, .tile, .hero-card { position: relative; isolation: isolate; }
+/* The card under the pointer rises above its neighbours, so a chart tooltip is never cut off by the next card */
+:is(.panel, .tile):is(:hover, :focus-within) { z-index: 3; }
 /* White cards are lit from above: a whisper of grey at the bottom lets the glare read */
 .panel, .tile { background-image: linear-gradient(180deg, #FFFFFF 0%, #FFFFFF 55%, #F8F9FC 100%); }
 .panel::before, .tile::before {

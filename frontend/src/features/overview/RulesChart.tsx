@@ -30,7 +30,7 @@ export function RulesChart({ rules, sample, loading }: { rules: RuleHits[]; samp
               <XAxis type="number" hide />
               <YAxis type="category" dataKey="name" tick={{ ...axisTick, fill: c.ink, fontSize: 13 }} axisLine={false} tickLine={false} width={170} />
               <Tooltip
-                cursor={{ fill: 'rgb(0 0 0 / 0.04)', radius: 6 }}
+                cursor={{ fill: 'rgb(0 0 0 / 0.04)', stroke: 'none', radius: 6 }}
                 content={({ active, payload }) => {
                   if (!active || !payload?.length) return null;
                   const rule = payload[0].payload as RuleHits;

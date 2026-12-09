@@ -34,7 +34,7 @@ export function CounterpartyChart({ items, accounts, currency }: { items: Counte
               <YAxis type="category" dataKey="name" width={150} tick={{ ...axisTick, fill: c.ink, fontSize: 13 }} axisLine={false} tickLine={false} />
               <ReferenceLine x={0} stroke={c.axis} strokeOpacity={0.4} />
               <Tooltip
-                cursor={{ fill: 'rgb(0 0 0 / 0.04)' }}
+                cursor={{ fill: 'rgb(0 0 0 / 0.04)', stroke: 'none' }}
                 content={({ active, payload }) => {
                   if (!active || !payload?.length) return null;
                   const row = payload[0].payload as Counterparty & { name: string };

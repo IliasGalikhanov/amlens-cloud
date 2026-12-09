@@ -78,7 +78,7 @@ function AccountRules({ rules, loading }: { rules: RuleHits[]; loading: boolean 
             <BarChart data={rules} layout="vertical" margin={{ top: 0, right: 36, bottom: 0, left: 0 }} barCategoryGap="30%">
               <XAxis type="number" hide allowDecimals={false} />
               <YAxis type="category" dataKey="name" width={160} tick={{ ...axisTick, fill: c.ink, fontSize: 13 }} axisLine={false} tickLine={false} />
-              <Tooltip cursor={{ fill: 'rgb(0 0 0 / 0.04)' }} content={({ active, payload }) => {
+              <Tooltip cursor={{ fill: 'rgb(0 0 0 / 0.04)', stroke: 'none' }} content={({ active, payload }) => {
                 if (!active || !payload?.length) return null;
                 const rule = payload[0].payload as RuleHits;
                 return <ChartTooltipCard title={rule.name} rows={[{ color: c.accent, label: 'Срабатываний', value: rule.hits }, { label: 'Добавило баллов', value: rule.points }]} />;
