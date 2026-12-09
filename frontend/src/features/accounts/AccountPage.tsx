@@ -38,7 +38,13 @@ export function AccountPage() {
       />
       <div className="account">
         <div>
-          <section className="panel" aria-label="Реквизиты">
+          <section className={`panel account-info account-info--${data.status}`} aria-labelledby="account-info-title">
+            <div className="panel__head">
+              <div>
+                <h2 id="account-info-title" className="panel__title">Реквизиты</h2>
+                <p className="panel__subtitle">{data.can_transact ? 'счёт может проводить операции' : 'операции по счёту сейчас не проходят'}</p>
+              </div>
+            </div>
             <div className="panel__body">
               <dl className="details">
                 <div><dt>Номер счёта</dt><dd className="mono">{formatAccountNumber(data.number)}</dd></div>

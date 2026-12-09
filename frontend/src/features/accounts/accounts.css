@@ -6,3 +6,8 @@
 @media (max-width: 980px) {
   .account { grid-template-columns: 1fr; }
 }
+
+/* The details card glows in the colour of the account's state */
+.account-info--active { background-image: radial-gradient(240px circle at 100% 0%, rgb(0 135 90 / 0.10), transparent 70%); }
+.account-info--blocked { background-image: radial-gradient(240px circle at 100% 0%, rgb(217 54 62 / 0.13), transparent 70%); }
+.account-info--closed { background-image: radial-gradient(240px circle at 100% 0%, rgb(107 114 128 / 0.12), transparent 70%); }

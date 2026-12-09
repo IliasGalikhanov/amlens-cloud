@@ -17,6 +17,8 @@ import { RiskTimeline } from './RiskTimeline.tsx';
 import { counterparties, profileSummary, riskPoints } from './profileStats.ts';
 import '../../../shared/ui/charts/charts.css';
 import './profile.css';
+import { StatTile, StatTiles } from '../../../shared/ui/StatTile.tsx';
+import { ScoreRing } from '../../../shared/ui/ScoreRing.tsx';
 
 /** How risky this account looks over time, which rules it trips and who it trades with. Loaded lazily with the charts. */
 export default function AccountRiskProfile({ account }: { account: Account }) {
@@ -47,12 +49,18 @@ export default function AccountRiskProfile({ account }: { account: Account }) {
   return (
     <section className="profile" aria-labelledby="profile-title">
       <h2 id="profile-title">Профиль риска</h2>
-      <dl className="profile__summary">
-        <div><dt>Операций</dt><dd>{summary.total}</dd></div>
-        <div><dt>Средний балл</dt><dd>{summary.averageScore ?? '—'}</dd></div>
-        <div><dt>На проверку или в отказ</dt><dd>{Math.round(summary.flaggedShare * 100)} %</dd></div>
-        <div><dt>Оборот без отказов</dt><dd>{formatMoney(summary.turnover, account.currency)}</dd></div>
-      </dl>
+      <StatTiles label="Профиль риска в цифрах">
+        <StatTile label="Операций" value={summary.total} hint="последние по счёту" tone="accent" icon="transfer" />
+        <StatTile
+          label="Средний балл" value={summary.averageScore ?? '—'} hint={`порог проверки ${policy.data.review_at}`} tone="dots"
+          corner={<ScoreRing score={summary.averageScore ?? undefined} policy={policy.data} size={44} />}
+        />
+        <StatTile
+          label="На проверку или в отказ" value={`${Math.round(summary.flaggedShare * 100)} %`} hint="доля операций счёта"
+          tone={summary.flaggedShare >= 0.3 ? 'decline' : summary.flaggedShare > 0 ? 'review' : 'approve'} icon="shield"
+        />
+        <StatTile label="Оборот без отказов" value={formatMoney(summary.turnover, account.currency)} hint="одобренные и ждущие" tone="approve" icon="coin" />
+      </StatTiles>
       <RiskTimeline points={points} policy={policy.data} />
       <div className="profile__pair">
         <CounterpartyChart items={partners} accounts={accounts.data} currency={account.currency} />

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import type { Rule } from '../../shared/api/types.ts';
 import { ruleKindLabel } from '../../shared/lib/labels.ts';
 import { EmptyState, ErrorNotice, Loading } from '../../shared/ui/Notice.tsx';
+import { StatTile, StatTiles } from '../../shared/ui/StatTile.tsx';
 import { PageHeader } from '../../shared/ui/PageHeader.tsx';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { usePolicy } from '../scoring/queries.ts';
@@ -30,6 +31,21 @@ export function RulesPage() {
       <PageHeader title="Правила скоринга" subtitle={<>Баллы сработавших правил складываются: от {policy.data?.review_at ?? 40} — на проверку, от {policy.data?.decline_at ?? 80} — отказ.</>}>
         {editable && <Link className="button button--primary" to="/rules/new">Новое правило</Link>}
       </PageHeader>
+
+      {rules.data && (
+        <StatTiles label="Правила в цифрах">
+          <StatTile
+            label="Работают" value={`${rules.data.filter((r) => r.enabled).length} из ${rules.data.length}`}
+            hint="выключенные правила не считают баллы" tone="approve" icon="check"
+          />
+          <StatTile
+            label="Срабатываний за 30 дней" value={[...hits.values()].reduce((sum, n) => sum + n, 0).toLocaleString('ru-RU')}
+            hint={`из ${(stats.data?.evaluations ?? 0).toLocaleString('ru-RU')} оценок скоринга`} tone="accent" icon="bolt"
+          />
+          <StatTile label="Порог проверки" value={policy.data?.review_at ?? '—'} hint="с этого балла операция ждёт аналитика" tone="review" icon="clock" />
+          <StatTile label="Порог отказа" value={policy.data?.decline_at ?? '—'} hint="с этого балла операция отклоняется" tone="decline" icon="shield" />
+        </StatTiles>
+      )}
 
       {rules.isPending && <Loading />}
       {rules.isError && <ErrorNotice error={rules.error} onRetry={() => void rules.refetch()} />}

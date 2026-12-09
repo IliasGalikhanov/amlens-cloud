@@ -1,4 +1,5 @@
 .profile { display: grid; gap: var(--gap); margin-top: var(--gap); }
+.profile .stat-tiles { margin-bottom: 0; }
 .profile__summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); margin: 0; }
 .profile__summary > div { padding: var(--card-pad); background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
 .profile__summary dt { font-size: var(--text-sm); color: var(--ink-2); }

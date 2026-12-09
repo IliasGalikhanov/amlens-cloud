@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
 import { plural } from '../../shared/lib/format.ts';
 import { EmptyState, ErrorNotice, Loading } from '../../shared/ui/Notice.tsx';
+import { formatMoney, sumAmounts } from '../../shared/lib/money.ts';
 import { PageHeader } from '../../shared/ui/PageHeader.tsx';
+import { StatTile, StatTiles } from '../../shared/ui/StatTile.tsx';
 import { useRules } from '../rules/queries.ts';
 import { loopsCount } from './loopNames.ts';
 import { SelectionPanel } from './SelectionPanel.tsx';
@@ -69,6 +71,16 @@ export function TransfersPage() {
   return (
     <>
       <PageHeader title="Схема переводов" subtitle={<>Круг — деньги вернулись к отправителю не больше чем за {maxLength} {plural(maxLength, ['шаг', 'шага', 'шагов'])}. Нажмите на человека, чтобы увидеть его окружение.</>} />
+
+      <StatTiles label="Схема в цифрах">
+        <StatTile label="Счетов в схеме" value={full.nodes.length.toLocaleString('ru-RU')} hint={`${full.edges.length} ${plural(full.edges.length, ['связь', 'связи', 'связей'])} между ними`} tone="accent" icon="people" />
+        <StatTile label="Групп" value={full.groups.length} hint="круги с общими участниками" tone="dots" icon="loop" />
+        <StatTile label="Кругов" value={full.rings.length} hint={`деньги вернулись за ${maxLength} ${plural(maxLength, ['шаг', 'шага', 'шагов'])} или меньше`} tone={full.rings.length ? 'review' : 'approve'} icon="transfer" />
+        <StatTile
+          label="Прошло по кругам" value={formatMoney(sumAmounts(full.groups.filter((g) => g.currency === 'KZT').map((g) => g.total)), 'KZT')}
+          hint="сумма переводов внутри групп" tone={full.groups.length ? 'decline' : 'approve'} icon="coin"
+        />
+      </StatTiles>
 
       <div className="toolbar">
         <div className="segmented" role="group" aria-label="Период">

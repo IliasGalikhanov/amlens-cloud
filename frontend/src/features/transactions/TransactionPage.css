@@ -13,3 +13,8 @@
 }
 
 .txn__hero .amount { font-size: 44px; }
+
+/* The amount card glows in the colour of the outcome */
+.txn__hero--approved { background-image: radial-gradient(280px circle at 100% 0%, rgb(0 135 90 / 0.11), transparent 70%); }
+.txn__hero--review, .txn__hero--pending { background-image: radial-gradient(280px circle at 100% 0%, rgb(224 123 0 / 0.14), transparent 70%); }
+.txn__hero--declined { background-image: radial-gradient(280px circle at 100% 0%, rgb(217 54 62 / 0.14), transparent 70%); }

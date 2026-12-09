@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import type { AccountStatus } from '../../shared/api/types.ts';
+import type { Account, AccountStatus } from '../../shared/api/types.ts';
 import { formatAccountNumber } from '../../shared/lib/format.ts';
 import { formatMoney } from '../../shared/lib/money.ts';
 import { EmptyState, ErrorNotice, Loading } from '../../shared/ui/Notice.tsx';
 import { PageHeader } from '../../shared/ui/PageHeader.tsx';
+import { StatTile, StatTiles } from '../../shared/ui/StatTile.tsx';
+import { useAccountDirectory } from '../transfers/queries.ts';
 import { AccountStatusBadge } from '../../shared/ui/StatusBadge.tsx';
 import { PAGE_SIZE, readListState, toApiFilter, writeListState, type AccountListState } from './filters.ts';
 import { useAccounts } from './queries.ts';
@@ -22,6 +24,7 @@ export function AccountsPage() {
   const state = readListState(params);
   const query = useAccounts(toApiFilter(state));
   const navigate = useNavigate();
+  const directory = useAccountDirectory();
 
   const update = (patch: Partial<AccountListState>) =>
     setParams(writeListState({ ...state, page: 1, ...patch }), { replace: true });
@@ -33,6 +36,8 @@ export function AccountsPage() {
   return (
     <>
       <PageHeader title="Счета" />
+
+      <AccountTiles all={directory.data ? [...directory.data.values()] : undefined} status={state.status} onStatus={(status) => update({ status })} />
 
       <div className="toolbar">
         <div className="segmented" role="group" aria-label="Статус счёта">
@@ -124,5 +129,19 @@ function IinFilter({ value, onChange }: { value: string; onChange: (iin: string)
       />
       {partial && <span id="iin-hint" className="field__hint">Ещё {12 - draft.length} цифр</span>}
     </label>
+  );
+}
+
+/** How many accounts there are in each state; pressing a tile filters the list by it. */
+function AccountTiles({ all, status, onStatus }: { all: Account[] | undefined; status: AccountStatus | ''; onStatus: (status: AccountStatus | '') => void }) {
+  const count = (s?: AccountStatus) => (all ? all.filter((a) => !s || a.status === s).length.toLocaleString('ru-RU') : '—');
+  const toggle = (s: AccountStatus | '') => onStatus(status === s ? '' : s);
+  return (
+    <StatTiles label="Счета по статусам">
+      <StatTile label="Всего счетов" value={count()} hint="все клиенты банка" tone="accent" icon="people" onClick={() => onStatus('')} selected={status === ''} />
+      <StatTile label="Активные" value={count('active')} hint="могут проводить операции" tone="approve" icon="check" onClick={() => toggle('active')} selected={status === 'active'} />
+      <StatTile label="Заблокированные" value={count('blocked')} hint="операции не проходят" tone="decline" icon="shield" onClick={() => toggle('blocked')} selected={status === 'blocked'} />
+      <StatTile label="Закрытые" value={count('closed')} hint="счёт больше не работает" tone="dots" icon="cross" onClick={() => toggle('closed')} selected={status === 'closed'} />
+    </StatTiles>
   );
 }
