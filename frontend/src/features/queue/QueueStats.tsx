@@ -18,21 +18,21 @@ export function QueueStats({ waiting, all, policy, now }: { waiting: Transaction
 
   return (
     <section className="queue-stats" aria-label="Сводка по очереди">
-      <article className="queue-stat">
+      <article className="queue-stat queue-stat--waiting">
         <span className="queue-stat__icon queue-stat__icon--hero"><Icon name="shield" /></span>
         <p className="queue-stat__label">Ждут решения</p>
         <p className="queue-stat__value"><Count value={waiting.length} /></p>
         <p className="queue-stat__hint">{waiting.length} {plural(waiting.length, ['операция', 'операции', 'операций'])} в очереди</p>
       </article>
 
-      <article className="queue-stat">
+      <article className={`queue-stat queue-stat--wait-${oldest === null ? 'fresh' : waitTone(oldest)}`}>
         <span className={`queue-stat__icon queue-stat__icon--${oldest === null ? 'fresh' : waitTone(oldest)}`}><Icon name="clock" /></span>
         <p className="queue-stat__label">Дольше всех ждёт</p>
         <p className="queue-stat__value">{oldest === null ? '—' : waitLabel(oldest)}</p>
         <p className="queue-stat__hint">{oldest === null ? 'очередь пуста' : 'с момента поступления'}</p>
       </article>
 
-      <article className="queue-stat">
+      <article className="queue-stat queue-stat--score">
         <span className="queue-stat__corner"><ScoreRing score={average ?? undefined} policy={policy} size={44} /></span>
         <p className="queue-stat__label">Средний балл</p>
         <p className="queue-stat__value">{average === null || average === undefined ? '—' : Math.round(average)}</p>

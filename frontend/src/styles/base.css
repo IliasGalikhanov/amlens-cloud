@@ -112,10 +112,10 @@ a:hover { text-decoration: underline; text-underline-offset: 3px; }
  * Glare. White cards catch a soft light on their rim and a faint wash where the
  * pointer is. --gx / --gy come from shared/lib/glare.ts.
  */
-.panel, .tile { position: relative; isolation: isolate; }
+:is(.panel, .tile, .queue-stat, .q-card, .hero) { position: relative; isolation: isolate; }
 /* The card under the pointer rises above its neighbours, so a chart tooltip is never cut off by the next card */
-:is(.panel, .tile):is(:hover, :focus-within) { z-index: 3; }
-.panel::before, .tile::before {
+:is(.panel, .tile, .queue-stat, .q-card, .hero):is(:hover, :focus-within) { z-index: 3; }
+:is(.panel, .tile, .queue-stat, .q-card, .hero)::before {
   content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
   border-radius: inherit; padding: 1px;
   background: radial-gradient(260px circle at var(--gx, 50%) var(--gy, 0%), rgb(59 130 246 / 0.55), transparent 70%);
@@ -124,13 +124,21 @@ a:hover { text-decoration: underline; text-underline-offset: 3px; }
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   opacity: 0; transition: opacity var(--motion);
 }
-.panel::after, .tile::after {
+:is(.panel, .tile, .queue-stat, .q-card, .hero)::after {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
   background: radial-gradient(420px circle at var(--gx, 50%) var(--gy, 0%), rgb(59 130 246 / 0.06), rgb(59 130 246 / 0.02) 45%, transparent 75%);
   opacity: 0; transition: opacity var(--motion);
 }
-.panel:hover::before, .tile:hover::before, .panel:hover::after, .tile:hover::after { opacity: 1; }
+:is(.panel, .tile, .queue-stat, .q-card, .hero):hover::before, :is(.panel, .tile, .queue-stat, .q-card, .hero):hover::after { opacity: 1; }
+
+/* Hover: small cards lift a little towards the pointer. Big containers (tables, the queue workbench) stay put. */
+:is(.tile, .chart-card, .queue-stat, .q-card, .hero) { transition: transform var(--spring), box-shadow var(--motion); }
+:is(.tile, .chart-card, .queue-stat, .q-card, .hero):hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-card), 0 10px 28px -8px rgb(15 23 42 / 0.14);
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .panel::before, .tile::before, .panel::after, .tile::after { transition: none; }
+  :is(.panel, .tile, .queue-stat, .q-card, .hero)::before, :is(.panel, .tile, .queue-stat, .q-card, .hero)::after { transition: none; }
+  :is(.tile, .chart-card, .queue-stat, .q-card, .hero):hover { transform: none; }
 }
