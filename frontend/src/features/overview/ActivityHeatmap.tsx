@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { plural } from '../../shared/lib/format.ts';
 import { ChartTooltipCard } from '../../shared/ui/charts/ChartTooltip.tsx';
-import type { HeatCell } from './stats.ts';
+import { heatTotals, type HeatCell } from './stats.ts';
 
 type Measure = 'count' | 'risk';
 const dayNames = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
@@ -28,6 +28,8 @@ export function ActivityHeatmap({ cells, days }: { cells: HeatCell[]; days: numb
   };
   const shareText = (cell: HeatCell) => (cell.count ? `${Math.round((cell.risky / cell.count) * 100)} %` : '—');
   const maxText = measure === 'count' ? `${max}` : `${Math.round(max * 100)} %`;
+  const totals = heatTotals(cells);
+  const hourText = (hour: number | null) => (hour === null ? '—' : `${String(hour).padStart(2, '0')}:00–${String(hour).padStart(2, '0')}:59`);
 
   return (
     <section className="panel chart-card chart-card--full" aria-labelledby="heatmap-title">
@@ -81,6 +83,12 @@ export function ActivityHeatmap({ cells, days }: { cells: HeatCell[]; days: numb
           )}
         </div>
       </div>
+      <dl className="heat-totals">
+        <div><dt>Всего за {days} {plural(days, ['день', 'дня', 'дней'])}</dt><dd>{totals.total.toLocaleString('ru-RU')}</dd></div>
+        <div><dt>Пиковый час</dt><dd>{hourText(totals.peakHour)}</dd></div>
+        <div><dt>Самый активный день</dt><dd>{totals.busiestDay === null ? '—' : fullDayNames[totals.busiestDay]}</dd></div>
+        <div><dt>Рискованных</dt><dd>{totals.risky.toLocaleString('ru-RU')}{totals.total > 0 && <span className="muted"> · {Math.round((totals.risky / totals.total) * 100)} %</span>}</dd></div>
+      </dl>
     </section>
   );
 }

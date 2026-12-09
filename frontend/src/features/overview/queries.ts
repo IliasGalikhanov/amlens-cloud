@@ -49,13 +49,21 @@ export function useOverviewStats(range: Range) {
     queryFn: () => statsApi.activity(windowFor(range, Date.now()), day ? 'hour' : 'day'),
     ...fresh,
   });
-  // The tile's sparkline is always the last 24 hours, hour by hour.
-  const spark = useQuery({ queryKey: ['stats', 'activity', 'day'], queryFn: () => statsApi.activity(windowFor('day', Date.now()), 'hour'), ...fresh });
+  // The same stretch just before, for the dashed "previous period" line.
+  const previous = useQuery({
+    queryKey: ['stats', 'activity', range, 'previous'],
+    queryFn: () => {
+      const now = windowFor(range, Date.now());
+      const length = now.to.getTime() - now.from.getTime();
+      return statsApi.activity({ from: new Date(now.from.getTime() - length), to: now.from }, day ? 'hour' : 'day');
+    },
+    ...fresh,
+  });
   const scores = useQuery({ queryKey: ['stats', 'scores', range], queryFn: () => statsApi.scores(windowFor(range, Date.now())), ...fresh });
   // A weekly rhythm needs several weeks: the heatmap always looks at 30 days.
   const heatmap = useQuery({ queryKey: ['stats', 'heatmap', 'month'], queryFn: () => statsApi.heatmap(windowFor('month', Date.now())), ...fresh });
   const rules = useRuleStats(range);
-  return { summary, activity, spark, scores, heatmap, rules };
+  return { summary, activity, previous, scores, heatmap, rules };
 }
 
 export function useRuleStats(range: Range) {

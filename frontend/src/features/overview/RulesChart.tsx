@@ -13,7 +13,7 @@ export function RulesChart({ rules, sample, loading }: { rules: RuleHits[]; samp
   const c = chartColors();
   const top = rules.slice(0, 6);
   return (
-    <section className="panel chart-card" aria-labelledby="rules-title">
+    <section className="panel chart-card chart-card--wide" aria-labelledby="rules-title">
       <div className="chart-card__head">
         <div>
           <h2 id="rules-title" className="panel__title">Какие правила срабатывают</h2>

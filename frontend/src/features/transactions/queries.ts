@@ -26,15 +26,16 @@ export function useReviewQueue() {
  */
 export const TRANSACTION_CAP = 2000;
 
-export function useAllTransactions() {
+/** Every operation, for screens that build their own pictures. `refresh` is how often to reload, in ms. */
+export function useAllTransactions(refresh = 60_000) {
   return useQuery({
     queryKey: ['transactions', 'list', 'all'],
     queryFn: async () => {
       const items = await listAllTransactions({}, TRANSACTION_CAP);
       return { items, capped: items.length >= TRANSACTION_CAP, loadedAt: Date.now() };
     },
-    staleTime: 60_000,
-    refetchInterval: 60_000,
+    staleTime: Math.min(60_000, refresh),
+    refetchInterval: refresh,
   });
 }
 

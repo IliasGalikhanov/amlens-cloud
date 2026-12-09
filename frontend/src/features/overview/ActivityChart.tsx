@@ -1,57 +1,74 @@
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Area, AreaChart, CartesianGrid, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { axisTick, chartColors } from '../../shared/ui/charts/chartTheme.ts';
-import { ChartLegend, ChartTooltipCard } from '../../shared/ui/charts/ChartTooltip.tsx';
-import type { Bucket, Range } from './stats.ts';
+import { ChartTooltipCard } from '../../shared/ui/charts/ChartTooltip.tsx';
+import type { ComparePoint, Metric, Range } from './stats.ts';
 
-const title: Record<Range, string> = { day: 'Операции по часам', week: 'Операции по дням', month: 'Операции по дням' };
+const titles: Record<Metric, string> = { total: 'Операции', review: 'Ушли на проверку', declined: 'Отклонено' };
+const per: Record<Range, string> = { day: 'по часам', week: 'по дням', month: 'по дням' };
+const previousLabel: Record<Range, string> = { day: 'прошлые сутки', week: 'прошлая неделя', month: 'прошлые 30 дней' };
 
-/** Stacked columns: how many operations each hour or day, and how they ended. */
-export function ActivityChart({ data, range }: { data: Bucket[]; range: Range }) {
+/**
+ * The measure picked on the tiles, over the period, with the same stretch just
+ * before drawn as a dashed line underneath.
+ */
+export function ActivityChart({ data, metric, range, showPrevious, onShowPrevious }: {
+  data: ComparePoint[]; metric: Metric; range: Range; showPrevious: boolean; onShowPrevious: (show: boolean) => void;
+}) {
   const c = chartColors();
-  const series = [
-    { key: 'approved', label: 'Одобрены', color: c.approved },
-    { key: 'review', label: 'На проверке', color: c.review },
-    { key: 'declined', label: 'Отклонены', color: c.declined },
-  ] as const;
+  const color = metric === 'total' ? c.accent : metric === 'review' ? c.review : c.declined;
+  const hasPrevious = data.some((p) => p.before !== null);
 
   return (
     <section className="panel chart-card chart-card--wide" aria-labelledby="activity-title">
       <div className="chart-card__head">
         <div>
-          <h2 id="activity-title" className="panel__title">{title[range]}</h2>
-          <p className="panel__subtitle">по времени банка, Алматы</p>
+          <h2 id="activity-title" className="panel__title">{titles[metric]} {per[range]}</h2>
+          <p className="panel__subtitle">по времени банка, Алматы · выберите показатель на плитках выше</p>
         </div>
-        <ChartLegend items={series.map((s) => ({ color: s.color, label: s.label }))} />
+        {hasPrevious && (
+          <label className="switch">
+            <input type="checkbox" checked={showPrevious} onChange={(event) => onShowPrevious(event.target.checked)} />
+            <span className="switch__track" aria-hidden="true" />
+            <span>Прошлый период</span>
+          </label>
+        )}
       </div>
-      <div className="chart-card__plot" style={{ height: 260 }}>
+      <div className="chart-card__plot" style={{ minHeight: 260 }}>
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: -12 }} barCategoryGap="22%">
+          <AreaChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -12 }}>
+            <defs>
+              <linearGradient id="trend-fill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={color} stopOpacity={0.18} />
+                <stop offset="100%" stopColor={color} stopOpacity={0} />
+              </linearGradient>
+            </defs>
             <CartesianGrid vertical={false} stroke={c.grid} />
             <XAxis dataKey="label" tick={axisTick} axisLine={false} tickLine={false} interval={range === 'month' ? 4 : range === 'day' ? 2 : 0} />
             <YAxis tick={axisTick} axisLine={false} tickLine={false} allowDecimals={false} width={44} />
             <Tooltip
-              cursor={{ fill: 'rgb(0 0 0 / 0.04)', stroke: 'none', radius: 6 }}
+              cursor={{ stroke: c.grid, strokeWidth: 1 }}
               content={({ active, payload, label }) => {
                 if (!active || !payload?.length) return null;
-                const bucket = payload[0].payload as Bucket;
+                const point = payload[0].payload as ComparePoint;
                 return (
                   <ChartTooltipCard
                     title={label}
-                    rows={series.map((s) => ({ color: s.color, label: s.label, value: bucket[s.key] }))}
-                    footer={`Всего ${bucket.total}`}
+                    rows={[
+                      { color, label: 'Сейчас', value: point.now },
+                      ...(showPrevious && point.before !== null ? [{ label: previousLabel[range], value: point.before }] : []),
+                    ]}
                   />
                 );
               }}
             />
-            {series.map((s, i) => (
-              <Bar
-                key={s.key} dataKey={s.key} stackId="status" fill={s.color} maxBarSize={24}
-                stroke={c.surface} strokeWidth={1}
-                radius={i === series.length - 1 ? [4, 4, 0, 0] : 0}
-                animationDuration={700}
-              />
-            ))}
-          </BarChart>
+            {showPrevious && hasPrevious && (
+              <Line type="monotone" dataKey="before" stroke={c.axis} strokeWidth={1.5} strokeDasharray="4 4" dot={false} isAnimationActive={false} connectNulls />
+            )}
+            <Area
+              type="monotone" dataKey="now" stroke={color} strokeWidth={2} fill="url(#trend-fill)"
+              activeDot={{ r: 4, strokeWidth: 2, stroke: c.surface }} animationDuration={600}
+            />
+          </AreaChart>
         </ResponsiveContainer>
       </div>
     </section>

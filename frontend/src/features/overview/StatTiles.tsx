@@ -2,8 +2,8 @@ import { Link } from 'react-router';
 import { Area, AreaChart, ResponsiveContainer } from 'recharts';
 import { plural } from '../../shared/lib/format.ts';
 import { useCountUp } from '../../shared/lib/useCountUp.ts';
-import { Icon } from '../../shared/ui/Icon.tsx';
-import type { Kpis, Range } from './stats.ts';
+import { chartColors } from '../../shared/ui/charts/chartTheme.ts';
+import type { Bucket, Kpis, Metric, Range } from './stats.ts';
 
 const before: Record<Range, string> = { day: 'к прошлым суткам', week: 'к прошлой неделе', month: 'к прошлым 30 дням' };
 
@@ -42,38 +42,75 @@ function waitedText(minutes: number | null) {
   return `дольше всех ждёт ${days} ${plural(days, ['день', 'дня', 'дней'])}`;
 }
 
-export function StatTiles({ kpis, range, spark }: { kpis: Kpis; range: Range; spark: number[] }) {
-  const sparkData = spark.map((value, i) => ({ i, value }));
+function Spark({ values, color, id }: { values: number[]; color: string; id: string }) {
+  const data = values.map((value, i) => ({ i, value }));
+  return (
+    <div className="tile__spark" aria-hidden="true">
+      <ResponsiveContainer width="100%" height="100%">
+        <AreaChart data={data} margin={{ top: 2, right: 0, bottom: 0, left: 0 }}>
+          <defs>
+            <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={color} stopOpacity={0.22} />
+              <stop offset="100%" stopColor={color} stopOpacity={0} />
+            </linearGradient>
+          </defs>
+          <Area type="monotone" dataKey="value" stroke={color} strokeWidth={1.6} fill={`url(#${id})`} isAnimationActive={false} />
+        </AreaChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+/** Share as a small ring: how much of the circle the refused operations take. */
+function ShareRing({ share }: { share: number }) {
+  const r = 22;
+  const length = 2 * Math.PI * r;
+  return (
+    <svg className="tile__ring" width="56" height="56" viewBox="0 0 56 56" aria-hidden="true">
+      <circle cx="28" cy="28" r={r} fill="none" stroke="var(--decline-wash)" strokeWidth="6" />
+      <circle
+        cx="28" cy="28" r={r} fill="none" stroke="var(--decline)" strokeWidth="6" strokeLinecap="round"
+        strokeDasharray={`${Math.max(0.001, Math.min(1, share)) * length} ${length}`} transform="rotate(-90 28 28)"
+      />
+    </svg>
+  );
+}
+
+/**
+ * The four figures of the period. The first three are also tabs: pressing one
+ * shows that measure on the big chart below.
+ */
+export function StatTiles({ kpis, range, buckets, metric, onMetric }: {
+  kpis: Kpis; range: Range; buckets: Bucket[]; metric: Metric; onMetric: (metric: Metric) => void;
+}) {
+  const c = chartColors();
+  const series = (key: Metric) => buckets.map((b) => b[key]);
+  const tab = (key: Metric, label: string) => (
+    <button type="button" className="tile__hit" aria-pressed={metric === key} onClick={() => onMetric(key)} aria-label={`${label}: показать на графике`} />
+  );
+
   return (
     <section className="tiles" aria-label="Главные показатели">
-      <article className="tile">
+      <article className="tile tile--tab" data-selected={metric === 'total'}>
+        {tab('total', 'Операций')}
         <h2 className="tile__label">Операций</h2>
         <p className="tile__value"><Count value={kpis.total} /></p>
         <Delta now={kpis.total} then={kpis.totalBefore} goodWhenUp range={range} />
-        <div className="tile__spark" aria-hidden="true">
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={sparkData} margin={{ top: 2, right: 0, bottom: 0, left: 0 }}>
-              <defs>
-                <linearGradient id="spark-fill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#3B82F6" stopOpacity={0.18} />
-                  <stop offset="100%" stopColor="#3B82F6" stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <Area type="monotone" dataKey="value" stroke="#3B82F6" strokeWidth={2} fill="url(#spark-fill)" isAnimationActive={false} />
-            </AreaChart>
-          </ResponsiveContainer>
-        </div>
+        <Spark values={series('total')} color={c.accent} id="spark-total" />
       </article>
 
-      <Link to="/queue" className="tile tile--link tile--waiting">
+      <article className="tile tile--tab tile--waiting" data-selected={metric === 'review'}>
+        {tab('review', 'На проверке')}
         <h2 className="tile__label">Ждут проверки</h2>
         <p className="tile__value"><Count value={kpis.waiting} /></p>
         <span className="tile__delta">{waitedText(kpis.oldestWaitingMinutes)}</span>
-        <span className="tile__more">Открыть очередь</span>
-      </Link>
+        <Link to="/queue" className="tile__more">Открыть очередь</Link>
+        <Spark values={series('review')} color={c.review} id="spark-review" />
+      </article>
 
-      <article className="tile tile--declined">
-        <span className="tile__badge"><Icon name="shield" size={20} /></span>
+      <article className="tile tile--tab tile--declined" data-selected={metric === 'declined'}>
+        {tab('declined', 'Отклонено')}
+        <ShareRing share={kpis.declinedShare} />
         <h2 className="tile__label">Доля отклонённых</h2>
         <p className="tile__value">
           <Count value={kpis.declinedShare * 100} format={(n) => `${n.toLocaleString('ru-RU', { maximumFractionDigits: 1 })} %`} />

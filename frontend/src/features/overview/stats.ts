@@ -105,3 +105,89 @@ export function ruleHits(evaluations: Evaluation[]): RuleHits[] {
   }
   return [...byRule.values()].sort((a, b) => b.hits - a.hits || a.name.localeCompare(b.name));
 }
+
+/* ── Tiles as tabs: one measure over time, against the same stretch just before ── */
+
+export type Metric = 'total' | 'review' | 'declined';
+
+export interface ComparePoint { key: string; label: string; now: number; before: number | null }
+
+/**
+ * The chosen measure per bucket, with the previous window laid under it bucket by
+ * bucket. The windows have the same length, so buckets pair up from the end.
+ */
+export function compareSeries(current: Bucket[], previous: Bucket[] | undefined, metric: Metric): ComparePoint[] {
+  const shift = previous ? previous.length - current.length : 0;
+  return current.map((bucket, i) => {
+    const earlier = previous?.[i + shift];
+    return { key: bucket.key, label: bucket.label, now: bucket[metric], before: earlier ? earlier[metric] : null };
+  });
+}
+
+/* ── Review funnel ── */
+
+export interface FunnelStep { label: string; count: number; share: number }
+
+/**
+ * From all operations to the refused ones. "Suspicious" is a score at or above
+ * the review threshold (score bins are whole tens, as are the thresholds).
+ */
+export function funnelFrom(summary: StatsSummary, bins: ScoreBin[], reviewAt: number): FunnelStep[] {
+  const s = summary.current.by_status;
+  const total = summary.current.total;
+  const suspicious = bins.filter((bin) => bin.from >= reviewAt).reduce((sum, bin) => sum + bin.count, 0);
+  const share = (n: number) => (total ? n / total : 0);
+  return [
+    { label: 'Операций', count: total, share: 1 },
+    { label: `Балл риска от ${reviewAt}`, count: suspicious, share: share(suspicious) },
+    { label: 'Ждут решения аналитика', count: s.review + s.pending, share: share(s.review + s.pending) },
+    { label: 'Отклонено', count: s.declined, share: share(s.declined) },
+  ];
+}
+
+/* ── Heatmap totals ── */
+
+export interface HeatTotals { total: number; risky: number; peakHour: number | null; busiestDay: number | null }
+
+export function heatTotals(cells: HeatCell[]): HeatTotals {
+  const byHour = new Array<number>(24).fill(0);
+  const byDay = new Array<number>(7).fill(0);
+  let total = 0;
+  let risky = 0;
+  for (const cell of cells) {
+    byHour[cell.hour] += cell.count;
+    byDay[cell.day] += cell.count;
+    total += cell.count;
+    risky += cell.risky;
+  }
+  const top = (values: number[]) => (total ? values.indexOf(Math.max(...values)) : null);
+  return { total, risky, peakHour: top(byHour), busiestDay: top(byDay) };
+}
+
+/* ── Live feed ── */
+
+export type LiveTone = 'approve' | 'review' | 'decline' | 'neutral';
+export interface LiveEvent { id: string; at: number; accountId: string; text: string; tone: LiveTone; amount: Transaction['amount'] }
+
+const automatic = (by: string | undefined) => by === undefined || by === 'system' || by === 'scoring';
+
+/** What happened to an operation last, in a few words. */
+export function describe(t: Transaction): { text: string; tone: LiveTone } {
+  switch (t.status) {
+    case 'review': return { text: 'ушла на проверку', tone: 'review' };
+    case 'pending': return { text: 'ждёт оценки', tone: 'neutral' };
+    case 'approved': return automatic(t.decided_by) ? { text: 'одобрена автоматически', tone: 'approve' } : { text: 'одобрена аналитиком', tone: 'approve' };
+    case 'declined':
+      if (t.decided_by === 'scoring') return { text: 'отклонена скорингом', tone: 'decline' };
+      if (automatic(t.decided_by)) return { text: 'отклонена системой', tone: 'decline' };
+      return { text: 'отклонена аналитиком', tone: 'decline' };
+  }
+}
+
+/** The latest changes, newest first: an operation appears when it arrives and again when it is decided. */
+export function liveEvents(items: Transaction[], limit = 6): LiveEvent[] {
+  return [...items]
+    .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
+    .slice(0, limit)
+    .map((t) => ({ id: t.id, at: Date.parse(t.updated_at), accountId: t.account_id, amount: t.amount, ...describe(t) }));
+}
