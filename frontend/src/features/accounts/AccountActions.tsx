@@ -19,12 +19,11 @@ export function AccountActions({ account }: { account: Account }) {
   ].filter(Boolean);
 
   return (
-    <aside className="panel account-actions" aria-labelledby="account-actions-title">
-      <div className="panel__head"><h2 id="account-actions-title" className="panel__title">Действия</h2></div>
-      <div className="panel__body actions">
-        {blocks.length > 0 ? blocks : <NoActions account={account} />}
-      </div>
-    </aside>
+    <section className="account-actions" aria-label="Действия со счётом">
+      {(blocks.length > 0 ? blocks : [<NoActions key="none" account={account} />]).map((block, i) => (
+        <div key={i} className="panel account-actions__card">{block}</div>
+      ))}
+    </section>
   );
 }
 

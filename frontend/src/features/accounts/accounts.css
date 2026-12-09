@@ -1,8 +1,11 @@
 /*
- * Account card. Top row: who the account belongs to with its details, and what
- * can be done with it. Below, at full width: the risk profile and the operations.
+ * Account card. On top: who the account belongs to with its details, and under it
+ * a row of small cards, one per thing that can be done with the account (one for
+ * an analyst, up to three for an admin). Below: the risk profile and the operations.
  */
-.account-top { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--gap); align-items: stretch; }
+.account-top { display: grid; gap: var(--gap); }
+.account-actions { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--gap); align-items: start; }
+.account-actions__card { padding: var(--card-pad); }
 .account-hero { display: grid; gap: var(--space-5); padding: var(--card-pad); align-content: start; }
 .account-hero__who { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
 .account-hero__name { display: grid; gap: 4px; min-width: 0; }
@@ -16,10 +19,9 @@
 .account-facts dd { margin: 4px 0 0; font-size: var(--text-md); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .account-facts__unit { font-size: var(--text-xs); font-weight: 600; color: var(--ink-3); }
 .account-hero__reason { padding: 10px var(--space-3); border-radius: var(--radius); background: var(--decline-wash); color: var(--decline); font-size: var(--text-sm); }
-.account-actions .panel__body { padding-top: var(--space-3); }
 
 @media (max-width: 1100px) { .account-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: var(--space-4); } .account-facts > div:nth-child(3) { padding-left: 0; border-left: 0; } }
-@media (max-width: 980px) { .account-top { grid-template-columns: 1fr; } }
+
 
 /* The details card glows in the colour of the account's state */
 .account-info--active { background-image: radial-gradient(240px circle at 100% 0%, rgb(0 135 90 / 0.10), transparent 70%); }
