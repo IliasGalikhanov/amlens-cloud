@@ -6,7 +6,7 @@
 }
 .queue-stat__icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; flex: none; }
 .queue-stat__icon--review { background: var(--review-wash); color: var(--review-ink); }
-.queue-stat__icon--hero { background: rgb(255 255 255 / 0.18); color: #fff; }
+.queue-stat__icon--hero { background: var(--accent-wash); color: var(--accent-strong); }
 .queue-stat { padding: var(--card-pad); }
 .queue-stat .queue-progress { background: var(--fill); }
 .queue-stat__icon--fresh { background: var(--approve-wash); color: var(--approve); }
@@ -78,13 +78,9 @@
 
 .hero {
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-5);
-  padding: var(--card-pad); border-radius: var(--radius-card);
+  padding: var(--card-pad); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-card);
 }
-.hero__kind { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; background: rgb(255 255 255 / 0.18); font-size: var(--text-sm); font-weight: 600; }
-.hero .wait { background: rgb(255 255 255 / 0.18); color: #fff; }
-.hero .score-ring__track { stroke: rgb(255 255 255 / 0.22); }
-.hero .score-ring__value { color: #fff; }
-.hero__zone { background: rgb(255 255 255 / 0.18) !important; color: #fff !important; }
+.hero__kind { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: var(--radius-button); background: var(--fill); color: var(--ink-2); font-size: var(--text-sm); font-weight: 600; }
 .hero__amount { font-size: 44px; font-weight: 700; letter-spacing: -0.035em; line-height: 1.1; margin: var(--space-2) 0 var(--space-1); }
 .hero__meta { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; font-size: var(--text-sm); color: var(--ink-3); }
 .hero__score { display: grid; justify-items: center; gap: 6px; }

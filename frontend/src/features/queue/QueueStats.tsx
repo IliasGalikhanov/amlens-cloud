@@ -18,7 +18,7 @@ export function QueueStats({ waiting, all, policy, now }: { waiting: Transaction
 
   return (
     <section className="queue-stats" aria-label="Сводка по очереди">
-      <article className="queue-stat hero-card">
+      <article className="queue-stat">
         <span className="queue-stat__icon queue-stat__icon--hero"><Icon name="shield" /></span>
         <div>
           <p className="queue-stat__label">Ждут решения</p>

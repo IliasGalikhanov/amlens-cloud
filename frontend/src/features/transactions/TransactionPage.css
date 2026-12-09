@@ -13,5 +13,3 @@
 }
 
 .txn__hero .amount { font-size: 44px; }
-.txn__hero a, .txn__hero .party__name { color: #fff; }
-.txn__hero .party__number, .txn__hero .party dt { color: var(--on-hero-2); }

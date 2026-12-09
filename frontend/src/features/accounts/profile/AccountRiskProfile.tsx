@@ -48,7 +48,7 @@ export default function AccountRiskProfile({ account }: { account: Account }) {
     <section className="profile" aria-labelledby="profile-title">
       <h2 id="profile-title">Профиль риска</h2>
       <dl className="profile__summary">
-        <div className="hero-card"><dt>Операций</dt><dd>{summary.total}</dd></div>
+        <div><dt>Операций</dt><dd>{summary.total}</dd></div>
         <div><dt>Средний балл</dt><dd>{summary.averageScore ?? '—'}</dd></div>
         <div><dt>На проверку или в отказ</dt><dd>{Math.round(summary.flaggedShare * 100)} %</dd></div>
         <div><dt>Оборот без отказов</dt><dd>{formatMoney(summary.turnover, account.currency)}</dd></div>
