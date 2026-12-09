@@ -24,7 +24,7 @@ export function RulesChart({ rules, sample, loading }: { rules: RuleHits[]; samp
       {loading ? <Loading label="Загружаем объяснения скоринга…" /> : top.length === 0 ? (
         <p className="muted chart-card__empty">Правила пока не срабатывали.</p>
       ) : (
-        <div className="chart-card__plot" style={{ height: Math.max(140, top.length * 42) }}>
+        <div className="chart-card__plot" style={{ minHeight: Math.max(140, top.length * 42) }}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={top} layout="vertical" margin={{ top: 0, right: 40, bottom: 0, left: 0 }} barCategoryGap="28%">
               <XAxis type="number" hide />

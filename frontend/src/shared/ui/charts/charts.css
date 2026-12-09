@@ -19,9 +19,12 @@
 .recharts-wrapper :focus { outline: none; }
 
 /* Chart cards: a titled card with an optional legend or control on the right */
-.chart-card { display: grid; align-content: start; gap: var(--space-3); padding: var(--card-pad); min-width: 0; }
+.chart-card { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--card-pad); min-width: 0; }
+/* Cards in a row share its height: the body takes the spare room instead of leaving a gap at the bottom */
+.chart-card__head + :last-child { margin-block: auto; }
+.chart-card__plot { flex: 1 0 auto; }
 .chart-card--wide { grid-column: span 2; }
-.chart-card__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+.chart-card__head { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
 .chart-card__plot { width: 100%; min-width: 0; }
 .chart-card__note { font-size: var(--text-xs); color: var(--ink-3); }
 .chart-card__link { font-size: var(--text-sm); font-weight: 500; }
