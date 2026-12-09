@@ -2,7 +2,7 @@
 #
 #   1. Test & Lint    - every push and pull request: Go vet/tests, Terraform
 #                       fmt/validate, Dockerfile lint, K8s manifest schema check.
-#   2. Build & Push   - push to main: build 3 images, push them to Yandex
+#   2. Build & Push   - push to main: build 4 images (3 services + console), push them to Yandex
 #                       Container Registry tagged with the commit SHA.
 #   3. Deploy         - push to main: kubectl set image + rollout status
 #                       (Rolling Update with maxUnavailable 0, no downtime).
@@ -109,7 +109,7 @@ jobs:
 
   # ---------------------------------------------------------------- stage 2
   build:
-    name: Build & Push (${{ matrix.service }})
+    name: Build & Push (${{ matrix.image }})
     needs: test
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.YC_REGISTRY_ID != ''
     runs-on: ubuntu-latest
@@ -117,7 +117,11 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        service: [accounts, transactions, scoring]
+        include:
+          - { image: accounts-service, dockerfile: deploy/docker/Dockerfile, service: accounts }
+          - { image: transactions-service, dockerfile: deploy/docker/Dockerfile, service: transactions }
+          - { image: scoring-service, dockerfile: deploy/docker/Dockerfile, service: scoring }
+          - { image: frontend, dockerfile: frontend/Dockerfile, service: "" }
     steps:
       - uses: actions/checkout@v4
 
@@ -132,20 +136,20 @@ jobs:
           username: json_key
           password: ${{ secrets.YC_CI_SA_KEY_JSON }}
 
-      - name: Build and push ${{ matrix.service }}-service
+      - name: Build and push ${{ matrix.image }}
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: deploy/docker/Dockerfile
+          file: ${{ matrix.dockerfile }}
           build-args: |
             SERVICE=${{ matrix.service }}
             VERSION=${{ github.sha }}
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ matrix.service }}-service:${{ github.sha }}
-            ${{ env.REGISTRY }}/${{ matrix.service }}-service:latest
-          cache-from: type=gha,scope=${{ matrix.service }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+            ${{ env.REGISTRY }}/${{ matrix.image }}:${{ github.sha }}
+            ${{ env.REGISTRY }}/${{ matrix.image }}:latest
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
 
   # ---------------------------------------------------------------- stage 3
   deploy:
@@ -183,25 +187,25 @@ jobs:
 
       - name: Rolling update to ${{ github.sha }}
         run: |
-          for svc in accounts transactions scoring; do
-            kubectl -n "$K8S_NAMESPACE" set image "deployment/${svc}-service" \
-              "app=${REGISTRY}/${svc}-service:${GITHUB_SHA}"
-            kubectl -n "$K8S_NAMESPACE" annotate "deployment/${svc}-service" --overwrite \
+          for app in accounts-service transactions-service scoring-service frontend; do
+            kubectl -n "$K8S_NAMESPACE" set image "deployment/${app}" \
+              "app=${REGISTRY}/${app}:${GITHUB_SHA}"
+            kubectl -n "$K8S_NAMESPACE" annotate "deployment/${app}" --overwrite \
               kubernetes.io/change-cause="CI ${GITHUB_SHA} (${GITHUB_ACTOR})"
           done
 
       - name: Wait for rollout
         run: |
-          for svc in accounts transactions scoring; do
-            kubectl -n "$K8S_NAMESPACE" rollout status "deployment/${svc}-service" --timeout=180s
+          for app in accounts-service transactions-service scoring-service frontend; do
+            kubectl -n "$K8S_NAMESPACE" rollout status "deployment/${app}" --timeout=180s
           done
           kubectl -n "$K8S_NAMESPACE" get pods -o wide
 
       - name: Roll back on failure
         if: failure()
         run: |
-          for svc in accounts transactions scoring; do
-            kubectl -n "$K8S_NAMESPACE" rollout undo "deployment/${svc}-service" || true
+          for app in accounts-service transactions-service scoring-service frontend; do
+            kubectl -n "$K8S_NAMESPACE" rollout undo "deployment/${app}" || true
           done
 
       - name: Remove CI credentials from the runner
