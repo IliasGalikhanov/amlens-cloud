@@ -1,0 +1,80 @@
+# frontend: AERO console (static build served by Caddy, frontend/Dockerfile).
+# The ALB sends /api/v1/... straight to the services, so Caddy only serves
+# the single-page app here.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  labels: &labels
+    app.kubernetes.io/name: frontend
+    app.kubernetes.io/part-of: antifraud
+spec:
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: frontend
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels: *labels
+    spec:
+      terminationGracePeriodSeconds: 15
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: frontend
+      containers:
+        - name: app
+          image: frontend   # set by kustomization.yaml / CI: cr.yandex/<registry-id>/frontend:<git sha>
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 5
+            failureThreshold: 2
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          # Caddy needs writable /data, /config and /tmp.
+          volumeMounts:
+            - { name: caddy-data, mountPath: /data }
+            - { name: caddy-config, mountPath: /config }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: caddy-data, emptyDir: {} }
+        - { name: caddy-config, emptyDir: {} }
+        - { name: tmp, emptyDir: {} }
