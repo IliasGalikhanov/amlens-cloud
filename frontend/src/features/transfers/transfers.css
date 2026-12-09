@@ -85,8 +85,7 @@
 .ring-card__flag { justify-self: start; margin-top: 4px; padding: 1px 8px; border-radius: 999px; font-size: var(--text-xs); font-weight: 600; }
 .ring-card__flag--declined { background: var(--decline-wash); color: var(--decline); }
 .ring-card__flag--review, .ring-card__flag--pending { background: var(--review-wash); color: var(--review-ink); }
-.ring-card--declined { box-shadow: inset 3px 0 0 var(--chart-decline); }
-.ring-card--review, .ring-card--pending { box-shadow: inset 3px 0 0 var(--chart-review); }
+
 .person__group { justify-self: start; padding: 0; min-height: auto; }
 
 /* Side panel: a dotted pattern in the accent colour, fading out before the text */
@@ -97,3 +96,38 @@
   background-size: 100% 100%, 12px 12px;
   background-color: var(--surface);
 }
+
+/*
+ * Money-loop groups in the side panel: plain rows split by hairlines. The status
+ * shows in the colour of the little loop on the left and in one small word, not
+ * as a coloured edge.
+ */
+.side__rings:has(.group-row) { gap: 0; }
+.group-row {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-3);
+  width: 100%; padding: var(--space-3) var(--space-2); margin: 0 calc(-1 * var(--space-2));
+  border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent;
+  font: inherit; font-size: var(--text-sm); color: var(--ink); text-align: left; cursor: pointer;
+  transition: background var(--motion);
+}
+.side__rings li:first-child .group-row { border-top: 0; }
+.group-row:hover { background: var(--surface-sunk); border-radius: var(--radius); }
+.side__rings li:hover + li .group-row { border-top-color: transparent; }
+.group-row:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius); }
+.group-row__icon {
+  position: relative; width: 36px; height: 36px; border-radius: 50%; flex: none;
+  border: 1.5px dashed var(--accent); color: var(--accent);
+}
+.group-row--declined .group-row__icon { border-color: var(--chart-decline); color: var(--chart-decline); }
+.group-row--review .group-row__icon, .group-row--pending .group-row__icon { border-color: var(--chart-review); color: var(--chart-review); }
+.group-row__icon span { position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; margin: -3.5px; border-radius: 50%; background: currentColor; }
+.group-row__text { display: grid; gap: 2px; min-width: 0; }
+.group-row__top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
+.group-row__title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.group-row__top strong { white-space: nowrap; }
+.group-row__names { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.group-row__meta { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; color: var(--ink-3); font-size: var(--text-xs); }
+.group-row__flag { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+.group-row__flag::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.group-row__flag--declined { color: var(--decline); }
+.group-row__flag--review, .group-row__flag--pending { color: var(--review-ink); }

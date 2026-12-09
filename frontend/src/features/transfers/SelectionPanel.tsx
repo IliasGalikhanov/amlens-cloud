@@ -135,14 +135,23 @@ function GroupCard({ group, graph, accounts, onSelect }: { group: RingGroup; gra
   const mutual = loops.filter((r) => r.members.length === 2).length;
   return (
     <li>
-      <button type="button" className={`ring-card ring-card--${group.worst}`} onClick={() => onSelect({ type: 'group', index: group.index })}>
-        <span className="ring-card__title">{groupTitle(group, (id) => shortName(accounts, id))}</span>
-        <span className="ring-card__names">{group.members.map((id) => firstName(accounts, id)).join(', ')}</span>
-        <span className="ring-card__meta">
-          <span>{loopsCount(loops.length)}{mutual ? `, из них встречных ${mutual}` : ''}</span>
-          <strong>{formatMoney(group.total, group.currency)}</strong>
+      <button type="button" className={`group-row group-row--${group.worst}`} onClick={() => onSelect({ type: 'group', index: group.index })}>
+        <span className="group-row__icon" aria-hidden="true">
+          {group.members.slice(0, 6).map((id, i, shown) => (
+            <span key={id} style={{ transform: `rotate(${(360 / shown.length) * i}deg) translateY(-14px)` }} />
+          ))}
         </span>
-        {worstLabel[group.worst] && <span className={`ring-card__flag ring-card__flag--${group.worst}`}>{worstLabel[group.worst]}</span>}
+        <span className="group-row__text">
+          <span className="group-row__top">
+            <span className="group-row__title">{groupTitle(group, (id) => shortName(accounts, id))}</span>
+            <strong>{formatMoney(group.total, group.currency)}</strong>
+          </span>
+          <span className="group-row__names">{group.members.map((id) => firstName(accounts, id)).join(', ')}</span>
+          <span className="group-row__meta">
+            {loopsCount(loops.length)}{mutual ? `, встречных ${mutual}` : ''}
+            {worstLabel[group.worst] && <span className={`group-row__flag group-row__flag--${group.worst}`}>{worstLabel[group.worst]}</span>}
+          </span>
+        </span>
       </button>
     </li>
   );
