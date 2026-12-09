@@ -19,7 +19,8 @@ export function AccountActions({ account }: { account: Account }) {
   ].filter(Boolean);
 
   return (
-    <aside className="panel" aria-label="Действия со счётом">
+    <aside className="panel account-actions" aria-labelledby="account-actions-title">
+      <div className="panel__head"><h2 id="account-actions-title" className="panel__title">Действия</h2></div>
       <div className="panel__body actions">
         {blocks.length > 0 ? blocks : <NoActions account={account} />}
       </div>

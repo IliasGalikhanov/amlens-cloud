@@ -3,9 +3,10 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
 import { transactionsApi } from '../../shared/api/transactions.ts';
 import { formatAccountNumber, formatDateTime } from '../../shared/lib/format.ts';
-import { formatMoney } from '../../shared/lib/money.ts';
+import { compactMoney, formatMoney } from '../../shared/lib/money.ts';
 import { EmptyState, ErrorNotice, Loading } from '../../shared/ui/Notice.tsx';
 import { PageHeader } from '../../shared/ui/PageHeader.tsx';
+import { Avatar } from '../../shared/ui/ScoreRing.tsx';
 import { AccountStatusBadge } from '../../shared/ui/StatusBadge.tsx';
 import { TransactionsTable } from '../transactions/TransactionsTable.tsx';
 import { AccountActions } from './AccountActions.tsx';
@@ -29,43 +30,48 @@ export function AccountPage() {
     );
   }
   const data = account.data;
+  const limit = compactMoney(data.daily_limit.amount, data.daily_limit.currency);
 
   return (
     <>
-      <PageHeader
-        back={<Link to="/accounts">Все счета</Link>}
-        title={<span className="account__title">{data.holder_name}<AccountStatusBadge status={data.status} /></span>}
-      />
-      <div className="account">
-        <div>
-          <section className={`panel account-info account-info--${data.status}`} aria-labelledby="account-info-title">
-            <div className="panel__head">
-              <div>
-                <h2 id="account-info-title" className="panel__title">Реквизиты</h2>
-                <p className="panel__subtitle">{data.can_transact ? 'счёт может проводить операции' : 'операции по счёту сейчас не проходят'}</p>
-              </div>
+      <PageHeader back={<Link to="/accounts">Все счета</Link>} title="Карточка счёта" />
+
+      <div className="account-top">
+        <section className={`panel account-hero account-info--${data.status}`} aria-labelledby="account-name">
+          <div className="account-hero__who">
+            <Avatar name={data.holder_name} size={56} tone={data.status === 'blocked' ? 'decline' : data.status === 'active' ? 'approve' : 'neutral'} />
+            <div className="account-hero__name">
+              <h2 id="account-name" className="account__title">{data.holder_name}<AccountStatusBadge status={data.status} /></h2>
+              <p className="account-hero__ids">
+                <span className="mono">{formatAccountNumber(data.number)}</span>
+                <span className="account-hero__dot" aria-hidden="true">·</span>
+                <span>ИИН <span className="mono">{data.holder_iin}</span></span>
+              </p>
             </div>
-            <div className="panel__body">
-              <dl className="details">
-                <div><dt>Номер счёта</dt><dd className="mono">{formatAccountNumber(data.number)}</dd></div>
-                <div><dt>ИИН владельца</dt><dd className="mono">{data.holder_iin}</dd></div>
-                <div><dt>Валюта</dt><dd>{data.currency}</dd></div>
-                <div><dt>Дневной лимит</dt><dd>{formatMoney(data.daily_limit.amount, data.daily_limit.currency)}</dd></div>
-                <div><dt>Открыт</dt><dd>{formatDateTime(data.created_at)}</dd></div>
-                <div><dt>Последнее изменение</dt><dd>{formatDateTime(data.updated_at)}</dd></div>
-                {data.status === 'blocked' && data.block_reason && (
-                  <div className="details__wide"><dt>Причина блокировки</dt><dd>{data.block_reason}</dd></div>
-                )}
-              </dl>
+          </div>
+
+          <dl className="account-facts">
+            <div>
+              <dt>Дневной лимит</dt>
+              <dd title={formatMoney(data.daily_limit.amount, data.daily_limit.currency)}>{limit.value} <span className="account-facts__unit">{limit.unit}</span></dd>
             </div>
-          </section>
-          <Suspense fallback={<Loading label="Строим профиль риска…" />}>
-            <AccountRiskProfile account={data} />
-          </Suspense>
-          <AccountTransactions accountId={data.id} />
-        </div>
+            <div><dt>Валюта</dt><dd>{data.currency}</dd></div>
+            <div><dt>Открыт</dt><dd>{formatDateTime(data.created_at)}</dd></div>
+            <div><dt>Последнее изменение</dt><dd>{formatDateTime(data.updated_at)}</dd></div>
+          </dl>
+
+          {data.status === 'blocked' && data.block_reason && (
+            <p className="account-hero__reason"><strong>Причина блокировки:</strong> {data.block_reason}</p>
+          )}
+        </section>
+
         <AccountActions account={data} />
       </div>
+
+      <Suspense fallback={<Loading label="Строим профиль риска…" />}>
+        <AccountRiskProfile account={data} />
+      </Suspense>
+      <AccountTransactions accountId={data.id} />
     </>
   );
 }
@@ -76,8 +82,8 @@ function AccountTransactions({ accountId }: { accountId: string }) {
     queryFn: ({ signal }) => transactionsApi.list({ account_id: accountId, limit: 50 }, signal),
   });
   return (
-    <section className="section">
-      <h2>Последние операции</h2>
+    <section className="section" aria-labelledby="account-ops-title">
+      <h2 id="account-ops-title">Последние операции</h2>
       {query.isPending && <Loading />}
       {query.isError && <ErrorNotice error={query.error} onRetry={() => void query.refetch()} />}
       {query.isSuccess && query.data.items.length === 0 && <EmptyState title="По счёту ещё не было операций" />}
