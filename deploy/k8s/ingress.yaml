@@ -46,6 +46,9 @@ spec:
           - path: /api/v1/receipts
             pathType: Prefix
             backend: *transactions
+          - path: /api/v1/stats        # analytics for the console "Overview" screen
+            pathType: Prefix
+            backend: *transactions
           - path: /api/v1/rules
             pathType: Prefix
             backend: &scoring
