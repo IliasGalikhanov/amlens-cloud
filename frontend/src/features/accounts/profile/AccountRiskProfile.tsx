@@ -18,6 +18,7 @@ import { counterparties, profileSummary, riskPoints } from './profileStats.ts';
 import '../../../shared/ui/charts/charts.css';
 import './profile.css';
 import { StatTile, StatTiles } from '../../../shared/ui/StatTile.tsx';
+import { Amount } from '../../../shared/ui/Amount.tsx';
 import { ScoreRing } from '../../../shared/ui/ScoreRing.tsx';
 
 /** How risky this account looks over time, which rules it trips and who it trades with. Loaded lazily with the charts. */
@@ -59,7 +60,10 @@ export default function AccountRiskProfile({ account }: { account: Account }) {
           label="На проверку или в отказ" value={`${Math.round(summary.flaggedShare * 100)} %`} hint="доля операций счёта"
           tone={summary.flaggedShare >= 0.3 ? 'decline' : summary.flaggedShare > 0 ? 'review' : 'approve'} icon="shield"
         />
-        <StatTile label="Оборот без отказов" value={formatMoney(summary.turnover, account.currency)} hint="одобренные и ждущие" tone="approve" icon="coin" />
+        <StatTile
+          label="Оборот без отказов" value={<Amount amount={summary.turnover} currency={account.currency} />}
+          hint={`${formatMoney(summary.turnover, account.currency)} · одобренные и ждущие`} tone="approve" icon="coin"
+        />
       </StatTiles>
       <RiskTimeline points={points} policy={policy.data} />
       <div className="profile__pair">

@@ -63,3 +63,25 @@ export function subtractAmounts(a: string, b: string): string {
   const text = (diff < 0n ? -diff : diff).toString().padStart(3, '0');
   return `${sign}${text.slice(0, -2)}.${text.slice(-2)}`;
 }
+
+export interface CompactMoney { value: string; unit: string; full: string }
+
+/**
+ * A big sum for a tile: "4346204.00" → { value: "4,35", unit: "млн ₸", full: "4 346 204 ₸" }.
+ * Below 100 000 the sum is shown whole; above, in thousands, millions or billions,
+ * with fewer decimals the larger the number. The exact sum stays in `full`.
+ */
+export function compactMoney(amount: string, currency?: string): CompactMoney {
+  const full = formatMoney(amount, currency);
+  const n = Number(amount);
+  const symbol = currency ? currencySymbol(currency) : '';
+  if (!Number.isFinite(n) || Math.abs(n) < 100_000) {
+    return { value: formatMoney(amount), unit: symbol, full };
+  }
+  const steps: [number, string][] = [[1e9, 'млрд'], [1e6, 'млн'], [1e3, 'тыс.']];
+  const [size, word] = steps.find(([limit]) => Math.abs(n) >= limit)!;
+  const scaled = n / size;
+  const digits = Math.abs(scaled) < 10 ? 2 : Math.abs(scaled) < 100 ? 1 : 0;
+  const value = scaled.toLocaleString('ru-RU', { maximumFractionDigits: word === 'тыс.' ? 0 : digits });
+  return { value, unit: symbol ? `${word}${NBSP}${symbol}` : word, full };
+}

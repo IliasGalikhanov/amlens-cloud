@@ -36,3 +36,14 @@ test('subtracts into a signed decimal string', () => {
   assert.equal(subtractAmounts('1', '1'), '0.00');
   assert.equal(formatMoney('-23500.00', 'KZT'), `-23${space}500${nbsp}₸`);
 });
+
+test('big sums shorten to thousands, millions and billions; the exact sum is kept', async () => {
+  const { compactMoney } = await import('./money.ts');
+  const nb = (s) => s.replace(/[  ]/g, ' ');
+  const c = (a) => { const r = compactMoney(a, 'KZT'); return [nb(r.value), nb(r.unit), nb(r.full)]; };
+  assert.deepEqual(c('4346204.00'), ['4,35', 'млн ₸', '4 346 204 ₸']);
+  assert.deepEqual(c('99999.50'), ['99 999,50', '₸', '99 999,50 ₸']);
+  assert.deepEqual(c('150083.00'), ['150', 'тыс. ₸', '150 083 ₸']);
+  assert.deepEqual(c('35400000.00'), ['35,4', 'млн ₸', '35 400 000 ₸']);
+  assert.deepEqual(c('1200000000.00'), ['1,2', 'млрд ₸', '1 200 000 000 ₸']);
+});

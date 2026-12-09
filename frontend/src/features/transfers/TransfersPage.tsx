@@ -4,6 +4,7 @@ import { EmptyState, ErrorNotice, Loading } from '../../shared/ui/Notice.tsx';
 import { formatMoney, sumAmounts } from '../../shared/lib/money.ts';
 import { PageHeader } from '../../shared/ui/PageHeader.tsx';
 import { StatTile, StatTiles } from '../../shared/ui/StatTile.tsx';
+import { Amount } from '../../shared/ui/Amount.tsx';
 import { useRules } from '../rules/queries.ts';
 import { loopsCount } from './loopNames.ts';
 import { SelectionPanel } from './SelectionPanel.tsx';
@@ -68,6 +69,8 @@ export function TransfersPage() {
   const error = transfers.error ?? accounts.error;
   const focusName = focused ? accounts.data?.get(focused)?.holder_name ?? focused.slice(0, 8) : '';
 
+  const loopTotal = sumAmounts(full.groups.filter((g) => g.currency === 'KZT').map((g) => g.total));
+
   return (
     <>
       <PageHeader title="Схема переводов" subtitle={<>Круг — деньги вернулись к отправителю не больше чем за {maxLength} {plural(maxLength, ['шаг', 'шага', 'шагов'])}. Нажмите на человека, чтобы увидеть его окружение.</>} />
@@ -77,8 +80,8 @@ export function TransfersPage() {
         <StatTile label="Групп" value={full.groups.length} hint="круги с общими участниками" tone="dots" icon="loop" />
         <StatTile label="Кругов" value={full.rings.length} hint={`деньги вернулись за ${maxLength} ${plural(maxLength, ['шаг', 'шага', 'шагов'])} или меньше`} tone={full.rings.length ? 'review' : 'approve'} icon="transfer" />
         <StatTile
-          label="Прошло по кругам" value={formatMoney(sumAmounts(full.groups.filter((g) => g.currency === 'KZT').map((g) => g.total)), 'KZT')}
-          hint="сумма переводов внутри групп" tone={full.groups.length ? 'decline' : 'approve'} icon="coin"
+          label="Прошло по кругам" value={<Amount amount={loopTotal} currency="KZT" />}
+          hint={`${formatMoney(loopTotal, 'KZT')} · переводы внутри групп`} tone={full.groups.length ? 'decline' : 'approve'} icon="coin"
         />
       </StatTiles>
 

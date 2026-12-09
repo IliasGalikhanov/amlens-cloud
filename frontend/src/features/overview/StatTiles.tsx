@@ -2,6 +2,8 @@ import { Link } from 'react-router';
 import { Area, AreaChart, ResponsiveContainer } from 'recharts';
 import { plural } from '../../shared/lib/format.ts';
 import { useCountUp } from '../../shared/lib/useCountUp.ts';
+import { formatMoney } from '../../shared/lib/money.ts';
+import { Amount } from '../../shared/ui/Amount.tsx';
 import { chartColors } from '../../shared/ui/charts/chartTheme.ts';
 import type { Bucket, Kpis, Metric, Range } from './stats.ts';
 
@@ -26,12 +28,6 @@ function Count({ value, format = (n: number) => Math.round(n).toLocaleString('ru
   const shown = useCountUp(value);
   return <>{format(shown)}</>;
 }
-
-const tenge = (n: number) => {
-  if (n >= 1e6) return `${(n / 1e6).toLocaleString('ru-RU', { maximumFractionDigits: 1 })} млн ₸`;
-  if (n >= 1e3) return `${Math.round(n / 1e3).toLocaleString('ru-RU')} тыс. ₸`;
-  return `${Math.round(n).toLocaleString('ru-RU')} ₸`;
-};
 
 function waitedText(minutes: number | null) {
   if (minutes === null) return 'очередь пуста';
@@ -120,8 +116,8 @@ export function StatTiles({ kpis, range, buckets, metric, onMetric }: {
 
       <article className="tile">
         <h2 className="tile__label">Сумма под риском</h2>
-        <p className="tile__value"><Count value={Number(kpis.atRisk)} format={tenge} /></p>
-        <span className="tile__delta">операции на проверке и отклонённые, в тенге</span>
+        <p className="tile__value"><Amount amount={kpis.atRisk} currency="KZT" /></p>
+        <span className="tile__delta">{formatMoney(kpis.atRisk, 'KZT')} · на проверке и отклонённые</span>
       </article>
     </section>
   );
