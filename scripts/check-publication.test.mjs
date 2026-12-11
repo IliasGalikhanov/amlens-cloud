@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -53,4 +53,16 @@ test('the actual ignore rules exclude archive copies, inputs, outputs and env', 
   }
   const example = spawnSync('git', ['check-ignore', '--no-index', '.env.example'], { cwd: dir, encoding: 'utf8' });
   assert.equal(example.status, 1);
+});
+test('tracked SQL migrations are allowed, other tracked SQL files stay blocked', (t) => {
+  const dir = fixture(t); git(dir, 'init', '-q');
+  mkdirSync(join(dir, 'service', 'migrations'), { recursive: true });
+  const add = (name, body) => { writeFileSync(join(dir, name), body); git(dir, 'add', '-f', name); };
+  add('service/migrations/0001_create_accounts.sql', 'CREATE TABLE accounts (id uuid);\n');
+  assert.equal(scan(dir).status, 0);
+  add('service/migrations/dump.sql', 'COPY accounts FROM stdin;\n');
+  assert.equal(scan(dir).status, 1);
+  git(dir, 'rm', '-q', '-f', 'service/migrations/dump.sql');
+  add('0001_backup.sql', 'COPY accounts FROM stdin;\n');
+  assert.equal(scan(dir).status, 1);
 });
