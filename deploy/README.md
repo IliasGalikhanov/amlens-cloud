@@ -6,7 +6,8 @@ cloud infrastructure in `terraform/` (role 1).
 
 ```
 deploy/
-  docker/        Dockerfile for the 3 Go services, local compose smoke stack
+  docker/        Dockerfile for the 3 Go services, local compose stack, smoke test
+  Caddyfile      console web server (frontend/Dockerfile), same API routing as the Ingress
   k8s/           Kubernetes manifests (kustomize): Deployments, Services, HPA, PDB, Ingress
   monitoring/    Terraform: Monitoring dashboard, Cloud Logging group; alert specs; Fluent Bit
   load/          k6 load and failover tests, demo scripts, DEMO.md runbook
@@ -41,12 +42,20 @@ docker build -f deploy/docker/Dockerfile --build-arg SERVICE=transactions \
   build: it sends only `backend/` and keeps the SQL migrations (the root file
   drops `**/*.sql`).
 
-Local smoke test of all three images with PostgreSQL:
+Local stack: the three images, PostgreSQL and the console:
 
 ```sh
 docker compose -f deploy/docker/compose.yaml up --build -d
 curl localhost:8081/readyz   # accounts; 8082 transactions, 8083 scoring
+# console: http://localhost:8080, admin@bank.kz / change-me-please (dev only)
+node deploy/docker/smoke.mjs # automated: build, start, check, remove
 ```
+
+The console image (`frontend/Dockerfile`) serves the React build with Caddy.
+`deploy/Caddyfile` routes `/api/v1/*` by the same prefixes as the Ingress to
+`ACCOUNTS_UPSTREAM`, `TRANSACTIONS_UPSTREAM` and `SCORING_UPSTREAM`
+(default: the in-cluster Service names, port 8080), so the same image works
+in Kubernetes and in the local stack.
 
 ## Kubernetes
 
@@ -78,12 +87,13 @@ After that every push to `main` updates the images through CI.
 
 ## CI/CD
 
-`.github/workflows/deploy.yml` (the old `ci.yml` is left untouched):
+`.github/workflows/deploy.yml` is the only workflow (the AMLens monolith
+`ci.yml` was removed; its checks moved into stage 1):
 
 | Stage | When | What |
 |---|---|---|
-| 1. Test & Lint | every push and PR | `go vet`, `go test -race` (services and `receipt-ocr`), ZIP of `receipt-ocr` as an artifact, `terraform fmt -check` + `validate` for `terraform/environments/{dev,prod}` and `deploy/monitoring/terraform`, hadolint, kubeconform |
-| 2. Build & Push | push to `main` | 3 service images + `frontend` -> `cr.yandex/<registry-id>/<image>:${{ github.sha }}` (+ `latest`) |
+| 1. Test & Lint | every push and PR | `go vet`, `go test -race` (services and `receipt-ocr`), ZIP of `receipt-ocr` as an artifact, console `npm test` + build, publication check, `terraform fmt -check` + `validate` for `terraform/environments/{dev,prod}` and `deploy/monitoring/terraform`, hadolint (both Dockerfiles), kubeconform; job `smoke`: `deploy/docker/smoke.mjs` |
+| 2. Build & Push | push to `main`, after `test` and `smoke` | 3 service images + `frontend` -> `cr.yandex/<registry-id>/<image>:${{ github.sha }}` (+ `latest`) |
 | 3. Deploy | after stage 2 | `kubectl set image` for each Deployment, `kubectl rollout status`, automatic `rollout undo` on failure |
 
 Stages 2 and 3 start only when the variable `YC_REGISTRY_ID` exists, so
@@ -152,7 +162,7 @@ k6 load test with HPA: step-by-step in [load/DEMO.md](load/DEMO.md).
 |---|---|---|
 | W1 | Keep `backend/docs/contracts.md` in step: port 8080, `/healthz`, `/readyz`, `/metrics`, variable names | manifests and ConfigMap are built from it |
 | W2 | `receipt-ocr` function: `TRANSACTIONS_URL = https://<API domain>` (through the Ingress), the same `JWT_SECRET` as in `antifraud-secrets` | receipt results reach transactions-service |
-| W3 | After merging `feature/antifraud-backend`, the old `ci.yml` job `containers` (`scripts/smoke-compose.mjs`) and `compose*.yaml` still point to the deleted `backend/Dockerfile`; decide together: switch them to `deploy/docker/Dockerfile` or drop the old monolith checks | `main` stays green |
+| W3 | Done on the DevOps side: the monolith `ci.yml`, root `compose*.yaml` and `scripts/smoke-compose.mjs` were removed; checks moved to `deploy.yml`, local stack and smoke test are in `deploy/docker/`. This supersedes whiteRR's planned `fix/ci-backend-compose`; that branch is no longer needed for this item | `main` stays green |
 | W4 | If `sslmode=verify-full` is wanted: read the Yandex root CA from a mounted file (`sslrootcert=/etc/ssl/yandex/root.crt`); the manifests can mount it from a ConfigMap | the template uses `sslmode=require` |
 | W5 | Login for the load test: an admin account (bootstrap admin from the Secret) | k6 `ADMIN_EMAIL` / `ADMIN_PASSWORD` |
 
