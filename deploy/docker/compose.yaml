@@ -1,9 +1,13 @@
-# Local smoke test of the three service images with PostgreSQL.
+# Local stack: the three service images, PostgreSQL and the console.
 # Run from the repository root:
 #   docker compose -f deploy/docker/compose.yaml up --build -d
+#   open http://localhost:8080  # console; /api/v1/* is routed like the Ingress
 #   curl localhost:8081/readyz  # accounts
 #   curl localhost:8082/readyz  # transactions
 #   curl localhost:8083/readyz  # scoring
+# Sign in as admin@bank.kz / change-me-please. Host ports can be changed with
+# CONSOLE_PORT, ACCOUNTS_PORT, TRANSACTIONS_PORT and SCORING_PORT.
+# Automated check: node deploy/docker/smoke.mjs
 # Dev-only values below; real secrets live in the Kubernetes Secret.
 name: antifraud-local
 
@@ -45,7 +49,7 @@ services:
       BCRYPT_COST: "10"
       BOOTSTRAP_ADMIN_EMAIL: admin@bank.kz
       BOOTSTRAP_ADMIN_PASSWORD: change-me-please
-    ports: ["8081:8080"]
+    ports: ["127.0.0.1:${ACCOUNTS_PORT:-8081}:8080"]
 
   scoring:
     <<: *service
@@ -56,7 +60,7 @@ services:
     environment:
       <<: *common-env
       DATABASE_URL: postgres://postgres:dev@postgres:5432/antifraud?sslmode=disable
-    ports: ["8083:8080"]
+    ports: ["127.0.0.1:${SCORING_PORT:-8083}:8080"]
 
   transactions:
     <<: *service
@@ -75,4 +79,26 @@ services:
       S3_USE_SSL: "false"
       S3_ACCESS_KEY_ID: local-access-key
       S3_SECRET_ACCESS_KEY: local-secret-key
-    ports: ["8082:8080"]
+    ports: ["127.0.0.1:${TRANSACTIONS_PORT:-8082}:8080"]
+
+  # Console: the same Caddy image as in Kubernetes, pointed at the compose
+  # service names instead of the in-cluster ones.
+  frontend:
+    build:
+      context: ../..
+      dockerfile: frontend/Dockerfile
+    image: antifraud/frontend:local
+    environment:
+      ACCOUNTS_UPSTREAM: accounts:8080
+      TRANSACTIONS_UPSTREAM: transactions:8080
+      SCORING_UPSTREAM: scoring:8080
+    read_only: true
+    tmpfs:
+      - /data:uid=10001,gid=10001
+      - /config:uid=10001,gid=10001
+      - /tmp:uid=10001,gid=10001
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    restart: unless-stopped
+    depends_on: [accounts, transactions, scoring]
+    ports: ["127.0.0.1:${CONSOLE_PORT:-8080}:8080"]

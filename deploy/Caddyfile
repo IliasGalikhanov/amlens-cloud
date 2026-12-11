@@ -1,3 +1,10 @@
+# Console (frontend) web server.
+#
+# In Kubernetes the ALB Ingress sends /api/v1/* straight to the services, so
+# the proxy below is only a fallback there. Locally (deploy/docker/compose.yaml)
+# it is the single entry point, like the Ingress in the cloud.
+# Routing is the same as in deploy/k8s/ingress.yaml and backend/docs/contracts.md.
+# Upstreams default to the in-cluster Service names; override them with env.
 :8080 {
 	encode zstd gzip
 	header {
@@ -8,9 +15,27 @@
 	handle /healthz {
 		respond "ok" 200
 	}
-	handle /api/* {
-		reverse_proxy backend:8000
+
+	@accounts path /api/v1/auth /api/v1/auth/* /api/v1/users /api/v1/users/* /api/v1/accounts /api/v1/accounts/*
+	handle @accounts {
+		reverse_proxy {$ACCOUNTS_UPSTREAM:accounts-service:8080}
 	}
+
+	@transactions path /api/v1/transactions /api/v1/transactions/* /api/v1/receipts /api/v1/receipts/* /api/v1/stats /api/v1/stats/*
+	handle @transactions {
+		reverse_proxy {$TRANSACTIONS_UPSTREAM:transactions-service:8080}
+	}
+
+	@scoring path /api/v1/rules /api/v1/rules/* /api/v1/policy /api/v1/policy/* /api/v1/evaluations /api/v1/evaluations/*
+	handle @scoring {
+		reverse_proxy {$SCORING_UPSTREAM:scoring-service:8080}
+	}
+
+	# Unknown API paths must not fall through to index.html.
+	handle /api/* {
+		respond "not found" 404
+	}
+
 	handle {
 		root * /srv
 		try_files {path} /index.html

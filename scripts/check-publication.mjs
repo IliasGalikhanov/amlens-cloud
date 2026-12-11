@@ -11,11 +11,15 @@ const privateFile = /(?:^\.env(?:\..+)?$|\.(?:zip|7z|rar|tar|gz|parquet|arrow|fe
 const buildFile = /(?:\.(?:exe|test|pyc|tsbuildinfo|log)$|^coverage|^\.DS_Store$|^Thumbs\.db$)/;
 const ignoredPrivateDirectory = new RegExp(privateDirectories.source);
 const ignoredPrivateFile = new RegExp(privateFile.source);
+// Versioned schema migrations (migrations/0001_name.sql) are source code, not database dumps.
+const migrationFile = /^\d+_[\w-]+\.sql$/i;
 const normalize = (path) => path.split(sep).join('/');
 function sensitivePath(path) {
   const parts = path.split('/');
+  const name = parts.at(-1);
+  const allowed = name === '.env.example' || (parts.at(-2) === 'migrations' && migrationFile.test(name));
   return parts.slice(0, -1).some((part) => privateDirectories.test(part))
-    || (parts.at(-1) !== '.env.example' && privateFile.test(parts.at(-1)));
+    || (!allowed && privateFile.test(name));
 }
 let skipped = 0;
 function walk(dir) {
