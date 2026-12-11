@@ -1,163 +1,148 @@
-# AMLens — transfer network analysis
+# AMLens Cloud: FinTech anti-fraud on Yandex Cloud
 
-AMLens helps analysts explore financial transfer networks: import three Parquet files, inspect the entire network or a client's neighborhood, review heuristic roles, clusters and priorities, open client details, export CSV, and optionally ask an AI assistant. Analyses are saved and can be reopened from history.
+Topic 4 of the "Production-grade cloud infrastructure" project. Bank
+analysts see accounts and transfers, every transfer is scored by rules with
+an explanation, and a cash receipt attached to a purchase is read by Yandex
+Vision OCR and checked against the transaction.
 
-**Stack:** Go, React, TypeScript, Cytoscape, SQLite, Docker Compose and Caddy. Python is not required. The project grew out of a team prototype at HackAlem AI; the Go migration, global graph and standalone deployment work were developed after the hackathon.
+| Part | What it is |
+|---|---|
+| accounts-service | clients, accounts, limits, sign-in (JWT, roles) |
+| transactions-service | transfers, review decisions, receipt upload links and results, statistics |
+| scoring-service | risk rules, scores with explanations, rule backtest |
+| receipt-ocr | Cloud Function: new object in `raw-uploads` -> Vision OCR -> result to transactions-service |
+| AERO console | React analyst console served by Caddy |
 
-**Languages:** English (default), Russian and Kazakh. Choose a language in the header; the browser remembers your choice. Interface text, dates, number formatting, API explanations and CSV narrative fields follow that choice. Currency remains KZT. Documentation is maintained in English.
+Go 1.25, PostgreSQL (one schema per service), React 19 + TypeScript.
+In the cloud: Managed Kubernetes, Managed PostgreSQL (master + replica),
+Object Storage, Cloud Functions, Vision, ALB with a Certificate Manager
+certificate, Container Registry, Monitoring and Cloud Logging, all created
+with Terraform.
 
-Source code: [MIT](LICENSE), copyright AMLens contributors. Third-party notices are preserved separately.
-
-## Quick start with Docker
-
-Install Docker Engine with Compose v2, or Docker Desktop using Linux containers. Run from the repository root:
-
-```sh
-docker compose up --build -d --wait
+```
+ internet --HTTPS--> ALB Ingress --/api/v1/auth|users|accounts-------> accounts-service ----+
+                          |      --/api/v1/transactions|receipts|stats-> transactions-service -+--> Managed PostgreSQL
+                          |      --/api/v1/rules|policy|evaluations---> scoring-service ------+
+                          +------/ ----------------------------------> console (Caddy)
+ raw-uploads --trigger--> receipt-ocr --Vision OCR--> PUT /api/v1/receipts/{id}/result
 ```
 
-Open http://localhost:8080 and upload your three Parquet files using the schema below. The backend is reached through the website; its port is not published separately. The site binds to localhost by default.
+Details: [backend contracts](backend/docs/contracts.md) (ports, probes,
+variables, routing) and [cloud architecture](docs/cloud-architecture.md).
 
-### Demo without preparing data
+## Run locally with Docker
 
-```sh
-docker compose -f compose.demo.yaml up --build -d --wait
-```
-
-Open http://localhost:8081. On first startup, Go generates **fully synthetic** Parquet files and runs the actual analysis: 60 nodes, 81 edges and 162 transactions. The dataset includes disconnected components, chains, cycles, isolated nodes and long int64 identifiers. No original hackathon data is used. The server disables imports, analysis activation and AI; graph exploration, client details and CSV downloads remain available.
-
-The regular application and demo use separate Compose projects and volumes. Do not combine their Compose files. `VITE_API_MOCK` is a separate frontend development mode and is not used by this demo.
-
-Stop while keeping saved analyses:
+Requires Docker Engine with Compose v2, or Docker Desktop with Linux containers.
+From the repository root:
 
 ```sh
-docker compose down
-docker compose -f compose.demo.yaml down
+docker compose -f deploy/docker/compose.yaml up --build -d
 ```
 
-`down --volumes` deletes saved analyses. Ordinary restart/down preserves them.
+| URL | What |
+|---|---|
+| http://localhost:8080 | AERO console, sign in as `admin@bank.kz` / `change-me-please` |
+| http://localhost:8081/readyz | accounts-service (8082 transactions, 8083 scoring) |
+| http://localhost:8081/openapi.yaml | API description of a service |
 
-For AI in Docker, copy the root `.env.example` to `.env`, set `OPENAI_API_KEY` and `OPENAI_MODEL`, then run `docker compose up -d` again. Direct Go execution uses **backend/.env** and **--env-file .env** instead.
-
-[HTTPS deployment, updates and backups](docs/deployment.md) · [Architecture](docs/architecture.md) · [Verification and performance](docs/verification.md) · [Dependency notices](THIRD_PARTY_NOTICES.md)
-
-## Development without Docker
-
-Requirements: Go 1.25.5+ and Node.js 24.11–24.x.
-
-First terminal, starting from the repository root:
+The console routes `/api/v1/*` to the services exactly like the Ingress in
+the cloud. These credentials and `JWT_SECRET` are development-only values
+from the compose file; real ones live in the Kubernetes Secret. Receipt
+upload needs Object Storage, so it is not available locally. Ports can be
+changed with `CONSOLE_PORT`, `ACCOUNTS_PORT`, `TRANSACTIONS_PORT` and
+`SCORING_PORT`.
 
 ```sh
-cd backend
-go mod download
-go run ./cmd/amlens serve
+docker compose -f deploy/docker/compose.yaml logs -f transactions
+docker compose -f deploy/docker/compose.yaml down            # keep the database
+docker compose -f deploy/docker/compose.yaml down --volumes  # delete it
 ```
 
-Second terminal:
+Without Docker: service development is described in
+[backend/README.md](backend/README.md), console development (Vite plus
+`npm run backend`, which starts the real services with PostgreSQL and MinIO,
+so receipt upload works too) in [frontend/README.md](frontend/README.md).
 
-```sh
-cd frontend
-npm ci
-npm run dev
-```
+## Deploy to Yandex Cloud
 
-Open the Vite address, normally http://localhost:5173. The backend listens at http://127.0.0.1:8000; Vite proxies `/api`. Health endpoint: http://127.0.0.1:8000/api/health.
+Order of the first deployment; each step links to its full instructions.
 
-Upload your `nodes.parquet`, `edges.parquet` and `transactions.parquet`. The workspace is empty until an analysis is loaded. AI is optional; graph analysis and export work without it.
+1. **Infrastructure**: [terraform/README.md](terraform/README.md). State
+   bucket (`terraform/bootstrap`), then `terraform/environments/dev` or
+   `prod`: VPC, NAT, security groups, service accounts, Kubernetes,
+   Container Registry, PostgreSQL, buckets, receipt function and trigger.
+2. **Monitoring and logs**: [deploy/README.md](deploy/README.md#monitoring-and-logging).
+   Dashboard and log group from `deploy/monitoring/terraform`, Fluent Bit
+   for pod logs, two alert rules.
+3. **Kubernetes**: [deploy/README.md](deploy/README.md#kubernetes). Namespace,
+   Secret from `deploy/k8s/secret.example.yaml`, then
+   `kubectl apply -k deploy/k8s`.
+4. **CI/CD**: set the GitHub secrets and variables listed in
+   [deploy/README.md](deploy/README.md#cicd). After that every push to
+   `main` runs `.github/workflows/deploy.yml`:
 
-For a synthetic demo, run `go run ./cmd/amlens serve --demo` instead. To generate files you can import yourself, run `go run ./cmd/amlens demo --output-dir data-demo` from `backend`. Existing files are not replaced.
+| Stage | What |
+|---|---|
+| Test & Lint | Go vet and tests (services and function), console tests and build, publication check, Terraform fmt/validate, hadolint, kubeconform, container smoke test |
+| Build & Push | 4 images to `cr.yandex/<registry-id>/...:<commit SHA>` |
+| Deploy | Rolling Update (`maxUnavailable: 0`), `rollout status`, automatic `rollout undo` on failure |
 
-## Required input data
+Roll back by hand: `kubectl -n antifraud rollout undo deployment/<name>`.
 
-**data.zip**, **starter.zip**, renamed copies, extracted hackathon materials and results derived from those materials **are not included or required**. Do not add them to this repository. Use your own data that you are authorized to process.
+## Defense demo
 
-Provide three Apache Parquet files:
-
-| File | Column | Type | Meaning |
-|---|---|---|---|
-| nodes.parquet | gid | int64 | Unique pseudonymous node identifier |
-| | depth | signed int8/int16/int32/int64 | Traversal depth, 0–4 |
-| | is_seed | bool | true exactly when depth=0 |
-| edges.parquet | src, dst | int64 | Sender and recipient referencing nodes |
-| | sum_kzt | float64 | Finite non-negative total for the directed pair, KZT |
-| | n_tx | int64 | Positive transaction count for the pair |
-| | depth | signed int8 | Edge depth, 1–4 |
-| transactions.parquet | src, dst | int64 | A pair present in edges |
-| | date | Parquet DATE | Calendar date; physical INT32, days since 1970-01-01 |
-| | sum_kzt | float64 | Finite non-negative amount for an individual transaction, KZT |
-
-Required values cannot be null. Node `gid` values and directed `src`/`dst` pairs in edges must be unique. Duplicate individual transactions are allowed. Additional columns are ignored. Numeric strings and TIMESTAMP columns are not converted automatically. Arrow date64 written as standard Parquet DATE also uses physical INT32.
-
-Any reporting period is accepted: the former July 2026 and minimum 5,000 KZT restrictions were removed. Bank coverage, export filters and account balances are unknown. Edge amounts and `n_tx` are not reconciled against transactions automatically; prepare consistent tables yourself.
-
-### Empty templates
-
-From `backend`:
-
-```sh
-go run ./cmd/amlens template --output-dir data
-```
-
-This creates **three empty Parquet files with the required types**, without clients or transfers. Populate your own tables using a Parquet-capable tool. Existing files are not overwritten. The `data` directory and all `.parquet` files are excluded from Git.
-
-The [input schema reference](docs/input-schema.json) describes types and constraints only, without customer records. API inputs remain Parquet files.
-
-## CLI and build
-
-```sh
-cd backend
-go run ./cmd/amlens validate --data-dir data
-go run ./cmd/amlens analyze --data-dir data --output-dir out/result-1
-go build -o bin/amlens ./cmd/amlens
-```
-
-On Windows, use `bin/amlens.exe` for the executable. `analyze` creates a new directory containing `nodes_roles.csv`, `clusters.csv` and `top_nodes.csv`. It does not replace an existing results directory. Exit codes: 0 success, 1 data/runtime error, 2 invalid arguments. The CLI defaults to English; the website supports all three languages.
-
-## AI and secrets
-
-Create `backend/.env` from `backend/.env.example` and set `OPENAI_API_KEY` and `OPENAI_MODEL`. Choose a model available to your API project that supports the Responses API with Structured Outputs. Keys belong on the backend, never in frontend code or `VITE_*` variables.
-
-```sh
-cd backend
-go run ./cmd/amlens serve --env-file .env
-```
-
-The file is read only when explicitly specified, without executing commands. Existing environment variables take precedence. AI is disabled without configuration.
-
-AI receives the question, up to five selected nodes, five neighbors and ten nearby edges. Raw transactions and the full graph are not sent. The server validates references, but cannot guarantee every statement in the generated answer. The assistant is instructed to answer in the selected language. Changing language clears the displayed answer and cancels waiting; it does not send a new paid request. [OpenAI format documentation](https://developers.openai.com/api/docs/guides/structured-outputs).
-
-## Publication checks
-
-```sh
-node scripts/check-publication.mjs
-```
-
-The check looks for known key formats, non-empty example secrets and forbidden files among publication candidates. With Git, it checks tracked and non-ignored files, including staged content and a previously added `.env`. It does not print secret values.
-
-The root `.gitignore` excludes `.env`, keys, archives, Parquet, spreadsheets, databases, input data and results, including `data.zip` and `starter.zip`. It does not remove earlier commits or prevent `git add -f`. Revoke and replace any token that was previously published.
-
-This repository has its own history. See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution and commit conventions.
+- Failover (delete a pod, PostgreSQL master switch) and load test with HPA
+  2 -> 5 pods: [deploy/load/DEMO.md](deploy/load/DEMO.md)
+- Terraform plan and apply on dev: [docs/cloud-defense-runbook.md](docs/cloud-defense-runbook.md)
+- Log filtering by `ERROR`: [deploy/monitoring/logging/queries.md](deploy/monitoring/logging/queries.md)
 
 ## Checks and limitations
 
+The same checks run in CI on every push and pull request:
+
 ```sh
-cd backend
-go test ./...
-go vet ./...
-cd ../frontend
-npm test
-npm run build
-cd ..
+cd backend && go vet ./... && go test -race ./... && cd ..
+cd backend/functions/receipt-ocr && go vet ./... && go test ./... && cd ../../..
+cd frontend && npm ci && npm test && npm run build && cd ..
 node --test scripts/check-publication.test.mjs
 node scripts/check-publication.mjs
+node deploy/docker/smoke.mjs          # builds all images, needs Docker
 ```
 
-Tests generate synthetic Parquet in temporary directories and mock AI. They use neither hackathon data nor paid model calls.
+`smoke.mjs` starts the whole stack with PostgreSQL in a throwaway Compose
+project, checks readiness, sign-in and one request per service through the
+console, then removes its containers and volume.
 
-Run `node scripts/smoke-compose.mjs` for the complete container workflow. It creates temporary Compose projects, checks import, CSV, client details, history, restart recovery, backup/restore and demo isolation, then removes its own containers and volumes. Ports 18080/18081 must be free, or override them with `SMOKE_APP_PORT`/`SMOKE_DEMO_PORT`.
+`check-publication.mjs` looks for key formats, non-empty example secrets
+and forbidden files (archives, databases, data exports) among the files
+that would be published; numbered SQL migrations are allowed. It never
+prints secret values. `.env` files, keys and data are excluded by
+`.gitignore`; that does not remove anything committed earlier, so revoke a
+token that was ever pushed.
 
-The application supports one shared workspace and one API process. Authentication and user data isolation are not implemented. Keep the regular workspace local or behind a VPN; use the synthetic demo for a public portfolio. Snapshots and CSV are stored in SQLite, and the active analysis is restored on restart. History lists the latest 100 entries; old records are not deleted automatically. Temporary inputs are removed after processing.
+Known limitations of the deployment are listed in
+[deploy/README.md](deploy/README.md#known-limitations).
 
-Input limits: 25 MiB per file, 76 MiB per request, 100,000 nodes, 250,000 edges, 1,000,000 transactions and 256 MiB decoded data per file. These are admission limits, not a promise of smooth rendering at the maximum size on every device.
+## Documentation
 
-Roles and priorities are review heuristics, not probabilities of wrongdoing or findings of guilt. The Go Louvain implementation uses a fixed seed and stable ordering; cluster boundaries and numbers can differ from the former NetworkX implementation. See the [backend guide](backend/README.md) and [HTTP contract](backend/docs/data_contract.md).
+| Topic | Where |
+|---|---|
+| Backend services, contracts for operations | [backend/README.md](backend/README.md), [backend/docs/contracts.md](backend/docs/contracts.md) |
+| Receipt OCR function | [backend/functions/receipt-ocr/README.md](backend/functions/receipt-ocr/README.md) |
+| Console | [frontend/README.md](frontend/README.md) |
+| Terraform, network, IAM | [terraform/README.md](terraform/README.md), [docs/cloud-architecture.md](docs/cloud-architecture.md), [docs/iam-matrix.md](docs/iam-matrix.md) |
+| Containers, Kubernetes, CI/CD, observability | [deploy/README.md](deploy/README.md) |
+| FinOps and Budget Alert | [docs/finops.md](docs/finops.md), [docs/budget-alert.md](docs/budget-alert.md) |
+| AI usage declaration | [docs/ai-usage-declaration.md](docs/ai-usage-declaration.md) |
+
+## Team and areas
+
+| Role | Owner | Area |
+|---|---|---|
+| Cloud Architect & IaC Engineer | AlmasOlz | `terraform/`, cloud resources, FinOps |
+| Backend & Serverless Developer | whiteRR | `backend/` (services and function), `frontend/` app code, API contracts |
+| DevOps & SRE Engineer | IliasGalikhanov | Dockerfiles and Compose, `deploy/`, `.github/workflows/`, load tests, this README |
+
+Changes in another member's area go through its owner, see
+[CONTRIBUTING.md](CONTRIBUTING.md). Source code is under the [MIT license](LICENSE);
+third-party notices are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
