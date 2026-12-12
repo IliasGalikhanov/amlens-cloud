@@ -161,7 +161,7 @@ resource "yandex_vpc_security_group" "db" {
 }
 
 locals {
-  workload_rules = merge({
+  workload_rules = {
     edge_to_workers = {
       group = "workers", direction = "ingress", protocol = "TCP", port = var.ingress_node_port
       cidrs = local.edge_cidrs
@@ -196,12 +196,7 @@ locals {
       group = "db", direction = "egress", protocol = "UDP", port = 53
       cidrs = local.resolver_ips
     }
-    }, var.enable_receipts ? {
-    db_from_functions = {
-      group = "db", direction = "ingress", protocol = "TCP", port = var.db_port
-      cidrs = ["198.19.0.0/16"]
-    }
-  } : {})
+  }
 
   workload_groups = {
     workers = yandex_vpc_security_group.workers.id

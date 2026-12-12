@@ -43,7 +43,6 @@ module "vpc" {
   edge_client_cidrs   = var.edge == null ? [] : var.edge.client_cidrs
   worker_https_cidrs  = var.worker_https_cidrs
   db_port             = local.database_port
-  enable_receipts     = local.enable_receipts
 
   depends_on = [terraform_data.placement]
 }

@@ -14,7 +14,6 @@ variables {
   ingress_node_port   = 30808
   edge_client_cidrs   = ["203.0.113.64/28"]
   db_port             = 6432
-  enable_receipts     = false
   worker_https_cidrs  = ["0.0.0.0/0"]
 }
 
