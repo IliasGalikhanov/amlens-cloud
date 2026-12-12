@@ -11,6 +11,7 @@ flowchart LR
   raw[(Raw uploads)]
   output[(Processed data)]
   trigger[Object-created trigger]
+  dlq[(Receipt dead-letter queue)]
   vision[Vision OCR]
   signer[Authorized signed URL broker]
   fn[Receipt Cloud Function]
@@ -59,10 +60,11 @@ flowchart LR
   signer -.->|Short-lived PUT URL| user
   user -->|Signed PUT stays authorized| raw
   raw --> trigger --> fn
+  trigger -->|Retries exhausted| dlq
   raw -->|Read| fn
   fn -->|Write| output
-  fn -->|If enabled| vision
-  fn -->|VPC service subnet TCP 6432| da & dd
+  fn --> vision
+  fn -->|HTTPS receipt result| alba & albd
   operator -.->|Terraform S3 state read and write| state
 ```
 
@@ -76,8 +78,8 @@ The diagram shows prod with optional edge and receipt components enabled. In the
 | ALB to workloads | From edge subnet CIDRs to the one ingress NodePort, default 30808. Target probes use the same port and `/api/health`. Gwin supplies private worker targets. |
 | Admin and CI to Kubernetes | Internal master endpoint only. API ingress on 443/6443 from configured trusted routed CIDRs. Cloud IAM is paired with Kubernetes namespace RBAC. |
 | Workers to PostgreSQL | Worker group to DB group on TCP 6432. The database host and node interfaces have no public IP. |
-| Functions to PostgreSQL | TCP 6432 from the platform-assigned Functions network range `198.19.0.0/16` when receipt integration is enabled. The service has no customer-attached function security group. Any other function using this VPC would share the source range, so restrict VPC attachment at IAM level and require a scoped database credential and verified TLS. |
-| Private egress | Workers use managed NAT for HTTPS. Restrict `worker_https_cidrs` further if approved destination ranges are stable. Explicit VPC resolver and node identity rules support system traffic. DB hosts have only explicit client ingress, self group replication and DNS. The function uses provider-managed internet connectivity for Vision/Storage. |
+| Functions to transactions API | The receipt function calls the public HTTPS ingress with a service JWT. The ingress routes `/api/v1/receipts` to transactions-service and must admit the function's egress. |
+| Private egress | Workload subnets route HTTPS through the shared NAT gateway. Restrict `worker_https_cidrs` further if approved destination ranges are stable. Explicit VPC resolver and node identity rules support system traffic. DB hosts have only explicit client ingress, self group replication and DNS. Cloud Functions uses platform-managed internet connectivity for the transactions API, Vision and Object Storage. |
 | Internal traffic | Master/worker system traffic and Calico Pod/Service traffic require dedicated platform rules. Deploy workload-level default-deny policies with explicit Caddy-to-Go, API-to-database and DNS allowances, and block pod access to node metadata. |
 | Signed-object data | Direct upload uses a time-limited trusted Object Storage request. Private bucket authorization and KMS remain in force. The ALB is the application's single internet entry point. Object Storage accepts signed uploads through its own service endpoint. |
 

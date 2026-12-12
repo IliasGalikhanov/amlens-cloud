@@ -161,7 +161,7 @@ k6 load test with HPA: step-by-step in [load/DEMO.md](load/DEMO.md).
 | # | Need | Why |
 |---|---|---|
 | W1 | Keep `backend/docs/contracts.md` in step: port 8080, `/healthz`, `/readyz`, `/metrics`, variable names | manifests and ConfigMap are built from it |
-| W2 | `receipt-ocr` function: `TRANSACTIONS_URL = https://<API domain>` (through the Ingress), the same `JWT_SECRET` as in `antifraud-secrets` | receipt results reach transactions-service |
+| W2 | [Receipt function settings](../terraform/modules/receipts/README.md) with the HTTPS API origin, matching JWT issuer, the Lockbox entry and version used for `antifraud-secrets`, and the dead-letter queue ARN | receipt results reach transactions-service |
 | W3 | Done on the DevOps side: the monolith `ci.yml`, root `compose*.yaml` and `scripts/smoke-compose.mjs` were removed; checks moved to `deploy.yml`, local stack and smoke test are in `deploy/docker/`. This supersedes whiteRR's planned `fix/ci-backend-compose`; that branch is no longer needed for this item | `main` stays green |
 | W4 | If `sslmode=verify-full` is wanted: read the Yandex root CA from a mounted file (`sslrootcert=/etc/ssl/yandex/root.crt`); the manifests can mount it from a ConfigMap | the template uses `sslmode=require` |
 | W5 | Login for the load test: an admin account (bootstrap admin from the Secret) | k6 `ADMIN_EMAIL` / `ADMIN_PASSWORD` |
