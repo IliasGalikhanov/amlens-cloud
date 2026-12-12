@@ -53,8 +53,8 @@ transaction is lost.
 
 | Terminal | Command |
 |---|---|
-| 1 | `k6 run deploy/load/load-test.js` (0 -> 60 virtual users, 8 min) |
-| 2 | `deploy/load/demo-hpa.sh` (HPA and pods every 10 s) |
+| 1 | `k6 run --out csv=k6.csv --summary-export=k6-summary.json deploy/load/load-test.js` (0 -> 60 virtual users, 8 min) |
+| 2 | `deploy/load/demo-hpa.sh` (HPA and pods every 10 s, also written to `hpa-<date>-<time>.csv`) |
 | Browser | dashboard: RPS, pod CPU vs 60 %, node CPU |
 
 What to show:
@@ -67,6 +67,11 @@ What to show:
 4. k6 summary: `http_req_failed < 1 %`, `p(95)` of `create_transaction`
    under 1 s (thresholds are green).
 5. After the test HPA scales down slowly (2 min stabilization) back to 2.
+
+For the report: `hpa-*.csv` gives replicas before/after and CPU against
+the 60 % target over time; `k6.csv` (metric `http_reqs`, grouped by second)
+gives the load graph, `k6-summary.json` the final p95 and error rate. The
+CSV files are ignored by Git; attach graphs, not the raw files.
 
 Tuning: `-e PEAK_VUS=100` for more load, `-e THINK_TIME=0` for maximum RPS.
 Measured locally (docker compose, 1 replica each): 20 VUs gave ~190 RPS,
