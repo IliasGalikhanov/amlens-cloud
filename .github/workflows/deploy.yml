@@ -61,7 +61,14 @@ jobs:
         if: hashFiles('backend/functions/receipt-ocr/go.mod') != ''
         working-directory: backend/functions/receipt-ocr
         run: |
-          zip -qr "$RUNNER_TEMP/receipt-ocr-${GITHUB_SHA}.zip" . -x '*_test.go' 'README.md'
+          package_dir="$(mktemp -d "$RUNNER_TEMP/receipt-ocr-package.XXXXXX")"
+          cp -R . "$package_dir"
+          (
+            cd "$package_dir"
+            # Cloud Functions builds the plugin with the selected runtime's Go version.
+            go mod edit -go=none
+            zip -qr "$RUNNER_TEMP/receipt-ocr-${GITHUB_SHA}.zip" . -x '*_test.go' 'README.md'
+          )
           sha256sum "$RUNNER_TEMP/receipt-ocr-${GITHUB_SHA}.zip"
 
       - uses: actions/upload-artifact@v4

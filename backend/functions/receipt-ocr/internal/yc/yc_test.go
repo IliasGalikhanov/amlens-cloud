@@ -39,7 +39,7 @@ func TestMetadataTokenIsCached(t *testing.T) {
 func TestStorageUsesIAMTokenAndLimitsSize(t *testing.T) {
 	var putBody string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("X-YaCloud-SubjectToken") != "tok" {
+		if r.Header.Get("Authorization") != "Bearer tok" {
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}
