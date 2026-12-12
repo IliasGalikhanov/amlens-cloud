@@ -1,14 +1,16 @@
 locals {
   keys = var.settings.environment_names
-  environment = merge(var.settings.extra_environment, {
-    (local.keys.raw_bucket)       = var.bucket_names["raw"]
-    (local.keys.processed_bucket) = var.bucket_names["processed"]
-    (local.keys.pg_host)          = var.pg_host
-    (local.keys.pg_port)          = tostring(var.pg_port)
-    (local.keys.pg_database)      = var.pg_database
-    (local.keys.pg_user)          = var.settings.pg_user
-    (local.keys.pg_sslmode)       = "verify-full"
-  }, var.settings.use_vision ? { (local.keys.vision_folder) = var.folder_id } : {})
+  extra_environment = merge({ JWT_ISSUER = "antifraud" }, var.settings.extra_environment, {
+    FOLDER_ID = var.folder_id
+  })
+  environment = merge(local.extra_environment, {
+    PROCESSED_BUCKET         = var.bucket_names["processed"]
+    (local.keys.pg_host)     = var.pg_host
+    (local.keys.pg_port)     = tostring(var.pg_port)
+    (local.keys.pg_database) = var.pg_database
+    (local.keys.pg_user)     = var.settings.pg_user
+    (local.keys.pg_sslmode)  = "verify-full"
+  })
 
   package_hash = var.settings.zip_path == null ? var.settings.object_package.sha256 : filesha256(var.settings.zip_path)
 }

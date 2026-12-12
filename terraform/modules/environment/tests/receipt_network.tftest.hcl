@@ -55,7 +55,8 @@ variables {
       key    = "offline/immutable.zip"
       sha256 = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
     }
-    pg_user = "receipt_runtime"
+    extra_environment = { TRANSACTIONS_URL = "https://transactions.example.test" }
+    pg_user           = "receipt_runtime"
     pg_password_secret = {
       id         = "e6q12345678901234567"
       version_id = "e6q22345678901234567"
