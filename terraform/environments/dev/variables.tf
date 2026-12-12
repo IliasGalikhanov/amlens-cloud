@@ -148,8 +148,6 @@ variable "receipts" {
       key    = string
       sha256 = string
     }))
-    prefix            = optional(string, "receipts/")
-    suffix            = optional(string)
     attach_to_vpc     = optional(bool, false)
     extra_environment = optional(map(string), {})
     jwt_secret = object({

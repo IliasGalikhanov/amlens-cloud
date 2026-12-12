@@ -20,8 +20,6 @@ variable "settings" {
       key    = string
       sha256 = string
     }))
-    prefix            = optional(string, "receipts/")
-    suffix            = optional(string)
     extra_environment = optional(map(string), {})
     jwt_secret = object({
       id         = string
@@ -62,11 +60,10 @@ variable "settings" {
       (var.settings.zip_path == null ? can(regex("^[a-fA-F0-9]{64}$", var.settings.object_package.sha256)) : can(filesha256(var.settings.zip_path))) &&
       length(trimspace(var.settings.runtime)) > 0 &&
       length(trimspace(var.settings.entrypoint)) > 0 &&
-      length(trimspace(var.settings.prefix)) > 0 &&
       var.settings.timeout_seconds >= 1 &&
       var.settings.memory_mb >= 128 &&
       var.settings.memory_mb % 128 == 0
     )
-    error_message = "Supply one valid ZIP or a versioned object with SHA-256, the function runtime and entry point, and a receipt prefix."
+    error_message = "Supply one valid ZIP or a versioned object with SHA-256, a function runtime and entry point, and valid memory and timeout settings."
   }
 }

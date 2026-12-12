@@ -97,8 +97,9 @@ resource "yandex_function_trigger" "object_created" {
     batch_cutoff = "1"
     batch_size   = "1"
     create       = true
-    prefix       = var.settings.prefix
-    suffix       = var.settings.suffix
+    update       = false
+    delete       = false
+    prefix       = "receipts/"
   }
 
   depends_on = [yandex_resourcemanager_folder_iam_member.trigger_invoke]
