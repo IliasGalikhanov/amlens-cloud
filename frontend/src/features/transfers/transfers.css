@@ -2,7 +2,9 @@
 .transfers__only { margin-top: 0; min-height: 36px; }
 .transfers__note { margin-bottom: var(--space-3); font-size: var(--text-sm); color: var(--review-ink); }
 
-.transfers { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: var(--gap); align-items: start; }
+/* The canvas on top at full width; the groups and the details of what is picked under it */
+.transfers { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
+.transfers__details { scroll-margin-top: 88px; }
 .transfers__stage {
   position: relative; background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card); overflow: hidden;
 }
@@ -22,7 +24,7 @@
 .legend__node--ring { border-color: var(--accent); background: var(--accent-wash); }
 .legend__node--inactive { border-style: dashed; border-color: var(--ink-3); }
 
-.transfers__side { position: sticky; top: var(--space-5); max-height: calc(100vh - 2 * var(--space-5)); overflow-y: auto; }
+.transfers__side { position: static; }
 .side { display: grid; gap: var(--space-4); }
 .transfers__back { justify-self: start; padding: 0; min-height: auto; }
 .side__number { font-size: var(--text-xs); color: var(--ink-3); margin-top: 2px; }
@@ -47,10 +49,6 @@
 .ring-card__title { font-weight: 600; }
 .ring-card__names { color: var(--ink-2); }
 
-@media (max-width: 1000px) {
-  .transfers { grid-template-columns: 1fr; }
-  .transfers__side { position: static; max-height: none; }
-}
 
 .legend__line--loop { height: 3px; background: var(--accent); }
 .side__rings-of { font-size: var(--text-sm); color: var(--ink-2); }
@@ -102,15 +100,17 @@
  * shows in the colour of the little loop on the left and in one small word, not
  * as a coloured edge.
  */
-.side__rings:has(.group-row) { gap: 0; }
+.side__rings:has(.group-row) {
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 0 var(--space-6);
+  clip-path: inset(1px 0 0 0); margin-top: -1px; /* hides the top hairline of the first row in every column */
+}
 .group-row {
   display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-3);
-  width: 100%; padding: var(--space-3) var(--space-2); margin: 0 calc(-1 * var(--space-2));
+  width: 100%; padding: var(--space-3) var(--space-2); margin: 0;
   border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent;
   font: inherit; font-size: var(--text-sm); color: var(--ink); text-align: left; cursor: pointer;
   transition: background var(--motion);
 }
-.side__rings li:first-child .group-row { border-top: 0; }
 .group-row:hover { background: var(--surface-sunk); border-radius: var(--radius); }
 .side__rings li:hover + li .group-row { border-top-color: transparent; }
 .group-row:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius); }

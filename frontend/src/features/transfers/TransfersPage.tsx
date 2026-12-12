@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { plural } from '../../shared/lib/format.ts';
 import { EmptyState, ErrorNotice, Loading } from '../../shared/ui/Notice.tsx';
 import { formatMoney, sumAmounts } from '../../shared/lib/money.ts';
@@ -34,6 +34,12 @@ export function TransfersPage() {
   const [period, setPeriod] = useState<Period>('week');
   const [onlyRings, setOnlyRings] = useState(false);
   const [selection, setSelection] = useState<Selection>(null);
+  // The details sit under the canvas: when something is picked and they are out of sight, bring them up.
+  const details = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = details.current?.getBoundingClientRect();
+    if (selection && box && box.top > window.innerHeight - 160) details.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [selection]);
   // The person the picture is built around; null shows everyone.
   const [focus, setFocus] = useState<string | null>(null);
   const [hops, setHops] = useState<1 | 2>(1);
@@ -146,11 +152,13 @@ export function TransfersPage() {
               {view.graph.groups.length} {plural(view.graph.groups.length, ['группа', 'группы', 'групп'])}, {loopsCount(view.graph.rings.length)}
             </p>
           </div>
-          <SelectionPanel
-            maxLength={maxLength} graph={full} transfers={shown} flowSteps={flowSteps[period]}
-            now={transfers.data ? Date.now() : 0} accounts={accounts.data} selection={selection}
-            onSelect={(next) => (next === null && focused ? showAll() : select(next))}
-          />
+          <div ref={details} className="transfers__details">
+            <SelectionPanel
+              maxLength={maxLength} graph={full} transfers={shown} flowSteps={flowSteps[period]}
+              now={transfers.data ? Date.now() : 0} accounts={accounts.data} selection={selection}
+              onSelect={(next) => (next === null && focused ? showAll() : select(next))}
+            />
+          </div>
         </div>
       )}
     </>
