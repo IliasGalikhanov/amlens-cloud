@@ -6,6 +6,7 @@ name      = "amlens-dev"
 zones = {
   ru-central1-a = { public_cidr = "10.20.0.0/24", private_cidr = "10.20.16.0/24" }
   ru-central1-d = { public_cidr = "10.20.1.0/24", private_cidr = "10.20.17.0/24" }
+  # Add a subnet pair for each additional zone required by Cloud Functions.
 }
 placement = {
   masters  = ["ru-central1-d"]
@@ -58,18 +59,19 @@ cors_origins = []
 #   dns_zone_id  = "replace-authoritative-cloud-dns-zone-id"
 # }
 #
-# Keep receipts unset until the agreed artifact, DB role/schema and Lockbox secret exist.
+# Keep receipts unset until the function package, HTTPS API, shared JWT secret and DLQ exist.
 # receipts = {
-#   runtime            = "replace-yandex-supported-runtime"
-#   entrypoint         = "replace-package-entrypoint"
-#   memory_mb          = 256
-#   timeout_seconds    = 30
-#   zip_path           = "replace-with-absolute-zip-path"
-#   pg_user            = "replace-receipt-runtime-db-user"
-#   pg_password_secret = {
+#   runtime               = "golang123"
+#   entrypoint            = "index.Handler"
+#   memory_mb             = 256
+#   timeout_seconds       = 60
+#   zip_path              = "replace-with-absolute-zip-path"
+#   transactions_url      = "https://dev.example.test"
+#   jwt_issuer            = "antifraud"
+#   dead_letter_queue_arn = "yrn:yc:ymq:ru-central1:replace-dev-folder-id:amlens-dev-receipt-dlq"
+#   jwt_secret = {
 #     id         = "replace-lockbox-secret-id"
 #     version_id = "replace-lockbox-version-id"
-#     key        = "replace-lockbox-entry-key"
+#     key        = "JWT_SECRET"
 #   }
-#   use_vision = true
 # }

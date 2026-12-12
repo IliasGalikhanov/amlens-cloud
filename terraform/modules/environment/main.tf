@@ -44,7 +44,6 @@ module "vpc" {
   edge_client_cidrs   = var.edge == null ? [] : var.edge.client_cidrs
   worker_https_cidrs  = var.worker_https_cidrs
   db_port             = local.database_port
-  enable_receipts     = local.enable_receipts
 
   depends_on = [terraform_data.placement]
 }
@@ -139,11 +138,11 @@ module "receipts" {
   function_service_account_id = module.iam.ids["receipts"]
   trigger_service_account_id  = module.iam.ids["trigger"]
   bucket_names                = module.storage.bucket_names
-  pg_host                     = module.db.hostname
-  pg_port                     = module.db.port
-  pg_database                 = module.db.database
   enable_execution_logs       = var.enable_legacy_service_logs
   settings                    = var.receipts
+
+  # Functions needs subnets in every supported zone and an IP-bearing VPC resource.
+  depends_on = [module.vpc, module.k8s]
 }
 
 resource "yandex_iam_workload_identity_oidc_federation" "gwin" {

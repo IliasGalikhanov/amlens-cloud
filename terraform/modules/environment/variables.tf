@@ -147,23 +147,14 @@ variable "receipts" {
       key    = string
       sha256 = string
     }))
-    prefix     = optional(string, "receipts/")
-    suffix     = optional(string)
-    use_vision = optional(bool, false)
-    pg_user    = string
-    environment_names = optional(object({
-      raw_bucket       = optional(string, "RAW_UPLOADS_BUCKET")
-      processed_bucket = optional(string, "PROCESSED_DATA_BUCKET")
-      pg_host          = optional(string, "PGHOST")
-      pg_port          = optional(string, "PGPORT")
-      pg_database      = optional(string, "PGDATABASE")
-      pg_user          = optional(string, "PGUSER")
-      pg_sslmode       = optional(string, "PGSSLMODE")
-      vision_folder    = optional(string, "VISION_FOLDER_ID")
-      pg_password      = optional(string, "PGPASSWORD")
-    }), {})
-    extra_environment = optional(map(string), {})
-    pg_password_secret = object({
+    prefix                = optional(string, "receipts/")
+    suffix                = optional(string)
+    use_vision            = optional(bool, true)
+    transactions_url      = string
+    jwt_issuer            = optional(string, "antifraud")
+    dead_letter_queue_arn = string
+    extra_environment     = optional(map(string), {})
+    jwt_secret = object({
       id         = string
       version_id = string
       key        = string

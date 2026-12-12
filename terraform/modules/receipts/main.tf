@@ -1,20 +1,16 @@
 locals {
-  keys = var.settings.environment_names
   environment = merge(var.settings.extra_environment, {
-    (local.keys.raw_bucket)       = var.bucket_names["raw"]
-    (local.keys.processed_bucket) = var.bucket_names["processed"]
-    (local.keys.pg_host)          = var.pg_host
-    (local.keys.pg_port)          = tostring(var.pg_port)
-    (local.keys.pg_database)      = var.pg_database
-    (local.keys.pg_user)          = var.settings.pg_user
-    (local.keys.pg_sslmode)       = "verify-full"
-  }, var.settings.use_vision ? { (local.keys.vision_folder) = var.folder_id } : {})
+    TRANSACTIONS_URL = var.settings.transactions_url
+    FOLDER_ID        = var.folder_id
+    JWT_ISSUER       = var.settings.jwt_issuer
+    PROCESSED_BUCKET = var.bucket_names["processed"]
+  })
 
   package_hash = var.settings.zip_path == null ? var.settings.object_package.sha256 : filesha256(var.settings.zip_path)
 }
 
-resource "yandex_lockbox_secret_iam_member" "password" {
-  secret_id = var.settings.pg_password_secret.id
+resource "yandex_lockbox_secret_iam_member" "jwt" {
+  secret_id = var.settings.jwt_secret.id
   role      = "lockbox.payloadViewer"
   member    = "serviceAccount:${var.function_service_account_id}"
 }
@@ -62,25 +58,24 @@ resource "yandex_function" "main" {
   }
 
   secrets {
-    id                   = var.settings.pg_password_secret.id
-    version_id           = var.settings.pg_password_secret.version_id
-    key                  = var.settings.pg_password_secret.key
-    environment_variable = local.keys.pg_password
+    id                   = var.settings.jwt_secret.id
+    version_id           = var.settings.jwt_secret.version_id
+    key                  = var.settings.jwt_secret.key
+    environment_variable = "JWT_SECRET"
   }
 
-  lifecycle {
-    precondition {
-      condition     = !contains(keys(local.environment), local.keys.pg_password)
-      error_message = "The PostgreSQL password environment variable must be supplied only through Lockbox."
-    }
-  }
-
-  depends_on = [yandex_lockbox_secret_iam_member.password]
+  depends_on = [yandex_lockbox_secret_iam_member.jwt]
 }
 
 resource "yandex_resourcemanager_folder_iam_member" "trigger_invoke" {
   folder_id = var.folder_id
   role      = "functions.functionInvoker"
+  member    = "serviceAccount:${var.trigger_service_account_id}"
+}
+
+resource "yandex_resourcemanager_folder_iam_member" "trigger_dlq" {
+  folder_id = var.folder_id
+  role      = "ymq.writer"
   member    = "serviceAccount:${var.trigger_service_account_id}"
 }
 
@@ -100,9 +95,23 @@ resource "yandex_function_trigger" "object_created" {
     batch_cutoff = "1"
     batch_size   = "1"
     create       = true
+    update       = false
+    delete       = false
     prefix       = var.settings.prefix
     suffix       = var.settings.suffix
   }
 
-  depends_on = [yandex_resourcemanager_folder_iam_member.trigger_invoke]
+  dlq {
+    queue_id           = var.settings.dead_letter_queue_arn
+    service_account_id = var.trigger_service_account_id
+  }
+
+  lifecycle {
+    precondition {
+      condition     = split(":", var.settings.dead_letter_queue_arn)[4] == var.folder_id
+      error_message = "Use a Yandex Message Queue in the function's folder for the receipt trigger dead-letter queue."
+    }
+  }
+
+  depends_on = [yandex_resourcemanager_folder_iam_member.trigger_invoke, yandex_resourcemanager_folder_iam_member.trigger_dlq]
 }
