@@ -18,8 +18,8 @@ variable "zones" {
   }))
 
   validation {
-    condition     = var.receipts == null || length(setsubtract(local.receipt_vpc_zones, toset(keys(var.zones)))) == 0
-    error_message = "Receipts require VPC subnets in every Russia-region availability zone. Missing: ${join(", ", sort(tolist(setsubtract(local.receipt_vpc_zones, toset(keys(var.zones))))))}."
+    condition     = var.receipts == null ? true : !var.receipts.attach_to_vpc || length(setsubtract(local.receipt_vpc_zones, toset(keys(var.zones)))) == 0
+    error_message = "VPC-attached receipts require subnets in every Russia-region availability zone. Missing: ${join(", ", sort(tolist(setsubtract(local.receipt_vpc_zones, toset(keys(var.zones))))))}."
   }
 }
 variable "placement" {
@@ -155,6 +155,7 @@ variable "receipts" {
     prefix            = optional(string, "receipts/")
     suffix            = optional(string)
     use_vision        = optional(bool, false)
+    attach_to_vpc     = optional(bool, false)
     extra_environment = optional(map(string), {})
     jwt_secret = object({
       id         = string

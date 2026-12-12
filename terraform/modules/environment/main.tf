@@ -131,18 +131,15 @@ module "receipts" {
   source = "../receipts"
   count  = local.enable_receipts ? 1 : 0
 
+  # The private Kubernetes master supplies the IP-bearing resource required for attachment.
   name                        = "${var.name}-receipts"
   folder_id                   = var.folder_id
-  network_id                  = module.vpc.network_id
+  network_id                  = var.receipts.attach_to_vpc ? module.k8s.network_id : null
   function_service_account_id = module.iam.ids["receipts"]
   trigger_service_account_id  = module.iam.ids["trigger"]
   bucket_names                = module.storage.bucket_names
   enable_execution_logs       = var.enable_legacy_service_logs
   settings                    = var.receipts
-
-  # Cloud Functions requires an IP-bearing VPC resource. Provision the private
-  # PostgreSQL cluster and its mandatory host before attaching the function.
-  depends_on = [module.db]
 }
 
 resource "yandex_iam_workload_identity_oidc_federation" "gwin" {

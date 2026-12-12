@@ -38,8 +38,11 @@ resource "yandex_function" "main" {
     logging      = var.enable_execution_logs
   }))
 
-  connectivity {
-    network_id = var.network_id
+  dynamic "connectivity" {
+    for_each = var.network_id[*]
+    content {
+      network_id = connectivity.value
+    }
   }
 
   log_options {

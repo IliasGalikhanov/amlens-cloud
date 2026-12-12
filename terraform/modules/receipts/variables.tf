@@ -1,6 +1,9 @@
 variable "name" { type = string }
 variable "folder_id" { type = string }
-variable "network_id" { type = string }
+variable "network_id" {
+  type    = string
+  default = null
+}
 variable "function_service_account_id" { type = string }
 variable "trigger_service_account_id" { type = string }
 variable "bucket_names" { type = map(string) }
