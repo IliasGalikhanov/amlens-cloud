@@ -20,11 +20,10 @@ variable "zones" {
 }
 variable "placement" {
   type = object({
-    masters   = set(string)
-    workers   = set(string)
-    database  = set(string)
-    alb       = set(string)
-    functions = optional(set(string), [])
+    masters  = set(string)
+    workers  = set(string)
+    database = set(string)
+    alb      = set(string)
   })
 }
 variable "trusted_admin_cidrs" {

@@ -84,6 +84,14 @@ resource "yandex_vpc_security_group" "cluster" {
   network_id = yandex_vpc_network.main.id
 
   ingress {
+    description       = "Managed Kubernetes network load balancer health checks"
+    protocol          = "TCP"
+    from_port         = 0
+    to_port           = 65535
+    predefined_target = "loadbalancer_healthchecks"
+  }
+
+  ingress {
     description       = "Managed control plane and node systems"
     protocol          = "ANY"
     predefined_target = "self_security_group"

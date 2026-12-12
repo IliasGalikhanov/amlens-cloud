@@ -2,6 +2,9 @@ locals {
   enable_receipts = var.receipts != null
   maintenance_day = var.production ? "sunday" : "wednesday"
   database_port   = 6432
+
+  # Russia region inventory reviewed on 2026-12-07. Functions requires every zone.
+  receipt_vpc_zones = toset(["ru-central1-a", "ru-central1-b", "ru-central1-d", "ru-central1-e", "ru-central1-f"])
 }
 
 resource "terraform_data" "placement" {
@@ -9,7 +12,7 @@ resource "terraform_data" "placement" {
     precondition {
       condition = length(setsubtract(setunion(
         var.placement.masters, var.placement.workers, var.placement.database,
-        var.placement.alb, var.placement.functions
+        var.placement.alb
       ), toset(keys(var.zones)))) == 0
       error_message = "Every selected service zone must have a public and private subnet."
     }
@@ -22,10 +25,6 @@ resource "terraform_data" "placement" {
         length(var.placement.database) >= 1 && length(var.placement.alb) >= 2
       )
       error_message = "Prod requires 3 master zones, at least 3 worker zones, 2 database zones and 2 ALB zones. Dev requires 1 master, at least 1 worker and database zone, and 2 ALB zones."
-    }
-    precondition {
-      condition     = !local.enable_receipts || length(var.placement.functions) >= 2
-      error_message = "When enabling Cloud Functions, list every zone required by Cloud Functions networking in placement.functions and provide subnets for all of them."
     }
   }
 }
@@ -144,6 +143,10 @@ module "receipts" {
   pg_database                 = module.db.database
   enable_execution_logs       = var.enable_legacy_service_logs
   settings                    = var.receipts
+
+  # Cloud Functions requires an IP-bearing VPC resource. Provision the private
+  # PostgreSQL cluster and its mandatory host before attaching the function.
+  depends_on = [module.db]
 }
 
 resource "yandex_iam_workload_identity_oidc_federation" "gwin" {

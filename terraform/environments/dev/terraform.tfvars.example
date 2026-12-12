@@ -6,13 +6,16 @@ name      = "amlens-dev"
 zones = {
   ru-central1-a = { public_cidr = "10.20.0.0/24", private_cidr = "10.20.16.0/24" }
   ru-central1-d = { public_cidr = "10.20.1.0/24", private_cidr = "10.20.17.0/24" }
+  # Add these subnet pairs only after confirming Cloud Functions and VPC availability for receipts.
+  # ru-central1-b = { public_cidr = "10.20.2.0/24", private_cidr = "10.20.18.0/24" }
+  # ru-central1-e = { public_cidr = "10.20.3.0/24", private_cidr = "10.20.19.0/24" }
+  # ru-central1-f = { public_cidr = "10.20.4.0/24", private_cidr = "10.20.20.0/24" }
 }
 placement = {
   masters  = ["ru-central1-d"]
   workers  = ["ru-central1-d"]
   database = ["ru-central1-d"]
   alb      = ["ru-central1-a", "ru-central1-d"]
-  # Set functions to all zones required for Cloud Functions VPC networking before enabling receipts.
 }
 
 trusted_admin_cidrs = [] # Set to actual VPN or privately routed runner CIDRs.

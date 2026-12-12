@@ -30,9 +30,9 @@ The detailed contracts are in [backend HTTP documentation](../backend/docs/data_
 
 | Pipeline input | Terraform output or contract |
 |---|---|
-| Cluster | `terraform output -json kubernetes` provides ID, name, private endpoint, node group IDs and connection command. From an approved routed runner use `yc managed-kubernetes cluster get-credentials --id <cluster-id> --internal`. |
+| Cluster | `terraform output -json kubernetes` provides ID, name, private endpoint, node group IDs and connection command. Run deploy jobs from an approved private executor. |
 | Images | `terraform output -json registry` provides registry ID/address. Build both images from the repo root and push to the environment registry with immutable tags or digests. |
-| CI | `terraform output -json accounts` provides `ci` and `gwin` service account IDs. Configure short-lived pipeline auth and namespace RBAC. Keep application deploy permissions separate from Terraform. |
+| CI | `terraform output -json accounts` provides `ci` and `gwin` service account IDs. The CI identity has `k8s.viewer` for cluster discovery and registry push rights. DevOps grants application access through namespace RBAC. |
 | ALB | `terraform output -json edge` provides ALB ID, domain, IP, Certificate Manager ID, target group ID and NodePort. Install Gwin in namespace `gwin` with Kubernetes service account `gwin` and workload identity. Configure only Service attachment to the Terraform target group. |
 | Frontend Service | `type: NodePort`, default `30808` to Caddy TCP 8080. Set `gwin.yandex.cloud/attach.targetGroup.id` to `edge.target_group_id` and `gwin.yandex.cloud/attach.targetGroup.dontUpdatePaths` to `name,description` so Terraform manages the group metadata. Keep default internal node IP targeting. Coordinate pod placement and readiness so eligible nodes have a ready Caddy pod. |
 | Backend Service | Private ClusterIP/DNS name `backend` exposing TCP 8000 in the frontend namespace. Caddy serves same-origin API. Use `/healthz` for Caddy and `/api/health` for Go. |
@@ -40,6 +40,26 @@ The detailed contracts are in [backend HTTP documentation](../backend/docs/data_
 | Functional verification | Check application boot, synthetic Parquet upload where authorized, client details, CSV, history after restart, demo read-only behavior and large request limits through ALB. Test /8-or-narrower configured CIDRs from authorized networks and denied access from a separate source. |
 
 [Gwin Service attachment](https://yandex.cloud/en/docs/application-load-balancer/tools/gwin/gwin-alb-attachment) · [Gwin installation and authentication](https://yandex.cloud/en/docs/application-load-balancer/tools/gwin/quickstart)
+
+### Private CI connectivity
+
+Use a self-hosted deploy runner on a private Compute Cloud VM in the same VPC as the Kubernetes master. Give the runner outbound connectivity to the CI system, the Yandex APIs and Container Registry as needed. If an external runner remains responsible for builds, it can publish the image digest and dispatch the deployment job to the in-VPC runner. For a corporate runner with approved VPN or Cloud Interconnect, use a private in-VPC execution host reached over that link. The highly available master's internal IP is documented as available within its own VPC. [Private cluster connection](https://yandex.cloud/en/docs/managed-kubernetes/operations/connect/) · [HA master networking](https://yandex.cloud/en/docs/managed-kubernetes/concepts/) · [Private Cloud Interconnect](https://yandex.cloud/en/docs/interconnect/concepts/priv-con)
+
+Set `trusted_admin_cidrs` to the deploy executor's fixed private `/32` or dedicated private runner subnet as seen by the master. The master's admin security group permits inbound TCP 443 and 6443 from those CIDRs. The executor's group needs corresponding outbound connectivity to the internal endpoint. Keep the master private. Use the environment CI account with short-lived credentials, folder-level `k8s.viewer` for cluster discovery, and a RoleBinding granting only the deploy verbs and resource types for the target namespace. [Kubernetes API security groups](https://yandex.cloud/en/docs/managed-kubernetes/operations/connect/security-groups) · [Cluster IAM](https://yandex.cloud/en/docs/managed-kubernetes/operations/kubernetes-cluster/kubernetes-cluster-access) · [Namespace-level IAM identities](https://yandex.cloud/en/docs/security/domains/kubernetes)
+
+On the chosen executor, using the CI identity and an isolated job kubeconfig, set `CLUSTER_ID` and `DEPLOY_NAMESPACE` and run:
+
+```sh
+yc managed-kubernetes cluster get-credentials --id "$CLUSTER_ID" --internal
+kubectl --request-timeout=10s get deployments -n "$DEPLOY_NAMESPACE" -o name
+kubectl --request-timeout=10s auth can-i patch deployments -n "$DEPLOY_NAMESPACE"
+```
+
+A successful deployment listing, even when empty, confirms the executor can reach and authenticate to the private API. Expect `yes` for the patch check when the job updates deployments. Give the infrastructure owner the selected executor and its private source CIDR so the matching security group rule can be reviewed.
+
+### Prepared CI connectivity request
+
+> DevOps & SRE, please confirm which executor will run the deploy job. We can use a self-hosted runner in the cluster VPC, keep builds on the external runner and dispatch deploys to that private runner, or use an in-VPC execution host reached over an approved corporate VPN or Cloud Interconnect. Please send the choice, the executor's private source CIDR as seen by the master, and the CI identity and namespace. We will use TCP 443 and 6443 from that CIDR, `k8s.viewer` for cluster discovery, and a namespace RoleBinding for the required deploy verbs. From the deploy executor, please run `yc managed-kubernetes cluster get-credentials --id "$CLUSTER_ID" --internal`, `kubectl --request-timeout=10s get deployments -n "$DEPLOY_NAMESPACE" -o name` and `kubectl --request-timeout=10s auth can-i patch deployments -n "$DEPLOY_NAMESPACE"`. Please share the exit status and the RBAC result with sensitive details redacted.
 
 ### Prepared DevOps & SRE message
 

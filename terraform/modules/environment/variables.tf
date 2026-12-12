@@ -11,18 +11,23 @@ variable "network_labels" {
   default = {}
 }
 variable "zones" {
+  nullable = false
   type = map(object({
     public_cidr  = string
     private_cidr = string
   }))
+
+  validation {
+    condition     = var.receipts == null || length(setsubtract(local.receipt_vpc_zones, toset(keys(var.zones)))) == 0
+    error_message = "Receipts require VPC subnets in every Russia-region availability zone. Missing: ${join(", ", sort(tolist(setsubtract(local.receipt_vpc_zones, toset(keys(var.zones))))))}."
+  }
 }
 variable "placement" {
   type = object({
-    masters   = set(string)
-    workers   = set(string)
-    database  = set(string)
-    alb       = set(string)
-    functions = optional(set(string), [])
+    masters  = set(string)
+    workers  = set(string)
+    database = set(string)
+    alb      = set(string)
   })
 }
 variable "trusted_admin_cidrs" {
