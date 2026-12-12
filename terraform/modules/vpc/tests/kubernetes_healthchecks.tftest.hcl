@@ -53,3 +53,15 @@ run "separate_kubernetes_and_alb_healthchecks" {
     error_message = "The ALB group must retain its separate, TCP 30080 health-check rule."
   }
 }
+
+run "postgresql_ingress_excludes_functions" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for rule in local.workload_rules :
+      try(rule.group != "db" || rule.direction != "ingress" || !contains(rule.cidrs, "198.19.0.0/16"), true)
+    ])
+    error_message = "The PostgreSQL security group must have no ingress from Cloud Functions."
+  }
+}

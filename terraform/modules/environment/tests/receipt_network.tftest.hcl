@@ -112,3 +112,16 @@ run "accept_all_required_zones" {
     error_message = "A full set of subnet zones must allow the dev receipt and edge plan."
   }
 }
+
+run "accept_two_zone_plan_with_public_callback" {
+  command = plan
+
+  variables {
+    receipts = merge(var.receipts, { attach_to_vpc = false })
+  }
+
+  assert {
+    condition     = output.receipt_pipeline != null && length(output.network.private_subnets) == 2
+    error_message = "A public callback must work without adding user VPC subnets to the dev baseline."
+  }
+}
