@@ -20,7 +20,6 @@ resources:
   - frontend/service.yaml
   - frontend/hpa.yaml
   - pdb.yaml
-  - ingress.yaml
 
 # PARAM (Almas): registry address = Terraform output registry_address
 # (cr.yandex/<registry-id>). CI overrides the tag with the commit SHA:

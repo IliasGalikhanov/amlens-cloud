@@ -39,7 +39,7 @@ flowchart LR
         dd[(Private PostgreSQL host)]
       end
     end
-    subgraph z3[Third supported zone in prod]
+    subgraph z3[Zone E in the prod example]
       p3[Public edge subnet]
       subgraph w3[Private workload subnet]
         m3[Kubernetes control plane member]
@@ -51,7 +51,7 @@ flowchart LR
   user -->|One ALB public IPv4 443| alba & albd
   tls --> alba & albd
   operator -->|Private Kubernetes API| ma & md & m3
-  alba & albd -->|TCP 30808 default| na & nd & n3
+  alba & albd -->|Caddy NodePort 30084| na & nd & n3
   na & nd & n3 -->|TCP 6432| da & dd
   da <-->|Managed replication| dd
   na & nd & n3 -->|HTTPS via private route| nat
@@ -64,24 +64,29 @@ flowchart LR
   raw -->|Read| fn
   fn -->|Write| output
   fn --> vision
-  fn -->|HTTPS receipt result| alba & albd
+  fn -->|HTTPS receipt result callback| alba & albd
   operator -.->|Terraform S3 state read and write| state
 ```
 
-The diagram shows prod with optional edge and receipt components enabled. In the supplied dev example, the control plane, worker and DB each have one member in zone D. Actual placement is configurable. Yandex requires subnets in every service-required zone for an attached function and at least one IP-bearing VPC resource. Confirm AZs per service and folder before provision, particularly any third Kubernetes zone. [Kubernetes availability](https://yandex.cloud/en/docs/managed-kubernetes/concepts/) · [Functions networking](https://yandex.cloud/en/docs/functions/concepts/networking) · [Yandex placement guidance](https://yandex.cloud/en/recommendations)
+The diagram shows the prod workload in zones A, D and E with optional edge and receipt components. Attaching the receipt function to the VPC also requires subnet pairs in zones B and F. The dev baseline uses subnet pairs in A and D, with its private master, two workers and PostgreSQL host in D. See the rollout notes for account availability and migration. [Prod rollout decision](../terraform/environments/prod/README.md) · [Yandex three-zone Kubernetes migration](https://yandex.cloud/en/docs/tutorials/container-infrastructure/migration-to-an-availability-zone)
 
 ## Network and trust boundaries
 
 | Flow | Control |
 |---|---|
-| Client to ALB | Configured IPv4 CIDRs on TCP 80/443. HTTP only redirects to HTTPS. Open ingress requires an explicit opt-in and approved workload. Port 30080 is reserved for Yandex-managed ALB health sources. |
-| ALB to workloads | From edge subnet CIDRs to the one ingress NodePort, default 30808. Target probes use the same port and `/api/health`. Gwin supplies private worker targets. |
-| Admin and CI to Kubernetes | Internal master endpoint only. API ingress on 443/6443 from configured trusted routed CIDRs. Cloud IAM is paired with Kubernetes namespace RBAC. |
+| Client to ALB | Configured IPv4 CIDRs on TCP 80/443. HTTP only redirects to HTTPS. Open ingress requires an explicit opt-in and approved workload. |
+| ALB infrastructure health | The ALB security group admits Yandex's managed health-check sources on TCP 30080. |
+| ALB to workloads | From edge subnet CIDRs to the Caddy NodePort, default 30084. Target probes use the same port and `/healthz`. Gwin supplies private worker targets. |
+| Kubernetes service health | The shared Kubernetes security group admits the `loadbalancer_healthchecks` source on TCP 0–65535 for Network Load Balancer health checks, as specified by Yandex for Kubernetes service traffic. |
+| Kubernetes master and worker health | The same system group is attached to the master and every worker group. It permits bidirectional master/worker traffic from and to its own members, and inbound ICMP node health probes from Yandex's documented private CIDRs. |
+| Admin and CI to Kubernetes | The master has a separate admin group that admits TCP 443 and 6443 from explicit private source CIDRs in `trusted_admin_cidrs`. CI uses a private deploy runner and a cluster-level IAM grant. [Runner handoff](cloud-coordination.md#private-ci-connectivity) |
 | Workers to PostgreSQL | Worker group to DB group on TCP 6432. The database host and node interfaces have no public IP. |
-| Functions to transactions API | The receipt function calls the public HTTPS ingress with a service JWT. The ingress routes `/api/v1/receipts` to transactions-service and must admit the function's egress. |
-| Private egress | Workload subnets route HTTPS through the shared NAT gateway. Restrict `worker_https_cidrs` further if approved destination ranges are stable. Explicit VPC resolver and node identity rules support system traffic. DB hosts have only explicit client ingress, self group replication and DNS. Cloud Functions uses platform-managed internet connectivity for the transactions API, Vision and Object Storage. |
+| Receipt function to transactions API | HTTPS to the approved public listener through managed Functions NAT, or to a private HTTPS listener from `198.19.0.0/16` with VPC attachment. Transactions-service authenticates the JWT and owns the database write. |
+| Private egress | Workers use managed NAT for HTTPS. Restrict `worker_https_cidrs` further if approved destination ranges are stable. Explicit VPC resolver and node identity rules support system traffic. DB hosts have only explicit client ingress, self group replication and DNS. The function uses provider-managed internet connectivity for Vision/Storage. |
 | Internal traffic | Master/worker system traffic and Calico Pod/Service traffic require dedicated platform rules. Deploy workload-level default-deny policies with explicit Caddy-to-Go, API-to-database and DNS allowances, and block pod access to node metadata. |
 | Signed-object data | Direct upload uses a time-limited trusted Object Storage request. Private bucket authorization and KMS remain in force. The ALB is the application's single internet entry point. Object Storage accepts signed uploads through its own service endpoint. |
+
+A receipt function attached to the VPC requires subnets in all zone keys and the private Kubernetes control plane as an IP-bearing resource. Confirm subnet availability and DNS, TLS and callback reachability from the function during an approved dev rollout. [Receipt networking](../terraform/modules/receipts/README.md#callback-networking) · [Functions networking](https://yandex.cloud/en/docs/functions/concepts/networking)
 
 Use dedicated VPCs and folders. Do not route the current unauthenticated regular workspace to the public internet. Before production work with financial data, require approved application access control and data ownership. ALB does not implement application authentication. Its single frontend target preserves Caddy's routing and permits uploads and same-origin APIs. The route timeout is configurable to cover the existing synchronous import path, subject to testing maximum import size and latency. [ALB security groups](https://yandex.cloud/en/docs/application-load-balancer/concepts/application-load-balancer) · [Managed Kubernetes security](https://yandex.cloud/en/docs/managed-kubernetes/operations/connect/security-groups)
 
@@ -89,9 +94,9 @@ Use dedicated VPCs and folders. Do not route the current unauthenticated regular
 
 | Feature | Dev example | Prod example |
 |---|---|---|
-| VPC | Two zone pairs | Three zone pairs, adding any required Functions zones |
-| Control plane | One private master | Three private masters across three zones |
-| Workers | One fixed 2 vCPU / 4 GiB worker, 32 GiB disk | 4 vCPU / 8 GiB, 64 GiB, 1–3 workers per zone across three zones |
+| VPC | Two zone pairs with receipts disabled | Three zone pairs with receipts disabled |
+| Control plane | One private master in D | Three private masters in A, D and E, pending target-cloud confirmation |
+| Workers | Two fixed workers, each 2 vCPU / 4 GiB and 32 GiB disk | 4 vCPU / 8 GiB, 64 GiB, 1–3 workers per zone across three zones |
 | Database | One `b2.medium` host, 10 GiB SSD | Two `s3-c2-m8` hosts across zones, 50 GiB SSD each, automatic failover |
 | PostgreSQL backups | Daily 00:00 UTC, 7 days | Daily 00:00 UTC, 28 days |
 | Maintenance | Wednesday | Sunday |

@@ -20,7 +20,7 @@ deploy/
 | Deployment with requests/limits, liveness/readiness | `k8s/<service>/deployment.yaml` |
 | Service, ConfigMap, Secret (no plain passwords in git) | `k8s/<service>/service.yaml`, `k8s/configmap.yaml`, `k8s/secret.example.yaml` |
 | HPA 2 -> 5 pods at CPU > 60 % | `k8s/<service>/hpa.yaml` |
-| Ingress through ALB with a Certificate Manager TLS certificate | `k8s/ingress.yaml` |
+| Terraform ALB with Certificate Manager TLS and Caddy target | `../terraform/modules/edge`, `k8s/frontend/service.yaml` |
 | CI/CD, 3 stages, Rolling Update without downtime | `.github/workflows/deploy.yml`, `maxUnavailable: 0` |
 | Monitoring dashboard + 2 alerts, Cloud Logging | `monitoring/` |
 | Failover and load test (k6) | `load/`, `load/DEMO.md` |
@@ -64,24 +64,36 @@ in Kubernetes and in the local stack.
 | Object | Settings |
 |---|---|
 | Deployment x3 | RollingUpdate `maxUnavailable: 0`, `maxSurge: 1`; requests 100m/128Mi, limits 500m/256Mi; startup + liveness `GET /healthz`, readiness `GET /readyz`; `preStop` sleep 5 s, `terminationGracePeriodSeconds: 20`; non-root, read-only FS, all capabilities dropped; spread over nodes and zones |
-| Service x3 | `NodePort` 30081/30082/30083 (required by the ALB Ingress controller), in-cluster DNS `http://<name>-service:8080` |
+| Service x3 | `ClusterIP` with in-cluster DNS `http://<name>-service:8080` |
 | HPA x3 | 2-5 replicas, CPU 60 % of requests, fast scale-up, 2 min scale-down window |
 | PDB x3 | `minAvailable: 1` |
 | ConfigMap | non-secret settings from `backend/docs/contracts.md` |
 | Secret | created by hand or CI from `secret.example.yaml`; never committed |
-| Ingress | ALB, TLS `yc-certmgr-cert-id-<id>`; `/api/v1/{auth,users,accounts}` -> accounts, `/api/v1/{transactions,receipts,stats}` -> transactions, `/api/v1/{rules,policy,evaluations}` -> scoring, `/` -> console; `/metrics` stays inside |
+| Public entry point | The Terraform ALB sends HTTPS traffic to Caddy. Caddy routes accounts, transactions (including receipts) and scoring requests to their ClusterIP services. |
 | Console (frontend) | Deployment + NodePort 30084 + HPA 2-3 + PDB; Caddy from `frontend/Dockerfile`, read-only FS with emptyDir for `/data`, `/config`, `/tmp` |
 
-First deployment (once, by an operator with cluster access):
+### Bootstrap and attach the console
+
+Use the dev Terraform outputs to set `FOLDER_ID`, `CLUSTER_ID`, `GWIN_SA_ID` and `TARGET_GROUP_ID` from `kubernetes.folder_id`, `kubernetes.cluster_id`, `accounts.gwin` and `edge.target_group_id`. Set `edge` in the environment, with an approved domain, TLS and ingress CIDRs. On a host with private cluster access, install Gwin with Workload Identity. The `gwin` namespace and service account name match the Terraform federation subject. [Gwin installation](https://yandex.cloud/en/docs/application-load-balancer/tools/gwin/quickstart)
 
 ```sh
-yc managed-kubernetes cluster get-credentials --id <cluster-id> --internal
-kubectl apply -f deploy/k8s/namespace.yaml
-kubectl -n antifraud create secret generic antifraud-secrets ...   # see k8s/secret.example.yaml
-# replace PARAM_* in k8s/ingress.yaml and the registry ID in k8s/kustomization.yaml
-kubectl apply -k deploy/k8s
-kubectl -n antifraud get pods,hpa,ingress
+yc managed-kubernetes cluster get-credentials --id "$CLUSTER_ID" --internal
+helm upgrade --install gwin oci://cr.yandex/yc-marketplace/yandex-cloud/gwin/charts/gwin-chart \
+  --version v1.14.0 --namespace gwin --create-namespace \
+  --set controller.names.serviceAccount=gwin --set controller.folderId="$FOLDER_ID" \
+  --set controller.ycServiceAccount.workloadIdentityFederation.serviceAccountID="$GWIN_SA_ID"
 ```
+
+Create the namespace and provision `antifraud-secrets` from the approved secret store. Replace the Registry ID placeholder in `k8s/kustomization.yaml`. Apply the workloads and attach the existing ALB target group to the frontend Service.
+
+```sh
+kubectl apply -k deploy/k8s
+kubectl -n antifraud annotate service frontend --overwrite \
+  gwin.yandex.cloud/attach.targetGroup.id="$TARGET_GROUP_ID"
+kubectl -n antifraud get pods,hpa,service
+```
+
+Verify healthy target IPs on TCP 30084 and HTTPS `/healthz` on the Terraform ALB hostname. For an environment with a previous Ingress, retire the old resource after the Terraform ALB serves traffic. [Gwin Service attachment](https://yandex.cloud/en/docs/application-load-balancer/tools/gwin/gwin-alb-attachment)
 
 After that every push to `main` updates the images through CI.
 
@@ -145,15 +157,15 @@ k6 load test with HPA: step-by-step in [load/DEMO.md](load/DEMO.md).
 |---|---|---|---|
 | A1 | Container Registry ID (`terraform output registry`) | `k8s/kustomization.yaml`, variable `YC_REGISTRY_ID` | image addresses |
 | A2 | Cluster ID and folder ID (`terraform output kubernetes`) | variables `K8S_CLUSTER_ID`, `YC_FOLDER_ID`, `monitoring/terraform.tfvars` | deploy, dashboard |
-| A3 | Access to the private Kubernetes API from CI: a self-hosted runner inside the VPC (its CIDR in `trusted_admin_cidrs`) **or** a public master endpoint limited to GitHub runner IPs for the demo | `deploy.yml` stage 3 | `master.public_ip = false` now; GitHub-hosted runners cannot reach it |
-| A4 | CI service account (`ci`) roles: keep `container-registry.images.pusher` on the registry, add `k8s.cluster-api.editor` (or `k8s.editor`) on the folder, or a namespace RoleBinding for it | `deploy.yml` stages 2-3 | it has only `k8s.viewer` now, which cannot `set image` |
+| A3 | Dedicated self-hosted deploy runner inside the VPC, with its CIDR in `trusted_admin_cidrs` | `DEPLOY_RUNNER`, `K8S_ENDPOINT=internal` | private Kubernetes API access |
+| A4 | Terraform grants the `ci` account registry push, folder discovery and `k8s.cluster-api.editor` on the environment cluster | `deploy.yml` stages 2-3 | publish images and update deployments |
 | A5 | Authorized key of the CI service account, put into GitHub secret `YC_CI_SA_KEY_JSON` | `deploy.yml` | no personal keys |
-| A6 | Ingress decision: install the **ALB Ingress controller** (Marketplace chart, its SA needs `alb.editor`, `vpc.publicAdmin`, `certificate-manager.certificates.downloader`, `compute.viewer`) and disable the `edge` module's own ALB, **or** keep the Terraform ALB and route `/api/v1/*` to NodePorts 30081-30083 | `k8s/ingress.yaml` | the current `edge` module targets the old AMLens Caddy (NodePort 30808, health check `/api/health`) |
-| A7 | For `ingress.yaml`: ALB subnet IDs, ALB security group ID, reserved public IP, API domain, Certificate Manager certificate ID | `PARAM_*` in `k8s/ingress.yaml` | TLS and placement |
-| A8 | Node security group: allow TCP 30081-30084 from the ALB subnets and ALB health checks (`loadbalancer_healthchecks`) | Services | now only `ingress_node_port` (30808) is open |
-| A9 | Managed PostgreSQL: database `antifraud`, users `accounts_svc`, `transactions_svc`, `scoring_svc` (each may `CREATE` its schema), the `c-<id>.rw` host; confirm synchronous replication for the failover demo | Secret keys `*_DATABASE_URL` | each service owns its schema |
-| A10 | Buckets `raw-uploads` / `processed-data` real names and the static key of `sa-receipts-signer` (`storage.editor` on `raw-uploads`) | ConfigMap `RECEIPTS_BUCKET`, Secret `S3_*` | receipt upload links |
-| A11 | Worker capacity for the HPA demo: dev has 1 node of 2 vCPU / 4 GB; 3 services x 5 pods x 100m plus system pods needs node autoscaling (e.g. 1-3) or 2 nodes | node group | otherwise new pods stay `Pending` |
+| A6 | Terraform ALB and Gwin target group attachment on the Caddy Service | `k8s/frontend/service.yaml`, `terraform output -json edge` | a single HTTPS entry point |
+| A7 | Edge domain, client CIDRs and issued certificate or authoritative DNS zone | Terraform `edge` input | public DNS, TLS and ingress policy |
+| A8 | Terraform opens Caddy NodePort 30084 from the ALB subnets | ALB health check `/healthz` | route to ready console pods |
+| A9 | `amlens` database and master FQDN from `terraform output -json postgresql`. Provision `accounts_svc`, `transactions_svc` and `scoring_svc` with connect and schema creation rights. | Secret keys `*_DATABASE_URL` | each service owns its schema |
+| A10 | Bucket names from `terraform output -json buckets` and a static key for `accounts["upload-signer"]` | ConfigMap `RECEIPTS_BUCKET`, Secret `S3_*` | receipt upload links |
+| A11 | The dev example uses two workers with 2 vCPU and 4 GiB each. Confirm allocatable headroom during the rehearsal. | node group | allow HPA to place additional replicas |
 | A12 | IDs for the dashboard: PostgreSQL cluster ID, ALB ID | `monitoring/terraform.tfvars` | dashboard queries |
 
 ## What is needed from whiteRR (role 2, backend)
@@ -161,7 +173,7 @@ k6 load test with HPA: step-by-step in [load/DEMO.md](load/DEMO.md).
 | # | Need | Why |
 |---|---|---|
 | W1 | Keep `backend/docs/contracts.md` in step: port 8080, `/healthz`, `/readyz`, `/metrics`, variable names | manifests and ConfigMap are built from it |
-| W2 | [Receipt function settings](../terraform/modules/receipts/README.md) with the HTTPS API origin, matching JWT issuer, the Lockbox entry and version used for `antifraud-secrets`, and the dead-letter queue ARN | receipt results reach transactions-service |
+| W2 | Set `receipts.extra_environment.TRANSACTIONS_URL` to the Terraform ALB HTTPS origin and use the same Lockbox JWT version for the function and `antifraud-secrets`. Enable function execution logs on an eligible dev account. | receipt callbacks and ERROR logs |
 | W3 | Done on the DevOps side: the monolith `ci.yml`, root `compose*.yaml` and `scripts/smoke-compose.mjs` were removed; checks moved to `deploy.yml`, local stack and smoke test are in `deploy/docker/`. This supersedes whiteRR's planned `fix/ci-backend-compose`; that branch is no longer needed for this item | `main` stays green |
 | W4 | If `sslmode=verify-full` is wanted: read the Yandex root CA from a mounted file (`sslrootcert=/etc/ssl/yandex/root.crt`); the manifests can mount it from a ConfigMap | the template uses `sslmode=require` |
 | W5 | Login for the load test: an admin account (bootstrap admin from the Secret) | k6 `ADMIN_EMAIL` / `ADMIN_PASSWORD` |

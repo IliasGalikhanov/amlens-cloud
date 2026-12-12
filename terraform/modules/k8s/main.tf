@@ -71,6 +71,12 @@ resource "yandex_kubernetes_cluster" "main" {
   }
 }
 
+resource "yandex_kubernetes_cluster_iam_member" "ci_deploy" {
+  cluster_id = yandex_kubernetes_cluster.main.id
+  role       = "k8s.cluster-api.editor"
+  member     = "serviceAccount:${var.ci_service_account_id}"
+}
+
 resource "yandex_kubernetes_node_group" "workers" {
   for_each = var.worker_zones
 

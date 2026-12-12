@@ -82,7 +82,7 @@ resource "yandex_alb_backend_group" "ingress" {
       unhealthy_threshold = 3
 
       http_healthcheck {
-        path = "/api/health"
+        path = "/healthz"
         host = var.settings.domain
       }
     }

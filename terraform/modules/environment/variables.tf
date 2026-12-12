@@ -11,18 +11,23 @@ variable "network_labels" {
   default = {}
 }
 variable "zones" {
+  nullable = false
   type = map(object({
     public_cidr  = string
     private_cidr = string
   }))
+
+  validation {
+    condition     = var.receipts == null ? true : !var.receipts.attach_to_vpc || length(setsubtract(local.receipt_vpc_zones, toset(keys(var.zones)))) == 0
+    error_message = "VPC-attached receipts require subnets in every Russia-region availability zone. Missing: ${join(", ", sort(tolist(setsubtract(local.receipt_vpc_zones, toset(keys(var.zones))))))}."
+  }
 }
 variable "placement" {
   type = object({
-    masters   = set(string)
-    workers   = set(string)
-    database  = set(string)
-    alb       = set(string)
-    functions = optional(set(string), [])
+    masters  = set(string)
+    workers  = set(string)
+    database = set(string)
+    alb      = set(string)
   })
 }
 variable "trusted_admin_cidrs" {
@@ -60,7 +65,7 @@ variable "kubernetes_version" {
 }
 variable "ingress_node_port" {
   type    = number
-  default = 30808
+  default = 30084
   validation {
     condition     = var.ingress_node_port >= 30000 && var.ingress_node_port <= 32767 && var.ingress_node_port != 30080
     error_message = "Use a Kubernetes NodePort in 30000–32767 other than ALB infrastructure port 30080."
@@ -137,8 +142,8 @@ variable "edge" {
 }
 variable "receipts" {
   type = object({
-    runtime         = string
-    entrypoint      = string
+    runtime         = optional(string, "golang123")
+    entrypoint      = optional(string, "index.Handler")
     memory_mb       = number
     timeout_seconds = number
     zip_path        = optional(string)
@@ -147,17 +152,14 @@ variable "receipts" {
       key    = string
       sha256 = string
     }))
-    prefix                = optional(string, "receipts/")
-    suffix                = optional(string)
-    use_vision            = optional(bool, true)
-    transactions_url      = string
-    jwt_issuer            = optional(string, "antifraud")
+    attach_to_vpc         = optional(bool, false)
+    enable_execution_logs = optional(bool)
     dead_letter_queue_arn = string
     extra_environment     = optional(map(string), {})
     jwt_secret = object({
       id         = string
       version_id = string
-      key        = string
+      key        = optional(string, "JWT_SECRET")
     })
   })
   default = null

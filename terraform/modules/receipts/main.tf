@@ -1,12 +1,17 @@
 locals {
-  environment = merge(var.settings.extra_environment, {
-    TRANSACTIONS_URL = var.settings.transactions_url
-    FOLDER_ID        = var.folder_id
-    JWT_ISSUER       = var.settings.jwt_issuer
+  extra_environment = merge({ JWT_ISSUER = "antifraud" }, var.settings.extra_environment, {
+    FOLDER_ID = var.folder_id
+  })
+  environment = merge(local.extra_environment, {
     PROCESSED_BUCKET = var.bucket_names["processed"]
   })
 
   package_hash = var.settings.zip_path == null ? var.settings.object_package.sha256 : filesha256(var.settings.zip_path)
+}
+
+moved {
+  from = yandex_lockbox_secret_iam_member.password
+  to   = yandex_lockbox_secret_iam_member.jwt
 }
 
 resource "yandex_lockbox_secret_iam_member" "jwt" {
@@ -33,8 +38,11 @@ resource "yandex_function" "main" {
     logging      = var.enable_execution_logs
   }))
 
-  connectivity {
-    network_id = var.network_id
+  dynamic "connectivity" {
+    for_each = var.network_id[*]
+    content {
+      network_id = connectivity.value
+    }
   }
 
   log_options {
@@ -97,8 +105,7 @@ resource "yandex_function_trigger" "object_created" {
     create       = true
     update       = false
     delete       = false
-    prefix       = var.settings.prefix
-    suffix       = var.settings.suffix
+    prefix       = "receipts/"
   }
 
   dlq {
@@ -106,12 +113,8 @@ resource "yandex_function_trigger" "object_created" {
     service_account_id = var.trigger_service_account_id
   }
 
-  lifecycle {
-    precondition {
-      condition     = split(":", var.settings.dead_letter_queue_arn)[4] == var.folder_id
-      error_message = "Use a Yandex Message Queue in the function's folder for the receipt trigger dead-letter queue."
-    }
-  }
-
-  depends_on = [yandex_resourcemanager_folder_iam_member.trigger_invoke, yandex_resourcemanager_folder_iam_member.trigger_dlq]
+  depends_on = [
+    yandex_resourcemanager_folder_iam_member.trigger_invoke,
+    yandex_resourcemanager_folder_iam_member.trigger_dlq,
+  ]
 }
