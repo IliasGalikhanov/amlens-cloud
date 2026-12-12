@@ -109,11 +109,11 @@ func (c *Client) token() (string, error) {
 		now = c.Now
 	}
 	n := now().Unix()
-	enc := func(v any) string {
+	enc := func(v interface{}) string {
 		b, _ := json.Marshal(v)
 		return base64.RawURLEncoding.EncodeToString(b)
 	}
-	unsigned := enc(map[string]string{"alg": "HS256", "typ": "JWT"}) + "." + enc(map[string]any{
+	unsigned := enc(map[string]string{"alg": "HS256", "typ": "JWT"}) + "." + enc(map[string]interface{}{
 		"iss": c.Issuer, "sub": c.Subject, "role": "service", "iat": n, "nbf": n, "exp": n + 300,
 	})
 	mac := hmac.New(sha256.New, []byte(c.Secret))

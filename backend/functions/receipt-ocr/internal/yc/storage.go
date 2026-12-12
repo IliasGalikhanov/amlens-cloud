@@ -14,8 +14,8 @@ import (
 // ErrTooLarge means the object exceeds the size the caller accepts.
 var ErrTooLarge = errors.New("object is too large")
 
-// Storage reads and writes Object Storage objects with an IAM token
-// (header X-YaCloud-SubjectToken), so the function needs no access keys.
+// Storage reads and writes Object Storage objects with an IAM bearer token,
+// so the function needs no access keys.
 type Storage struct {
 	Endpoint string // https://storage.yandexcloud.net
 	Tokens   TokenSource
@@ -79,7 +79,7 @@ func (s *Storage) do(ctx context.Context, method, bucket, key string, body []byt
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("X-YaCloud-SubjectToken", token)
+	req.Header.Set("Authorization", "Bearer "+token)
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
 	}

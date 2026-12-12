@@ -12,7 +12,7 @@
 //	JWT_SECRET         shared HS256 secret, from Lockbox (required)
 //	FOLDER_ID          folder for Vision OCR billing (required)
 //	JWT_ISSUER         default antifraud
-//	PROCESSED_BUCKET   default processed-data; empty disables the copy
+//	PROCESSED_BUCKET   default processed-data
 //	BANK_TIME_ZONE     default Asia/Almaty: zone of times printed on receipts
 //	S3_ENDPOINT        default https://storage.yandexcloud.net
 //	OCR_URL            default the Vision OCR endpoint
