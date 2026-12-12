@@ -27,7 +27,7 @@ worker = {
   cores         = 2
   memory_gib    = 4
   boot_disk_gib = 32
-  fixed_size    = 1
+  fixed_size    = 2
 }
 
 database = {
@@ -67,6 +67,7 @@ cors_origins = []
 #   timeout_seconds       = 30
 #   zip_path              = "replace-with-absolute-zip-path"
 #   attach_to_vpc         = false # Set true for a routed internal HTTPS listener.
+#   enable_execution_logs = true  # Requires Cloud Logging support in the target environment.
 #   dead_letter_queue_arn = "yrn:yc:ymq:ru-central1:replace-dev-folder-id:receipt-failures"
 #   extra_environment = {
 #     TRANSACTIONS_URL = "https://api.dev.example.test"

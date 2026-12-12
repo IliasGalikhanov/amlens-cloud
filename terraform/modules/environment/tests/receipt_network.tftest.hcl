@@ -108,7 +108,7 @@ run "accept_all_required_zones" {
   }
 
   assert {
-    condition     = length(output.network.private_subnets) == 5 && output.receipt_pipeline != null && output.edge.node_port == 30808
+    condition     = length(output.network.private_subnets) == 5 && output.receipt_pipeline != null && output.edge.node_port == 30084
     error_message = "A full set of subnet zones must allow the dev receipt and edge plan."
   }
 }

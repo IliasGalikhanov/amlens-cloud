@@ -1,5 +1,6 @@
 output "kubernetes" {
   value = {
+    folder_id        = var.folder_id
     cluster_id       = module.k8s.cluster_id
     cluster_name     = module.k8s.cluster_name
     private_endpoint = module.k8s.private_endpoint

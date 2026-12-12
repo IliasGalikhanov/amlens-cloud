@@ -1,4 +1,4 @@
-# NodePort for the ALB Ingress controller, like the API services.
+# Caddy entry point for the Terraform ALB. Set the attachment ID at bootstrap.
 apiVersion: v1
 kind: Service
 metadata:
@@ -7,8 +7,8 @@ metadata:
     app.kubernetes.io/name: frontend
     app.kubernetes.io/part-of: antifraud
   annotations:
-    ingress.alb.yc.io/protocol: http
-    ingress.alb.yc.io/health-checks: port=30084,http-path=/healthz,timeout=2s,interval=5s,healthy-threshold=2,unhealthy-threshold=2
+    gwin.yandex.cloud/attach.targetGroup.dontUpdatePaths: "name,description"
+    gwin.yandex.cloud/targets.node.addressType: "InternalIP"
 spec:
   type: NodePort
   selector:
@@ -17,4 +17,4 @@ spec:
     - name: http
       port: 8080
       targetPort: http
-      nodePort: 30084   # PARAM (Almas): allow 30081-30084 from the ALB
+      nodePort: 30084

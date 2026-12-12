@@ -65,7 +65,7 @@ variable "kubernetes_version" {
 }
 variable "ingress_node_port" {
   type    = number
-  default = 30808
+  default = 30084
   validation {
     condition     = var.ingress_node_port >= 30000 && var.ingress_node_port <= 32767 && var.ingress_node_port != 30080
     error_message = "Use a Kubernetes NodePort in 30000–32767 other than ALB infrastructure port 30080."
@@ -153,6 +153,7 @@ variable "receipts" {
       sha256 = string
     }))
     attach_to_vpc         = optional(bool, false)
+    enable_execution_logs = optional(bool)
     dead_letter_queue_arn = string
     extra_environment     = optional(map(string), {})
     jwt_secret = object({

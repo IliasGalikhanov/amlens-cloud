@@ -138,7 +138,7 @@ module "receipts" {
   function_service_account_id = module.iam.ids["receipts"]
   trigger_service_account_id  = module.iam.ids["trigger"]
   bucket_names                = module.storage.bucket_names
-  enable_execution_logs       = var.enable_legacy_service_logs
+  enable_execution_logs       = coalesce(var.receipts.enable_execution_logs, var.enable_legacy_service_logs)
   settings                    = var.receipts
 }
 
