@@ -56,11 +56,9 @@ variables {
       sha256 = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
     }
     extra_environment = { TRANSACTIONS_URL = "https://transactions.example.test" }
-    pg_user           = "receipt_runtime"
-    pg_password_secret = {
+    jwt_secret = {
       id         = "e6q12345678901234567"
       version_id = "e6q22345678901234567"
-      key        = "db-password"
     }
     use_vision = true
   }

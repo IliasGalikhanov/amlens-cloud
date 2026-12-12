@@ -138,9 +138,6 @@ module "receipts" {
   function_service_account_id = module.iam.ids["receipts"]
   trigger_service_account_id  = module.iam.ids["trigger"]
   bucket_names                = module.storage.bucket_names
-  pg_host                     = module.db.hostname
-  pg_port                     = module.db.port
-  pg_database                 = module.db.database
   enable_execution_logs       = var.enable_legacy_service_logs
   settings                    = var.receipts
 
