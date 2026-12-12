@@ -33,9 +33,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
@@ -64,14 +64,14 @@ jobs:
           zip -qr "$RUNNER_TEMP/receipt-ocr-${GITHUB_SHA}.zip" . -x '*_test.go' 'README.md'
           sha256sum "$RUNNER_TEMP/receipt-ocr-${GITHUB_SHA}.zip"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: hashFiles('backend/functions/receipt-ocr/go.mod') != ''
         with:
           name: receipt-ocr-function
           path: ${{ runner.temp }}/receipt-ocr-*.zip
           retention-days: 14
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: frontend/.nvmrc
           cache: npm
@@ -89,7 +89,7 @@ jobs:
           node --test scripts/check-publication.test.mjs
           node scripts/check-publication.mjs
 
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: "~1.11"
 
@@ -140,9 +140,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: frontend/.nvmrc
 
@@ -165,21 +165,21 @@ jobs:
           - { image: scoring-service, dockerfile: deploy/docker/Dockerfile, service: scoring }
           - { image: frontend, dockerfile: frontend/Dockerfile, service: "" }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
 
       # Authorized key (JSON) of the CI service account with the
       # container-registry.images.pusher role. Never a personal account key.
       - name: Log in to Yandex Container Registry
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: cr.yandex
           username: json_key
           password: ${{ secrets.YC_CI_SA_KEY_JSON }}
 
       - name: Build and push ${{ matrix.image }}
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ${{ matrix.dockerfile }}
@@ -198,7 +198,8 @@ jobs:
     name: Deploy to Kubernetes
     needs: build
     # The cluster API is private (no public IP). Use a self-hosted runner
-    # inside the VPC by setting DEPLOY_RUNNER, e.g. "self-hosted".
+    # inside the VPC by setting DEPLOY_RUNNER, e.g. "self-hosted". The
+    # actions run on Node 24, so such a runner needs version 2.327.1+.
     runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     environment: production
@@ -206,7 +207,7 @@ jobs:
       group: deploy-production
       cancel-in-progress: false
     steps:
-      - uses: azure/setup-kubectl@v4   # self-hosted runners may not have kubectl
+      - uses: azure/setup-kubectl@v5   # self-hosted runners may not have kubectl
 
       - name: Install yc CLI
         run: |
