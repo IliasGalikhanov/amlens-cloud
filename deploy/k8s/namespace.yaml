@@ -1,0 +1,10 @@
+# All anti-fraud workloads live in one namespace.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: antifraud
+  labels:
+    app.kubernetes.io/part-of: antifraud
+    # Pod Security Admission: pods must be non-root, no privilege escalation.
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest

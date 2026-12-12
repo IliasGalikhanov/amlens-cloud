@@ -1,0 +1,7 @@
+cloud_id               = "replace-cloud-id"
+folder_id              = "replace-dedicated-state-folder-id"
+dev_folder_id          = "replace-dev-folder-id"
+prod_folder_id         = "replace-prod-folder-id"
+terraform_account_id   = "replace-terraform-service-account-id"
+state_bucket_name      = "replace-with-globally-unique-state-bucket"
+state_operator_members = [] # Optional: ["userAccount:<operator-id>"]

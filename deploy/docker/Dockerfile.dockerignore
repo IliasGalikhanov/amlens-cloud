@@ -1,0 +1,11 @@
+# Used by BuildKit instead of the root .dockerignore when building with
+# -f deploy/docker/Dockerfile. Allow-list: send only the Go backend module.
+# (The root .dockerignore drops **/*.sql, which would remove the SQL
+# migrations that the services embed with go:embed.)
+*
+!backend/go.mod
+!backend/go.sum
+!backend/platform/
+!backend/services/
+backend/**/*_test.go
+backend/**/.env

@@ -1,5 +1,7 @@
 # Deployment and operations
 
+> **Outdated:** this page describes the removed AMLens monolith (root Compose files, SQLite, public demo); current instructions are in the [README](../README.md#run-locally-with-docker) and [deploy/README.md](../deploy/README.md).
+
 ## Local Docker installation
 
 Use Linux Docker Engine with Compose v2 or Docker Desktop with Linux containers. The public demo override requires Compose **2.24.4+**. From the root:

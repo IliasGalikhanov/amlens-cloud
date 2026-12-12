@@ -25,4 +25,4 @@ English is the initial language. Do not infer the initial preference from browse
 
 ## Before a pull request
 
-Run the [README checks](README.md#checks-and-limitations). For container changes, also run `node scripts/smoke-compose.mjs`. Update documentation when changing HTTP contracts, input schemas or deployment settings.
+Run the [README checks](README.md#checks-and-limitations). For container changes, also run `node deploy/docker/smoke.mjs`. Update documentation when changing HTTP contracts, input schemas or deployment settings.

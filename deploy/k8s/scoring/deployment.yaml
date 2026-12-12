@@ -1,0 +1,103 @@
+# scoring-service: fraud rules and risk score.
+# Probes, ports and shutdown timings follow backend/docs/contracts.md.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scoring-service
+  labels: &labels
+    app.kubernetes.io/name: scoring-service
+    app.kubernetes.io/part-of: antifraud
+spec:
+  # No "replicas": the HPA owns the replica count (2-5), so a re-apply
+  # does not reset it. Kubernetes starts with 1 until the HPA scales to 2.
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: scoring-service
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0   # zero downtime: an old pod leaves only after a new one is ready
+      maxSurge: 1
+  template:
+    metadata:
+      labels: *labels
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: /metrics
+    spec:
+      terminationGracePeriodSeconds: 20   # SHUTDOWN_TIMEOUT 10s + preStop 5s + margin
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      # Spread replicas over nodes and zones so one node failure keeps the service up.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: scoring-service
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: scoring-service
+      containers:
+        - name: app
+          image: scoring-service   # set by kustomization.yaml / CI: cr.yandex/<registry-id>/scoring-service:<git sha>
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: antifraud-config
+          env:
+            - name: SERVICE_NAME
+              value: scoring-service
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef: { name: antifraud-secrets, key: SCORING_DATABASE_URL }
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef: { name: antifraud-secrets, key: JWT_SECRET }
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          # Waits for PostgreSQL and migrations (STARTUP_TIMEOUT 60s) before liveness starts.
+          startupProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 2
+            failureThreshold: 35
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }   # process only, never the database
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }    # 503 while its PostgreSQL is unreachable
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 2
+          lifecycle:
+            preStop:
+              # Distroless has no shell; the native sleep action (K8s >= 1.30)
+              # lets Endpoints drop the pod before SIGTERM arrives.
+              sleep:
+                seconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

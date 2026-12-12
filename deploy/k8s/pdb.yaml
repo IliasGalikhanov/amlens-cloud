@@ -1,0 +1,53 @@
+# Keep at least one pod of every service during node drains and upgrades.
+# With HPA minReplicas 2 a voluntary eviction can take only one pod at a time.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: accounts-service
+  labels:
+    app.kubernetes.io/name: accounts-service
+    app.kubernetes.io/part-of: antifraud
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: accounts-service
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: transactions-service
+  labels:
+    app.kubernetes.io/name: transactions-service
+    app.kubernetes.io/part-of: antifraud
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: transactions-service
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: scoring-service
+  labels:
+    app.kubernetes.io/name: scoring-service
+    app.kubernetes.io/part-of: antifraud
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: scoring-service
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: frontend
+  labels:
+    app.kubernetes.io/name: frontend
+    app.kubernetes.io/part-of: antifraud
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: frontend
