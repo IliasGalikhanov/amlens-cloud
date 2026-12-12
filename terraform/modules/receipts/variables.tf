@@ -22,7 +22,6 @@ variable "settings" {
     }))
     prefix            = optional(string, "receipts/")
     suffix            = optional(string)
-    use_vision        = optional(bool, false)
     extra_environment = optional(map(string), {})
     jwt_secret = object({
       id         = string

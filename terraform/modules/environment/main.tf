@@ -52,7 +52,7 @@ module "iam" {
 
   name               = var.name
   folder_id          = var.folder_id
-  enable_vision      = local.enable_receipts ? var.receipts.use_vision : false
+  enable_vision      = local.enable_receipts
   enable_k8s_logging = var.enable_legacy_service_logs
   enable_edge        = var.edge != null
 }

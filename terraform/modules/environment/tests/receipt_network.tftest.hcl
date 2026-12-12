@@ -60,7 +60,6 @@ variables {
       id         = "e6q12345678901234567"
       version_id = "e6q22345678901234567"
     }
-    use_vision    = true
     attach_to_vpc = true
   }
 }
