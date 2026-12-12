@@ -50,7 +50,7 @@ flowchart LR
   user -->|One ALB public IPv4 443| alba & albd
   tls --> alba & albd
   operator -->|Private Kubernetes API| ma & md & m3
-  alba & albd -->|TCP 30808 default| na & nd & n3
+  alba & albd -->|Caddy NodePort 30084| na & nd & n3
   na & nd & n3 -->|TCP 6432| da & dd
   da <-->|Managed replication| dd
   na & nd & n3 -->|HTTPS via private route| nat
@@ -66,7 +66,7 @@ flowchart LR
   operator -.->|Terraform S3 state read and write| state
 ```
 
-The diagram shows the prod workload in zones A, D and E with optional edge and receipt components. Attaching the receipt function to the VPC also requires subnet pairs in zones B and F. The dev baseline uses subnet pairs in A and D, with its private master, worker and PostgreSQL host in D. The [prod rollout decision](../terraform/environments/prod/README.md) covers account availability and migration. [Yandex three-zone Kubernetes migration](https://yandex.cloud/en/docs/tutorials/container-infrastructure/migration-to-an-availability-zone)
+The diagram shows the prod workload in zones A, D and E with optional edge and receipt components. Attaching the receipt function to the VPC also requires subnet pairs in zones B and F. The dev baseline uses subnet pairs in A and D, with its private master, two workers and PostgreSQL host in D. See the rollout notes for account availability and migration. [Prod rollout decision](../terraform/environments/prod/README.md) · [Yandex three-zone Kubernetes migration](https://yandex.cloud/en/docs/tutorials/container-infrastructure/migration-to-an-availability-zone)
 
 ## Network and trust boundaries
 
@@ -74,10 +74,10 @@ The diagram shows the prod workload in zones A, D and E with optional edge and r
 |---|---|
 | Client to ALB | Configured IPv4 CIDRs on TCP 80/443. HTTP only redirects to HTTPS. Open ingress requires an explicit opt-in and approved workload. |
 | ALB infrastructure health | The ALB security group admits Yandex's managed health-check sources on TCP 30080. |
-| ALB to workloads | From edge subnet CIDRs to the one ingress NodePort, default 30808. Target probes use the same port and `/api/health`. Gwin supplies private worker targets. |
+| ALB to workloads | From edge subnet CIDRs to the Caddy NodePort, default 30084. Target probes use the same port and `/healthz`. Gwin supplies private worker targets. |
 | Kubernetes service health | The shared Kubernetes security group admits the `loadbalancer_healthchecks` source on TCP 0–65535 for Network Load Balancer health checks, as specified by Yandex for Kubernetes service traffic. |
 | Kubernetes master and worker health | The same system group is attached to the master and every worker group. It permits bidirectional master/worker traffic from and to its own members, and inbound ICMP node health probes from Yandex's documented private CIDRs. |
-| Admin and CI to Kubernetes | The master also has a separate admin group. It admits TCP 443 and 6443 from explicit private source CIDRs in `trusted_admin_cidrs`. CI uses a privately connected deploy executor, cloud IAM and Kubernetes namespace RBAC. See the [runner handoff](cloud-coordination.md#private-ci-connectivity). |
+| Admin and CI to Kubernetes | The master has a separate admin group that admits TCP 443 and 6443 from explicit private source CIDRs in `trusted_admin_cidrs`. CI uses a private deploy runner and a cluster-level IAM grant. [Runner handoff](cloud-coordination.md#private-ci-connectivity) |
 | Workers to PostgreSQL | Worker group to DB group on TCP 6432. The database host and node interfaces have no public IP. |
 | Receipt function to transactions API | HTTPS to the approved public listener through managed Functions NAT, or to a private HTTPS listener from `198.19.0.0/16` with VPC attachment. Transactions-service authenticates the JWT and owns the database write. |
 | Private egress | Workers use managed NAT for HTTPS. Restrict `worker_https_cidrs` further if approved destination ranges are stable. Explicit VPC resolver and node identity rules support system traffic. DB hosts have only explicit client ingress, self group replication and DNS. The function uses provider-managed internet connectivity for Vision/Storage. |
@@ -94,7 +94,7 @@ Use dedicated VPCs and folders. Do not route the current unauthenticated regular
 |---|---|---|
 | VPC | Two zone pairs with receipts disabled | Three zone pairs with receipts disabled |
 | Control plane | One private master in D | Three private masters in A, D and E, pending target-cloud confirmation |
-| Workers | One fixed 2 vCPU / 4 GiB worker, 32 GiB disk | 4 vCPU / 8 GiB, 64 GiB, 1–3 workers per zone across three zones |
+| Workers | Two fixed workers, each 2 vCPU / 4 GiB and 32 GiB disk | 4 vCPU / 8 GiB, 64 GiB, 1–3 workers per zone across three zones |
 | Database | One `b2.medium` host, 10 GiB SSD | Two `s3-c2-m8` hosts across zones, 50 GiB SSD each, automatic failover |
 | PostgreSQL backups | Daily 00:00 UTC, 7 days | Daily 00:00 UTC, 28 days |
 | Maintenance | Wednesday | Sunday |
