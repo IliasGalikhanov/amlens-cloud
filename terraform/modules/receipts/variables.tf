@@ -10,8 +10,8 @@ variable "bucket_names" { type = map(string) }
 variable "enable_execution_logs" { type = bool }
 variable "settings" {
   type = object({
-    runtime         = string
-    entrypoint      = string
+    runtime         = optional(string, "golang123")
+    entrypoint      = optional(string, "index.Handler")
     memory_mb       = number
     timeout_seconds = number
     zip_path        = optional(string)

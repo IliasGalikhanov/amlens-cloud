@@ -138,8 +138,8 @@ variable "edge" {
 }
 variable "receipts" {
   type = object({
-    runtime         = string
-    entrypoint      = string
+    runtime         = optional(string, "golang123")
+    entrypoint      = optional(string, "index.Handler")
     memory_mb       = number
     timeout_seconds = number
     zip_path        = optional(string)

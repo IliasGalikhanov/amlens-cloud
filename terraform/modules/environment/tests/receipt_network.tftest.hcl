@@ -46,8 +46,6 @@ variables {
     existing_certificate_id = "fqc12345678901234567"
   }
   receipts = {
-    runtime         = "python312"
-    entrypoint      = "index.handler"
     memory_mb       = 256
     timeout_seconds = 30
     object_package = {
