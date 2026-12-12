@@ -20,7 +20,8 @@ variable "settings" {
       key    = string
       sha256 = string
     }))
-    extra_environment = optional(map(string), {})
+    dead_letter_queue_arn = string
+    extra_environment     = optional(map(string), {})
     jwt_secret = object({
       id         = string
       version_id = string
@@ -34,6 +35,15 @@ variable "settings" {
       var.settings.extra_environment["TRANSACTIONS_URL"]
     ))
     error_message = "Set TRANSACTIONS_URL in extra_environment to the HTTPS origin serving the receipt result API."
+  }
+
+  validation {
+    condition = try(
+      startswith(var.settings.dead_letter_queue_arn, "yrn:yc:ymq:ru-central1:${var.folder_id}:") &&
+      can(regex("^[A-Za-z0-9_-]{1,80}$", trimprefix(var.settings.dead_letter_queue_arn, "yrn:yc:ymq:ru-central1:${var.folder_id}:"))),
+      false
+    )
+    error_message = "Supply the ARN of an existing standard Yandex Message Queue in the function folder."
   }
 
   validation {

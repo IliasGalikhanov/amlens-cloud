@@ -81,6 +81,12 @@ resource "yandex_resourcemanager_folder_iam_member" "trigger_invoke" {
   member    = "serviceAccount:${var.trigger_service_account_id}"
 }
 
+resource "yandex_resourcemanager_folder_iam_member" "trigger_dlq" {
+  folder_id = var.folder_id
+  role      = "ymq.writer"
+  member    = "serviceAccount:${var.trigger_service_account_id}"
+}
+
 resource "yandex_function_trigger" "object_created" {
   name      = "${var.name}-uploads"
   folder_id = var.folder_id
@@ -102,5 +108,13 @@ resource "yandex_function_trigger" "object_created" {
     prefix       = "receipts/"
   }
 
-  depends_on = [yandex_resourcemanager_folder_iam_member.trigger_invoke]
+  dlq {
+    queue_id           = var.settings.dead_letter_queue_arn
+    service_account_id = var.trigger_service_account_id
+  }
+
+  depends_on = [
+    yandex_resourcemanager_folder_iam_member.trigger_invoke,
+    yandex_resourcemanager_folder_iam_member.trigger_dlq,
+  ]
 }

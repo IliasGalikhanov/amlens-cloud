@@ -58,7 +58,8 @@ variables {
       id         = "e6q12345678901234567"
       version_id = "e6q22345678901234567"
     }
-    attach_to_vpc = true
+    attach_to_vpc         = true
+    dead_letter_queue_arn = "yrn:yc:ymq:ru-central1:replace-dev-folder-id:receipt-failures"
   }
 }
 
