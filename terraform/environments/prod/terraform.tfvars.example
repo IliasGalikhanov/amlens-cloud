@@ -8,7 +8,7 @@ zones = {
   ru-central1-a = { public_cidr = "10.21.0.0/24", private_cidr = "10.21.16.0/24" }
   ru-central1-d = { public_cidr = "10.21.1.0/24", private_cidr = "10.21.17.0/24" }
   ru-central1-e = { public_cidr = "10.21.3.0/24", private_cidr = "10.21.19.0/24" }
-  # Add these subnet pairs only after confirming Cloud Functions and VPC availability for receipts.
+  # For attach_to_vpc receipts, confirm service availability and add these subnet pairs.
   # ru-central1-b = { public_cidr = "10.21.2.0/24", private_cidr = "10.21.18.0/24" }
   # ru-central1-f = { public_cidr = "10.21.4.0/24", private_cidr = "10.21.20.0/24" }
 }
@@ -62,18 +62,20 @@ cors_origins = []
 #   dns_zone_id  = "replace-authoritative-cloud-dns-zone-id"
 # }
 #
-# Keep receipts unset until the agreed artifact, DB role/schema and Lockbox secret exist.
+# Enable once the function ZIP, transactions HTTPS endpoint, shared JWT and standard DLQ are ready.
 # receipts = {
-#   runtime            = "replace-yandex-supported-runtime"
-#   entrypoint         = "replace-package-entrypoint"
-#   memory_mb          = 256
-#   timeout_seconds    = 30
-#   zip_path           = "replace-with-absolute-zip-path"
-#   pg_user            = "replace-receipt-runtime-db-user"
-#   pg_password_secret = {
-#     id         = "replace-lockbox-secret-id"
-#     version_id = "replace-lockbox-version-id"
-#     key        = "replace-lockbox-entry-key"
+#   memory_mb             = 256
+#   timeout_seconds       = 30
+#   zip_path              = "replace-with-absolute-zip-path"
+#   attach_to_vpc         = false # Set true for a routed internal HTTPS listener.
+#   dead_letter_queue_arn = "yrn:yc:ymq:ru-central1:replace-prod-folder-id:receipt-failures"
+#   extra_environment = {
+#     TRANSACTIONS_URL = "https://api.prod.example.test"
+#     JWT_ISSUER       = "antifraud"
 #   }
-#   use_vision = true
+#   jwt_secret = {
+#     id         = "replace-shared-jwt-secret-id"
+#     version_id = "replace-shared-jwt-version-id"
+#     key        = "JWT_SECRET"
+#   }
 # }
