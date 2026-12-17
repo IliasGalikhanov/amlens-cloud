@@ -149,7 +149,7 @@ variable "receipts" {
       sha256 = string
     }))
     attach_to_vpc         = optional(bool, false)
-    enable_execution_logs = optional(bool)
+    enable_execution_logs = optional(bool, true)
     dead_letter_queue_arn = string
     extra_environment     = optional(map(string), {})
     jwt_secret = object({
