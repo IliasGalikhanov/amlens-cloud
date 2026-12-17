@@ -10,3 +10,4 @@ output "workload_identity" {
     jwks_url = yandex_kubernetes_cluster.main.workload_identity_federation[0].jwks_uri
   } : null
 }
+output "network_id" { value = yandex_kubernetes_cluster.main.network_id }

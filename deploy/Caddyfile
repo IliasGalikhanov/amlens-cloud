@@ -1,9 +1,7 @@
 # Console (frontend) web server.
 #
-# In Kubernetes the ALB Ingress sends /api/v1/* straight to the services, so
-# the proxy below is only a fallback there. Locally (deploy/docker/compose.yaml)
-# it is the single entry point, like the Ingress in the cloud.
-# Routing is the same as in deploy/k8s/ingress.yaml and backend/docs/contracts.md.
+# Caddy serves the console and proxies /api/v1/* behind the Terraform ALB
+# and in local Compose. See backend/docs/contracts.md for the API routes.
 # Upstreams default to the in-cluster Service names; override them with env.
 :8080 {
 	encode zstd gzip

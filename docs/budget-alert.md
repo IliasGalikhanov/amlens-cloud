@@ -15,6 +15,8 @@ As of 5 December 2026, the Yandex Cloud Billing reference and the initialized v0
 
 ## Defense evidence
 
+Completion is pending review of the billing owner's evidence. Use the [dev evidence request](cloud-defense-runbook.md#prepared-evidence-request-for-the-infrastructure-owner) to request an appropriately redacted copy.
+
 - Screenshots of the budget list and detail view showing its name, type, amount, currency, monthly period and scoped folders.
-- Screenshot of the thresholds and recipient roles with personal details redacted.
+- Screenshot of the thresholds and notification recipient roles or masked aliases. Redact names, emails, billing account identifiers and payment details.
 - Record the creation date and responsible owner. If an alert has fired, show a redacted copy of the received notification and match its threshold to the budget history. Otherwise report that notification delivery awaits a real threshold crossing.

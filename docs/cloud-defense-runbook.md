@@ -8,12 +8,14 @@ From the repository root:
 
 ```powershell
 terraform fmt -check -recursive terraform
-foreach ($root in @("terraform/bootstrap", "terraform/environments/dev", "terraform/environments/prod")) {
+foreach ($root in @("terraform/bootstrap", "terraform/environments/dev", "terraform/environments/prod", "terraform/modules/environment", "terraform/modules/vpc")) {
   terraform "-chdir=$root" init -backend=false -input=false
   if ($LASTEXITCODE -ne 0) { throw "Terraform init failed in $root" }
   terraform "-chdir=$root" validate
   if ($LASTEXITCODE -ne 0) { throw "Terraform validation failed in $root" }
 }
+terraform -chdir=terraform/modules/vpc test
+terraform -chdir=terraform/modules/environment test
 node scripts/check-publication.mjs
 ```
 
@@ -31,13 +33,22 @@ if ($LASTEXITCODE -ne 0) { throw "Dev backend initialization failed" }
 terraform -chdir=terraform/environments/dev plan -input=false -lock-timeout=5m -out=dev.tfplan *> terraform/environments/dev/dev.tfplan.log
 if ($LASTEXITCODE -ne 0) { throw "Dev planning failed. Diagnose the protected local log privately." }
 $plan = terraform -chdir=terraform/environments/dev show -json dev.tfplan | ConvertFrom-Json
-$plan.resource_changes | ForEach-Object {
-  [pscustomobject]@{ Address = $_.address; Actions = $_.change.actions -join "," }
-} | Format-Table -AutoSize
+$plan.resource_changes | Where-Object {
+  ($_.change.actions -join ",") -ne "no-op"
+} | ForEach-Object {
+  [pscustomobject]@{
+    Address = $_.address
+    Actions = $_.change.actions -join ","
+    Reason = $_.action_reason
+    ReplacementAttributes = ($_.change.replace_paths | ForEach-Object { $_ -join "." }) -join ","
+  }
+} | Format-Table -AutoSize -Wrap
 Remove-Variable plan
 ```
 
 Treat the plan and log as private artifacts. For review, inspect full details only in an approved private session and display only the action summary in the defense. Confirm the correct backend bucket, key and versioning without printing state or credentials. Show a post-apply version and demonstrate locking with a disposable key as described in the bootstrap documentation. Use `init -migrate-state` if dev already has local state to migrate, rather than reconfiguring and accidentally starting a separate history.
+
+Review every `delete` action in the real plan, including both orders of a replacement. Hold approval on any unexpected destructive action. A mock plan has no live state or drift. For existing prod with resources in B, follow the [prod rollout gate](../terraform/environments/prod/README.md#zone-decision-and-rollout-gate) and inspect a live plan for each migration phase.
 
 ## Controlled change, review, approval and reversal
 
@@ -62,3 +73,15 @@ Treat the plan and log as private artifacts. For review, inspect full details on
 - [FinOps comparison](finops.md) for 100, 1,000 and 10,000 active users, with dated source rates and dev/prod quantities.
 - [Budget Alert evidence](budget-alert.md) from the billing owner.
 - Workload evidence for Kubernetes, PostgreSQL failover or receipts only after the corresponding [owner handoffs](cloud-coordination.md) have passed their tests.
+
+## Prepared evidence request for the infrastructure owner
+
+> Please share a redacted dev evidence package, tied to the Git revision and date, through the approved project channel. Mark any step that has yet to run.
+>
+> 1. Generate a plan using the actual dev configuration and backend. Share the action counts, sanitized resource addresses and action types, plus reasons or replacement attributes for any delete or replacement. Flag any unexpected change for review before approval.
+> 2. After explicit approval, share the approval reference, revision, date/time, exit status, and the final add/change/destroy counts from applying the reviewed plan.
+> 3. Confirm dev is using the intended Object Storage bucket, default workspace and `dev/terraform.tfstate` key. Provide redacted confirmation that an authorized session can initialize the backend and list managed resource addresses, plus evidence of state object versioning and the post-apply object version. Share the disposable-key lock test result if locking has been checked.
+> 4. Provide dated Yandex Cloud status or screenshots for the VPC, worker and master security-group attachments, Kubernetes cluster and worker health, PostgreSQL host health and backup status, Container Registry, and the private storage buckets. Include ALB target and receipt function health only where enabled, and mark disabled components explicitly.
+> 5. Provide a redacted Billing Budget detail view showing the dev scope, amount and currency, period, alert thresholds and recipient roles or masked aliases. Include a redacted notification if a threshold has already fired.
+>
+> Keep credentials, database passwords, kubeconfig, raw state and full plan artifacts in the protected environment. Redact personal data, billing account identifiers and sensitive resource details before sharing.

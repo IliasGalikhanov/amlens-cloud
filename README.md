@@ -14,16 +14,16 @@ Vision OCR and checked against the transaction.
 | AERO console | React analyst console served by Caddy |
 
 Go 1.25, PostgreSQL (one schema per service), React 19 + TypeScript.
-In the cloud: Managed Kubernetes, Managed PostgreSQL (master + replica),
+In the cloud: Managed Kubernetes, Managed PostgreSQL (single host in dev, master + replica in prod),
 Object Storage, Cloud Functions, Vision, ALB with a Certificate Manager
 certificate, Container Registry, Monitoring and Cloud Logging, all created
 with Terraform.
 
 ```
- internet --HTTPS--> ALB Ingress --/api/v1/auth|users|accounts-------> accounts-service ----+
-                          |      --/api/v1/transactions|receipts|stats-> transactions-service -+--> Managed PostgreSQL
-                          |      --/api/v1/rules|policy|evaluations---> scoring-service ------+
-                          +------/ ----------------------------------> console (Caddy)
+ internet --HTTPS--> Terraform ALB --> frontend NodePort 30084 --> Caddy :8080
+                                                                    |-- accounts-service
+                                                                    |-- transactions-service
+                                                                    +-- scoring-service
  raw-uploads --trigger--> receipt-ocr --Vision OCR--> PUT /api/v1/receipts/{id}/result
 ```
 
@@ -45,8 +45,8 @@ docker compose -f deploy/docker/compose.yaml up --build -d
 | http://localhost:8081/readyz | accounts-service (8082 transactions, 8083 scoring) |
 | http://localhost:8081/openapi.yaml | API description of a service |
 
-The console routes `/api/v1/*` to the services exactly like the Ingress in
-the cloud. These credentials and `JWT_SECRET` are development-only values
+The console routes `/api/v1/*` to the services in both Compose and
+Kubernetes. These credentials and `JWT_SECRET` are development-only values
 from the compose file; real ones live in the Kubernetes Secret. Receipt
 upload needs Object Storage, so it is not available locally. Ports can be
 changed with `CONSOLE_PORT`, `ACCOUNTS_PORT`, `TRANSACTIONS_PORT` and
@@ -76,7 +76,7 @@ Order of the first deployment; each step links to its full instructions.
    for pod logs, two alert rules.
 3. **Kubernetes**: [deploy/README.md](deploy/README.md#kubernetes). Namespace,
    Secret from `deploy/k8s/secret.example.yaml`, then
-   `kubectl apply -k deploy/k8s`.
+   [attach the frontend Service to the Terraform ALB with Gwin](deploy/README.md#bootstrap-and-attach-the-console).
 4. **CI/CD**: set the GitHub secrets and variables listed in
    [deploy/README.md](deploy/README.md#cicd). After that every push to
    `main` runs `.github/workflows/deploy.yml`:

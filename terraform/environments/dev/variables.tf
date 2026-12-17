@@ -20,11 +20,10 @@ variable "zones" {
 }
 variable "placement" {
   type = object({
-    masters   = set(string)
-    workers   = set(string)
-    database  = set(string)
-    alb       = set(string)
-    functions = optional(set(string), [])
+    masters  = set(string)
+    workers  = set(string)
+    database = set(string)
+    alb      = set(string)
   })
 }
 variable "trusted_admin_cidrs" {
@@ -62,7 +61,7 @@ variable "kubernetes_version" {
 }
 variable "ingress_node_port" {
   type    = number
-  default = 30808
+  default = 30084
   validation {
     condition     = var.ingress_node_port >= 30000 && var.ingress_node_port <= 32767 && var.ingress_node_port != 30080
     error_message = "Use a Kubernetes NodePort in 30000–32767 other than ALB infrastructure port 30080."
@@ -139,8 +138,8 @@ variable "edge" {
 }
 variable "receipts" {
   type = object({
-    runtime         = string
-    entrypoint      = string
+    runtime         = optional(string, "golang123")
+    entrypoint      = optional(string, "index.Handler")
     memory_mb       = number
     timeout_seconds = number
     zip_path        = optional(string)
@@ -149,26 +148,14 @@ variable "receipts" {
       key    = string
       sha256 = string
     }))
-    prefix     = optional(string, "receipts/")
-    suffix     = optional(string)
-    use_vision = optional(bool, false)
-    pg_user    = string
-    environment_names = optional(object({
-      raw_bucket       = optional(string, "RAW_UPLOADS_BUCKET")
-      processed_bucket = optional(string, "PROCESSED_DATA_BUCKET")
-      pg_host          = optional(string, "PGHOST")
-      pg_port          = optional(string, "PGPORT")
-      pg_database      = optional(string, "PGDATABASE")
-      pg_user          = optional(string, "PGUSER")
-      pg_sslmode       = optional(string, "PGSSLMODE")
-      vision_folder    = optional(string, "VISION_FOLDER_ID")
-      pg_password      = optional(string, "PGPASSWORD")
-    }), {})
-    extra_environment = optional(map(string), {})
-    pg_password_secret = object({
+    attach_to_vpc         = optional(bool, false)
+    enable_execution_logs = optional(bool, true)
+    dead_letter_queue_arn = string
+    extra_environment     = optional(map(string), {})
+    jwt_secret = object({
       id         = string
       version_id = string
-      key        = string
+      key        = optional(string, "JWT_SECRET")
     })
   })
   default = null

@@ -36,7 +36,7 @@ Logs are JSON on stdout with a `level` field for Cloud Logging.
 | `JWT_SECRET` | required | Same secret as the services; keep it in Lockbox |
 | `FOLDER_ID` | required | Folder billed for Vision OCR |
 | `JWT_ISSUER` | `antifraud` | Must match the services |
-| `PROCESSED_BUCKET` | `processed-data` | Where OCR results are kept; empty disables it |
+| `PROCESSED_BUCKET` | `processed-data` | Where OCR results are kept |
 | `BANK_TIME_ZONE` | `Asia/Almaty` | Time zone of the times printed on receipts |
 | `S3_ENDPOINT` | `https://storage.yandexcloud.net` | |
 | `OCR_URL` | Vision `recognizeText` endpoint | |
@@ -44,17 +44,22 @@ Logs are JSON on stdout with a `level` field for Cloud Logging.
 
 ## Deployment notes (for the infrastructure roles)
 
-- Entry point `index.Handler`, Go runtime (the module targets Go 1.21, no
-  third-party dependencies). Check the exact runtime name and entry point
-  format against the current Cloud Functions documentation.
-- Service account of the function (e.g. `sa-functions`), least privilege:
-  read on `raw-uploads`, write on `processed-data`, `ai.vision.user`
-  (Vision OCR) in the folder, read access to the Lockbox secret with
-  `JWT_SECRET`.
-- Object Storage trigger on `raw-uploads`, event "create object", prefix
-  `receipts/`, with retries enabled (the function relies on them) and a
-  dead-letter queue for events that keep failing.
-- Timeout about 30 s; memory 128-256 MB is enough.
+- The Terraform examples use `golang123` and `index.Handler`. Use the CI
+  artifact or put the contents of this directory at the root of the ZIP and
+  remove the `go` directive from the archived `go.mod`. The Cloud Functions
+  builder selects the Go version for its plugin. [Go build documentation](https://yandex.cloud/en/docs/functions/lang/golang/dependencies)
+- Use the same version of the Lockbox `JWT_SECRET` entry to provision the
+  Kubernetes services and the function. Match `JWT_ISSUER` to the services.
+  The function reaches the public HTTPS API through Cloud Functions egress.
+- The runtime service account reads `raw-uploads` and writes `processed-data`
+  with access to the corresponding bucket encryption keys. It has
+  `ai.vision.user` in the folder and `lockbox.payloadViewer` on the JWT secret.
+- The Object Storage trigger watches object creation under `receipts/`.
+  The trigger event supplies the source bucket name. The trigger retries
+  invocation errors three times at ten-second intervals before using its
+  dead-letter queue.
+- See the [Terraform receipts module](../../../terraform/modules/receipts/README.md)
+  for VPC placement, ingress and queue configuration.
 
 ## Local run
 
