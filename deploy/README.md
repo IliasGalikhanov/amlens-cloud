@@ -7,8 +7,8 @@ cloud infrastructure in `terraform/` (role 1).
 ```
 deploy/
   docker/        Dockerfile for the 3 Go services, local compose stack, smoke test
-  Caddyfile      console web server (frontend/Dockerfile), same API routing as the Ingress
-  k8s/           Kubernetes manifests (kustomize): Deployments, Services, HPA, PDB, Ingress
+  Caddyfile      console web server (frontend/Dockerfile), routes API requests to three services
+  k8s/           Kubernetes manifests (kustomize): Deployments, Services, HPA, PDB, frontend NodePort
   monitoring/    Terraform: Monitoring dashboard, Cloud Logging group; alert specs; Fluent Bit
   load/          k6 load and failover tests, demo scripts, DEMO.md runbook
 .github/workflows/deploy.yml   CI/CD: Test & Lint -> Build & Push -> Deploy
@@ -52,7 +52,7 @@ node deploy/docker/smoke.mjs # automated: build, start, check, remove
 ```
 
 The console image (`frontend/Dockerfile`) serves the React build with Caddy.
-`deploy/Caddyfile` routes `/api/v1/*` by the same prefixes as the Ingress to
+`deploy/Caddyfile` routes `/api/v1/*` by prefix to
 `ACCOUNTS_UPSTREAM`, `TRANSACTIONS_UPSTREAM` and `SCORING_UPSTREAM`
 (default: the in-cluster Service names, port 8080), so the same image works
 in Kubernetes and in the local stack.
