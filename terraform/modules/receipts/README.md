@@ -2,7 +2,7 @@
 
 Set `receipts` to deploy the Go function and its Object Storage trigger. Supply an absolute ZIP path or a versioned private Object Storage package and SHA-256. The package hash rolls the function version when the code changes. The defaults are `golang123` and `index.Handler`. The CI artifact contains the source and module file at the archive root and omits the `go` directive from the packaged copy of `go.mod` for the Yandex builder. [Go runtime](https://yandex.cloud/en/docs/functions/lang/golang/) · [Go packaging](https://yandex.cloud/en/docs/functions/lang/golang/dependencies)
 
-Set `receipts.enable_execution_logs = true` on an environment with Cloud Logging support to capture receipt-ocr execution logs. When this is unset, the function inherits `enable_legacy_service_logs`. Use the function resource ID and `ERROR` level to find processing errors. [Function logging](https://yandex.cloud/en/docs/functions/operations/function/logs-write) · [Logging availability](https://yandex.cloud/en/docs/logging/)
+Set `receipts.enable_execution_logs = true` on an environment with Cloud Logging support to capture receipt-ocr execution logs. Dev defaults this option to true when receipts are configured. In prod, an unset option inherits `enable_legacy_service_logs`. Use the function resource ID and `ERROR` level to find processing errors. [Function logging](https://yandex.cloud/en/docs/functions/operations/function/logs-write) · [Logging availability](https://yandex.cloud/en/docs/logging/)
 
 ## Callback and credentials
 
