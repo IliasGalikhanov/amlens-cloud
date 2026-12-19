@@ -67,3 +67,17 @@ resource "yandex_mdb_postgresql_database" "main" {
   name       = local.database_name
   owner      = yandex_mdb_postgresql_user.owner.name
 }
+
+# Connection Manager generates a separate credential for each service.
+# Database CREATE for the application migrations is a separate SQL grant.
+resource "yandex_mdb_postgresql_user" "service" {
+  for_each = toset(["accounts_svc", "transactions_svc", "scoring_svc"])
+
+  cluster_id        = yandex_mdb_postgresql_cluster.main.id
+  name              = each.key
+  generate_password = true
+
+  permission {
+    database_name = yandex_mdb_postgresql_database.main.name
+  }
+}
