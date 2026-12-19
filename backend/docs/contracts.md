@@ -122,7 +122,7 @@ tables.
 `DATABASE_URL` example for Managed PostgreSQL with automatic failover:
 
 ```
-postgres://transactions_svc:<password>@c-<cluster-id>.rw.mdb.yandexcloud.net:6432/antifraud?sslmode=verify-full&sslrootcert=/etc/ssl/yandex/root.crt
+postgres://transactions_svc:<password>@c-<cluster-id>.rw.mdb.yandexcloud.net:6432/amlens?sslmode=verify-full&sslrootcert=/etc/ssl/yandex/root.crt
 ```
 
 The `c-<id>.rw` host always points to the current master. Alternatively list
