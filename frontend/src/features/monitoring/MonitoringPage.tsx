@@ -5,6 +5,7 @@ import { EmptyState, ErrorNotice, Loading } from '../../shared/ui/Notice.tsx';
 import { PageHeader } from '../../shared/ui/PageHeader.tsx';
 import { StatTile, StatTiles } from '../../shared/ui/StatTile.tsx';
 import { useAuth } from '../auth/AuthProvider.tsx';
+import { ClusterCard } from './ClusterCard.tsx';
 import { KubernetesSection } from './KubernetesSection.tsx';
 import { LinesChart } from './LinesChart.tsx';
 import { formatBytes, formatCores, formatRps, formatSeconds, formatShare, serviceHealth } from './monitoring.ts';
@@ -97,10 +98,12 @@ function Load({ data }: { data: Monitoring }) {
         <StatTile label="Экземпляры сервисов" value={`${up} из ${instances}`} hint="отвечают Prometheus" tone={up < instances || instances === 0 ? 'review' : 'approve'} icon="shield" />
       </StatTiles>
 
+      <ClusterCard data={data} />
+
       <div className="monitoring__charts">
-        <LinesChart {...chart} id="traffic-title" title="Запросы" subtitle="в секунду" lines={data.traffic} format={formatRps} floor={1} />
-        <LinesChart {...chart} id="latency-title" title="Время ответа" subtitle="p95 по сервисам" lines={data.latency} format={formatSeconds} floor={0.05} />
-        <LinesChart {...chart} id="errors-title" title="Ошибки 5xx" subtitle="доля запросов" lines={data.errors} format={formatShare} floor={0.01} />
+        <LinesChart {...chart} id="traffic-title" title="Запросы" subtitle="в секунду по сервисам" lines={data.traffic} format={formatRps} floor={1} now={(s) => s.rps} />
+        <LinesChart {...chart} id="latency-title" title="Время ответа" subtitle="p95: 95 % запросов быстрее" lines={data.latency} format={formatSeconds} floor={0.05} now={(s) => s.p95_seconds} limit={0.5} />
+        <LinesChart {...chart} id="errors-title" title="Ошибки 5xx" subtitle="доля запросов с ошибкой сервера" lines={data.errors} format={formatShare} floor={0.01} now={(s) => s.error_ratio} limit={0.01} />
       </div>
 
       <section className="section" aria-labelledby="services-title">

@@ -50,6 +50,7 @@ func queries(namespace string, step time.Duration) []query {
 		{name: "cpu", promql: `sum by (service) (rate(process_cpu_seconds_total{job="antifraud"}[1m]))`},
 		{name: "memory", promql: `sum by (service) (process_resident_memory_bytes{job="antifraud"})`},
 		{name: "pool", promql: `sum by (service) (db_pool_connections{state="acquired"}) / sum by (service) (db_pool_connections{state="max"})`},
+		{name: "calls", promql: `sum by (service, target) (rate(outbound_requests_total{job="antifraud"}[1m]))`},
 		{name: "traffic", promql: "sum" + byService + " (" + rps(span) + ")", ranged: true},
 		{name: "errors", promql: errorShare(span, byService), ranged: true},
 		{name: "latency", promql: p95(span, "service, le"), ranged: true},

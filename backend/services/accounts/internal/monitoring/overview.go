@@ -77,6 +77,13 @@ type ServiceLoad struct {
 	DBPoolRatio *float64 `json:"db_pool_ratio"`
 }
 
+// Call is how often one service calls another.
+type Call struct {
+	From string  `json:"from"`
+	To   string  `json:"to"`
+	RPS  float64 `json:"rps"`
+}
+
 // Node is one Kubernetes node.
 type Node struct {
 	Name        string   `json:"name"`
@@ -129,6 +136,7 @@ type Overview struct {
 	ErrorRatio  *float64      `json:"error_ratio"`
 	P95Seconds  *float64      `json:"p95_seconds"`
 	Services    []ServiceLoad `json:"services"`
+	Calls       []Call        `json:"calls"`
 	Traffic     []Line        `json:"traffic"`
 	Errors      []Line        `json:"errors"`
 	Latency     []Line        `json:"latency"`
@@ -142,7 +150,7 @@ func (s *Service) Overview(ctx context.Context, rangeKey string) Overview {
 	now := s.now().UTC().Truncate(time.Second)
 	out := Overview{
 		GeneratedAt: now, Range: rangeKey, StepSeconds: int(w.step.Seconds()), GrafanaURL: s.cfg.GrafanaURL,
-		Services: []ServiceLoad{}, Traffic: []Line{}, Errors: []Line{}, Latency: []Line{},
+		Services: []ServiceLoad{}, Calls: []Call{}, Traffic: []Line{}, Errors: []Line{}, Latency: []Line{},
 	}
 	tf, err := readTerraform(s.cfg.TerraformFile)
 	if err != nil {
@@ -171,6 +179,7 @@ func (s *Service) Overview(ctx context.Context, rangeKey string) Overview {
 	out.Partial = b.failed
 
 	out.Services = b.services(up)
+	out.Calls = b.calls()
 	out.RPS, out.ErrorRatio, out.P95Seconds = b.one("rps_all"), b.one("errors_all"), b.one("p95_all")
 	out.Traffic = b.lines("traffic", "service")
 	out.Errors = b.lines("errors", "service")
@@ -262,6 +271,20 @@ func (b *batch) services(up []sample) []ServiceLoad {
 		})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
+}
+
+func (b *batch) calls() []Call {
+	out := []Call{}
+	for _, s := range b.instants["calls"] {
+		out = append(out, Call{From: s.labels["service"], To: s.labels["target"], RPS: s.value})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].From != out[j].From {
+			return out[i].From < out[j].From
+		}
+		return out[i].To < out[j].To
+	})
 	return out
 }
 

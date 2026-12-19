@@ -20,6 +20,9 @@ export interface ServiceLoad {
   db_pool_ratio: number | null;
 }
 
+/** How often one service calls another. */
+export interface ServiceCall { from: string; to: string; rps: number }
+
 export interface ClusterNode {
   name: string;
   ready: boolean;
@@ -71,6 +74,7 @@ export interface Monitoring {
   error_ratio: number | null;
   p95_seconds: number | null;
   services: ServiceLoad[];
+  calls: ServiceCall[];
   traffic: MetricLine[];
   errors: MetricLine[];
   latency: MetricLine[];

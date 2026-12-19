@@ -48,6 +48,7 @@ func TestOverviewFromPrometheus(t *testing.T) {
 		`count by (app) (up`:                                                           `{"metric":{"app":"accounts-service"},"value":[1,"3"]}`,
 		`sum by (service) (process_resident`:                                           `{"metric":{"service":"accounts-service"},"value":[1,"1048576"]}`,
 		`histogram_quantile(0.95, sum by (service, le)`:                                `{"metric":{"service":"accounts-service"},"value":[1,"NaN"]}`,
+		`sum by (service, target)`:                                                     `{"metric":{"service":"transactions-service","target":"accounts-service"},"value":[1,"1.5"]}`,
 		`histogram_quantile(0.95, sum by (le)`:                                         `{"metric":{},"value":[1,"0.12"]}`,
 		`max by (node) (kube_node_status_condition`:                                    `{"metric":{"node":"n1"},"value":[1,"1"]},{"metric":{"node":"n2"},"value":[1,"0"]}`,
 		`max by (pod, node) (kube_pod_info`:                                            `{"metric":{"pod":"a-1","node":"n1"},"value":[1,"1"]}`,
@@ -68,6 +69,9 @@ func TestOverviewFromPrometheus(t *testing.T) {
 	}
 	if o.P95Seconds == nil || *o.P95Seconds != 0.12 || o.RPS != nil {
 		t.Fatalf("totals %v %v", o.P95Seconds, o.RPS)
+	}
+	if len(o.Calls) != 1 || o.Calls[0] != (Call{From: "transactions-service", To: "accounts-service", RPS: 1.5}) {
+		t.Fatalf("calls %+v", o.Calls)
 	}
 	k := o.Kubernetes
 	if k == nil || len(k.Nodes) != 2 || !k.Nodes[0].Ready || k.Nodes[1].Ready || k.Nodes[0].Pods != 1 {
