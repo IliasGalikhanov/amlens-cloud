@@ -33,6 +33,7 @@ export const router = createBrowserRouter([
           { path: 'rules/:ruleId', element: <RuleEditPage /> },
           // The graph library is large: load it only when the screen is opened.
           { path: 'transfers', lazy: async () => ({ Component: (await import('../features/transfers/TransfersPage.tsx')).TransfersPage }) },
+          { path: 'monitoring', lazy: async () => ({ Component: (await import('../features/monitoring/MonitoringPage.tsx')).MonitoringPage }) },
           { path: '*', element: <NotFound /> },
         ],
       },

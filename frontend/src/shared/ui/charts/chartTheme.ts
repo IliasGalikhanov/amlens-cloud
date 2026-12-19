@@ -13,6 +13,8 @@ export function chartColors() {
     review: token('--chart-review', '#F0A23B'),
     declined: token('--chart-decline', '#E2554D'),
     accent: token('--chart-accent', '#3D6FD6'),
+    series2: token('--chart-series-2', '#0F9D8A'),
+    series3: token('--chart-series-3', '#8B5CF6'),
     grid: token('--chart-grid', '#ECECF0'),
     axis: token('--ink-3', '#6E6E73'),
     ink: token('--ink', '#1D1D1F'),

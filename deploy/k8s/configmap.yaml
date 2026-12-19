@@ -20,6 +20,11 @@ data:
 
   # accounts-service
   BCRYPT_COST: "12"
+  # Admin monitoring screen (deploy/monitoring/prometheus). Until Prometheus is
+  # installed the screen says it is unavailable; nothing else depends on it.
+  PROMETHEUS_URL: "http://prometheus.monitoring.svc:9090"
+  K8S_NAMESPACE: "antifraud"
+  TERRAFORM_STATUS_FILE: "/etc/antifraud/terraform/status.json"
 
   # transactions-service: calls the other services by their Service DNS names
   ACCOUNTS_URL: "http://accounts-service:8080"

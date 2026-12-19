@@ -1,0 +1,31 @@
+# Prometheus, kube-state-metrics and Grafana in their own namespace.
+# Render:  kubectl kustomize deploy/monitoring/prometheus
+# Apply:   create the namespace and the grafana-admin Secret first (see README.md), then
+#          kubectl apply -k deploy/monitoring/prometheus
+# There is no common "namespace:" here: one Role belongs to namespace antifraud.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - namespace.yaml
+  - rbac.yaml
+  - prometheus.yaml
+  - kube-state-metrics.yaml
+  - grafana.yaml
+  - networkpolicy.yaml
+
+# The generated names change with the content, so a new config restarts the pods.
+configMapGenerator:
+  - name: prometheus-config
+    namespace: monitoring
+    files:
+      - prometheus.yml
+  - name: grafana-provisioning
+    namespace: monitoring
+    files:
+      - grafana/datasource.yml
+      - grafana/provider.yml
+  - name: grafana-dashboards
+    namespace: monitoring
+    files:
+      - grafana/antifraud.json

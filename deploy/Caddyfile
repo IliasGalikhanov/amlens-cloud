@@ -14,7 +14,7 @@
 		respond "ok" 200
 	}
 
-	@accounts path /api/v1/auth /api/v1/auth/* /api/v1/users /api/v1/users/* /api/v1/accounts /api/v1/accounts/*
+	@accounts path /api/v1/auth /api/v1/auth/* /api/v1/users /api/v1/users/* /api/v1/accounts /api/v1/accounts/* /api/v1/monitoring /api/v1/monitoring/*
 	handle @accounts {
 		reverse_proxy {$ACCOUNTS_UPSTREAM:accounts-service:8080}
 	}

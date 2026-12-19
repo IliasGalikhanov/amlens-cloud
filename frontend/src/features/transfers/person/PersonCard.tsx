@@ -9,7 +9,7 @@ import { axisTick, chartColors } from '../../../shared/ui/charts/chartTheme.ts';
 import { ChartLegend, ChartTooltipCard } from '../../../shared/ui/charts/ChartTooltip.tsx';
 import { profileSummary } from '../../accounts/profile/profileStats.ts';
 import { useAllTransactions } from '../../transactions/queries.ts';
-import type { Selection } from '../TransferCanvas.tsx';
+import type { Selection } from '../transferView.tsx';
 import type { TransferGraph } from '../transferGraph.ts';
 import { loopPath, loopTitle } from '../loopNames.ts';
 import { initials, personCounterparties, personFlows, personSummary, recentTransfers } from './personStats.ts';

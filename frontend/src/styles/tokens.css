@@ -44,6 +44,8 @@
   --chart-review: #F5A524;
   --chart-decline: #FF4D4F;
   --chart-accent: #3B82F6;
+  --chart-series-2: #0F9D8A;  /* second and third line where colour means "which one" */
+  --chart-series-3: #8B5CF6;
   --chart-grid: #EEF0F4;
 
   /* Type: Inter as the open stand-in for SF Pro */

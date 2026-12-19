@@ -29,7 +29,7 @@ The load balancer routes by path prefix:
 
 | Path prefix | Service |
 |---|---|
-| `/api/v1/auth`, `/api/v1/users`, `/api/v1/accounts` | accounts-service |
+| `/api/v1/auth`, `/api/v1/users`, `/api/v1/accounts`, `/api/v1/monitoring` | accounts-service |
 | `/api/v1/transactions`, `/api/v1/receipts`, `/api/v1/stats` | transactions-service |
 | `/api/v1/rules`, `/api/v1/policy`, `/api/v1/evaluations` | scoring-service |
 
@@ -97,6 +97,10 @@ ConfigMap (plain settings) and Secret (marked **secret**). Defaults in brackets.
 
 **accounts-service**: `BCRYPT_COST` [12]; `BOOTSTRAP_ADMIN_EMAIL` and
 `BOOTSTRAP_ADMIN_PASSWORD` **secret**, optional, create the first admin once.
+Admin monitoring screen, all optional: `PROMETHEUS_URL` [empty, the screen says
+"not connected"], `K8S_NAMESPACE` [`antifraud`], `TERRAFORM_STATUS_FILE` (summary
+from `scripts/terraform-status.mjs`), `GRAFANA_URL` (link on the screen). Readiness
+does not depend on them.
 
 **transactions-service**: `ACCOUNTS_URL`, `SCORING_URL` (required),
 `ACCOUNTS_TIMEOUT`, `SCORING_TIMEOUT` [2s], `BANK_TIME_ZONE` [Asia/Almaty],
@@ -122,7 +126,7 @@ tables.
 `DATABASE_URL` example for Managed PostgreSQL with automatic failover:
 
 ```
-postgres://transactions_svc:<password>@c-<cluster-id>.rw.mdb.yandexcloud.net:6432/antifraud?sslmode=verify-full&sslrootcert=/etc/ssl/yandex/root.crt
+postgres://transactions_svc:<password>@c-<cluster-id>.rw.mdb.yandexcloud.net:6432/amlens?sslmode=verify-full&sslrootcert=/etc/ssl/yandex/root.crt
 ```
 
 The `c-<id>.rw` host always points to the current master. Alternatively list
@@ -148,7 +152,7 @@ frontend origin, once the browser uploads directly.
 | Account | Used by | Roles |
 |---|---|---|
 | `sa-k8s-nodes` | node group | `container-registry.images.puller` |
-| `sa-receipts-signer` | static access key in the transactions Secret | `storage.editor` on bucket `raw-uploads` only (signing a PUT needs write, a GET needs read) |
+| `sa-receipts-signer` | static access key in the transactions Secret | `storage.uploader` on bucket `raw-uploads` only (includes read) and `kms.keys.encrypterDecrypter` on its key (a signed PUT encrypts, a signed GET decrypts) |
 | `sa-functions` | receipt-ocr | `storage.viewer` on `raw-uploads`, `storage.uploader` on `processed-data`, `ai.vision.user` in the folder, `lockbox.payloadViewer` on the JWT secret |
 | `sa-trigger` | Object Storage trigger | `functions.functionInvoker` on receipt-ocr |
 

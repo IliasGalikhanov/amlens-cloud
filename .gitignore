@@ -82,3 +82,6 @@ key.json
 *-sa-key.json
 *-authorized-key.json
 *.tfplan.json
+
+# Local Terraform summary for the monitoring screen
+deploy/docker/status/

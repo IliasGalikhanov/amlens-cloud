@@ -107,3 +107,13 @@ spec:
             readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
+          volumeMounts:
+            - name: terraform-status
+              mountPath: /etc/antifraud/terraform
+              readOnly: true
+      volumes:
+        # Summary for the admin monitoring screen, see deploy/monitoring/prometheus/README.md.
+        - name: terraform-status
+          configMap:
+            name: terraform-status
+            optional: true
