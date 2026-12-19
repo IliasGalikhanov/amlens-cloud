@@ -122,7 +122,7 @@ tables.
 `DATABASE_URL` example for Managed PostgreSQL with automatic failover:
 
 ```
-postgres://transactions_svc:<password>@c-<cluster-id>.rw.mdb.yandexcloud.net:6432/antifraud?sslmode=verify-full&sslrootcert=/etc/ssl/yandex/root.crt
+postgres://transactions_svc:<password>@c-<cluster-id>.rw.mdb.yandexcloud.net:6432/amlens?sslmode=verify-full&sslrootcert=/etc/ssl/yandex/root.crt
 ```
 
 The `c-<id>.rw` host always points to the current master. Alternatively list
@@ -148,7 +148,7 @@ frontend origin, once the browser uploads directly.
 | Account | Used by | Roles |
 |---|---|---|
 | `sa-k8s-nodes` | node group | `container-registry.images.puller` |
-| `sa-receipts-signer` | static access key in the transactions Secret | `storage.editor` on bucket `raw-uploads` only (signing a PUT needs write, a GET needs read) |
+| `sa-receipts-signer` | static access key in the transactions Secret | `storage.uploader` on bucket `raw-uploads` only (includes read) and `kms.keys.encrypterDecrypter` on its key (a signed PUT encrypts, a signed GET decrypts) |
 | `sa-functions` | receipt-ocr | `storage.viewer` on `raw-uploads`, `storage.uploader` on `processed-data`, `ai.vision.user` in the folder, `lockbox.payloadViewer` on the JWT secret |
 | `sa-trigger` | Object Storage trigger | `functions.functionInvoker` on receipt-ocr |
 
