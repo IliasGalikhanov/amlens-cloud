@@ -9,7 +9,7 @@ locals {
       bucket       = "raw"
       id           = var.signer_id
       storage_role = "storage.uploader"
-      key_role     = "kms.keys.encrypter"
+      key_role     = "kms.keys.encrypterDecrypter"
     }
     }, var.enable_receipts ? {
     receipt_input = {
