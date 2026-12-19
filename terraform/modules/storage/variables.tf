@@ -21,6 +21,11 @@ variable "retention_days" {
     processed = number
     versions  = number
   })
+
+  validation {
+    condition     = var.retention_days.processed > 30
+    error_message = "Set retention_days.processed above 30 so results survive the day-30 COLD transition."
+  }
 }
 variable "versioning" { type = bool }
 variable "protect_keys" { type = bool }

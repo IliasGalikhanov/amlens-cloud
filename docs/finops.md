@@ -12,8 +12,8 @@ These are capacity and pricing scenarios for the integrated architecture. They a
 | App requests per user / total | 120 / 12,000 | 120 / 120,000 | 120 / 1,200,000 |
 | Uploads per user / total | 4 / 400 | 4 / 4,000 | 4 / 40,000 |
 | Raw input / result per receipt | 2 MiB / 0.25 MiB | 2 MiB / 0.25 MiB | 2 MiB / 0.25 MiB |
-| Raw / result retention | 7 / 14 days | 30 / 90 days | 30 / 90 days |
-| Raw + processed steady-state storage | 0.23 GiB | 10.74 GiB | 107.42 GiB |
+| Raw / result retention | 7 / 60 days | 30 / 90 days | 30 / 90 days |
+| Raw + processed steady-state storage | 0.38 GiB | 10.74 GiB | 107.42 GiB |
 | Vision one-page printed-text requests | 400 | 4,000 | 40,000 |
 | Function invocations incl. 5% retry, at 256 MiB and 2 sec | 420 / 0.058 GiB-h | 4,200 / 0.583 GiB-h | 42,000 / 5.833 GiB-h |
 | Internet egress from ALB / additional NAT egress | 5 / 5 GiB | 50 / 15 GiB | 500 / 40 GiB |

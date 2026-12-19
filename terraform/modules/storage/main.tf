@@ -72,6 +72,14 @@ resource "yandex_storage_bucket" "data" {
       days = each.value.days
     }
 
+    dynamic "transition" {
+      for_each = each.key == "processed" ? [30] : []
+      content {
+        days          = transition.value
+        storage_class = "COLD"
+      }
+    }
+
     dynamic "noncurrent_version_expiration" {
       for_each = var.versioning ? [var.retention_days.versions] : []
       content {

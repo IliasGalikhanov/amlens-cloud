@@ -39,7 +39,7 @@ variables {
     raw       = "amlens-mock-raw-uploads"
     processed = "amlens-mock-processed-data"
   }
-  retention_days = { raw = 7, processed = 14, versions = 7 }
+  retention_days = { raw = 7, processed = 60, versions = 7 }
   edge = {
     domain                  = "dev.example.test"
     client_cidrs            = ["203.0.113.64/28"]

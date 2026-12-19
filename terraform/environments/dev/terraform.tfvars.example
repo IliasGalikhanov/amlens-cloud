@@ -48,7 +48,7 @@ bucket_names = {
 }
 retention_days = {
   raw       = 7
-  processed = 14
+  processed = 60 # Move to COLD on day 30, then expire on day 60.
   versions  = 7
 }
 cors_origins = []

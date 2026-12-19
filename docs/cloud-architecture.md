@@ -100,7 +100,7 @@ Use dedicated VPCs and folders. Do not route the current unauthenticated regular
 | Database | One `b2.medium` host, 10 GiB SSD | Two `s3-c2-m8` hosts across zones, 50 GiB SSD each, automatic failover |
 | PostgreSQL backups | Daily 00:00 UTC, 7 days | Daily 00:00 UTC, 28 days |
 | Maintenance | Wednesday | Sunday |
-| Storage | 7-day raw, 14-day processed retention | 30-day raw, 90-day processed and 30 days of noncurrent-version retention |
+| Storage | 7-day raw, 60-day processed retention, COLD at day 30 | 30-day raw, 90-day processed with COLD at day 30 and 30 days of noncurrent-version retention |
 | Deletion protection | Encrypted shared state protected | Same state protection plus DB, data KMS keys, managed certificate and reserved address |
 | Edge and receipt processing | Optional, default closed | Optional, default closed. Configure two ALB zones and approve access before opening. |
 | Observability | Stable IDs and service metrics | Same IDs for Monium dashboards and alerts, with optional native logs on eligible accounts |
