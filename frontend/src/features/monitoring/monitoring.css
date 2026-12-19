@@ -1,0 +1,33 @@
+.monitoring__updated { font-size: var(--text-sm); margin-right: var(--space-2); font-variant-numeric: tabular-nums; }
+.monitoring__partial { margin-bottom: var(--gap); background: var(--review-wash); color: var(--review-ink); }
+
+.monitoring__charts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
+.monitoring__chart { display: grid; gap: var(--space-3); }
+
+.monitoring__name { font-weight: 500; white-space: nowrap; }
+.monitoring__sub { font-size: var(--text-xs); color: var(--ink-3); white-space: nowrap; }
+.monitoring__pods td { padding-block: 10px; }
+
+.meter { display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
+.meter__track { display: block; width: 88px; height: 6px; border-radius: 3px; background: var(--fill-strong); overflow: hidden; }
+.meter__fill { display: block; height: 100%; border-radius: 3px; background: var(--chart-accent); }
+.meter__fill--warning { background: var(--chart-review); }
+.meter__fill--bad { background: var(--chart-decline); }
+.meter__value { font-variant-numeric: tabular-nums; }
+
+.spark { display: block; width: 120px; height: 28px; overflow: visible; }
+.spark path { fill: none; stroke: var(--chart-accent); stroke-width: 2; stroke-linejoin: round; }
+
+.monitoring__terraform { display: grid; grid-template-columns: minmax(200px, 1fr) 2fr; gap: var(--space-6); }
+.monitoring__terraform-total { margin-bottom: var(--space-3); }
+.module-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); font-size: var(--text-sm); }
+.module-bars li { display: grid; grid-template-columns: 160px 1fr 32px; align-items: center; gap: var(--space-3); }
+.module-bars__name { overflow-wrap: anywhere; }
+.module-bars__track span { display: block; height: 10px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--chart-accent); }
+.module-bars__count { text-align: right; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 1100px) { .monitoring__charts { grid-template-columns: 1fr; } }
+@media (max-width: 720px) {
+  .monitoring__terraform { grid-template-columns: 1fr; }
+  .module-bars li { grid-template-columns: 110px 1fr 32px; }
+}

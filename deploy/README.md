@@ -146,6 +146,9 @@ cd - && LOG_GROUP_ID=... SA_ID=... K8S_CLUSTER_ID=... deploy/monitoring/logging/
   screenshots (`level = "ERROR"`, one `request_id` across services) are in
   `monitoring/logging/queries.md`.
 
+- Prometheus, Grafana and the admin screen `/monitoring` in the console:
+  [monitoring/prometheus/README.md](monitoring/prometheus/README.md).
+
 ## Live demo
 
 Failover (`kubectl delete pod`, Managed PostgreSQL master switch) and the
@@ -183,11 +186,10 @@ k6 load test with HPA: step-by-step in [load/DEMO.md](load/DEMO.md).
 - Manifests are schema-checked (kubeconform, K8s 1.33) and the images were
   run with PostgreSQL in docker compose, but nothing has been applied to the
   real cluster yet: the cloud side (items A1-A12) is not ready.
-- The dashboard uses only built-in Yandex Cloud metrics. The services'
-  own Prometheus metrics (`/metrics`: per-route latency, fraud decisions)
-  are not shipped yet; next step is Yandex Managed Prometheus with a
-  scraping agent in the cluster.
-- No NetworkPolicy yet (Calico is enabled in the cluster). A default-deny
+- The Yandex Monitoring dashboard uses only built-in metrics. The services' own
+  Prometheus metrics (`/metrics`) are collected by `monitoring/prometheus`, which
+  keeps two days of history without a persistent disk.
+- No NetworkPolicy in namespace `antifraud` yet (Calico is enabled in the cluster). A default-deny
   policy with exceptions for the ALB, the service calls and PostgreSQL is
   the next hardening step.
 - Yandex Monitoring alerts are created in the console from the YAML specs,

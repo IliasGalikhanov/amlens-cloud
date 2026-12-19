@@ -20,6 +20,7 @@ import (
 	"github.com/IliasGalikhanov/amlens-cloud/backend/services/accounts/internal/app"
 	"github.com/IliasGalikhanov/amlens-cloud/backend/services/accounts/internal/infra/postgres"
 	"github.com/IliasGalikhanov/amlens-cloud/backend/services/accounts/internal/infra/security"
+	"github.com/IliasGalikhanov/amlens-cloud/backend/services/accounts/internal/monitoring"
 	accountshttp "github.com/IliasGalikhanov/amlens-cloud/backend/services/accounts/internal/transport/http"
 )
 
@@ -40,6 +41,9 @@ type settings struct {
 	// Optional first administrator, created once if the email is free.
 	BootstrapAdminEmail    string
 	BootstrapAdminPassword string
+
+	// Monitoring screen; without PROMETHEUS_URL it says "not connected".
+	Monitoring monitoring.Config
 }
 
 func loadSettings() (settings, error) {
@@ -62,6 +66,13 @@ func loadSettings() (settings, error) {
 
 		BootstrapAdminEmail:    r.String("BOOTSTRAP_ADMIN_EMAIL", ""),
 		BootstrapAdminPassword: r.String("BOOTSTRAP_ADMIN_PASSWORD", ""),
+
+		Monitoring: monitoring.Config{
+			PrometheusURL: r.String("PROMETHEUS_URL", ""),
+			Namespace:     r.String("K8S_NAMESPACE", "antifraud"),
+			TerraformFile: r.String("TERRAFORM_STATUS_FILE", ""),
+			GrafanaURL:    r.String("GRAFANA_URL", ""),
+		},
 	}
 	if (s.BootstrapAdminEmail == "") != (s.BootstrapAdminPassword == "") {
 		return s, fmt.Errorf("invalid configuration: set both BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD or neither")
@@ -132,12 +143,13 @@ func run() error {
 	}
 
 	router := accountshttp.NewRouter(accountshttp.Deps{
-		Log:      log,
-		Probes:   probes,
-		Accounts: app.NewService(postgres.NewRepository(pool)),
-		Auth:     authSvc,
-		Tokens:   tokens,
-		Metrics:  m,
+		Log:        log,
+		Probes:     probes,
+		Accounts:   app.NewService(postgres.NewRepository(pool)),
+		Auth:       authSvc,
+		Tokens:     tokens,
+		Metrics:    m,
+		Monitoring: monitoring.NewService(cfg.Monitoring, log),
 	})
 
 	err = httpserver.Run(ctx, httpserver.Config{

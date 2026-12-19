@@ -70,6 +70,7 @@ replicas start at once safely.
 | `JWT_ISSUER` | `antifraud` | `iss` claim, checked on every request |
 | `JWT_TTL` | `1h` | Access token lifetime |
 | `BCRYPT_COST` | `12` | Password hashing cost (accounts-service) |
+| `PROMETHEUS_URL`, `GRAFANA_URL`, `K8S_NAMESPACE`, `TERRAFORM_STATUS_FILE` | empty (`antifraud` for the namespace) | Admin monitoring screen (accounts-service), see `deploy/monitoring/prometheus/README.md` |
 | `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` | empty | First admin, created once if the email is free (accounts-service) |
 | `ACCOUNTS_URL` | required | accounts-service base URL (transactions-service) |
 | `ACCOUNTS_TIMEOUT` | `2s` | Timeout of one call to accounts-service |
@@ -113,6 +114,7 @@ service verifies tokens itself with the shared `JWT_SECRET`; send
 |---|---|---|---|
 | `POST /api/v1/auth/login` | public | `email`, `password` | 200 `{access_token, token_type, expires_in, expires_at, user}` |
 | `GET /api/v1/auth/me` | admin, analyst | | 200 user |
+| `GET /api/v1/monitoring/overview` | admin | `?range=15m\|1h\|6h\|24h` | 200 load, Kubernetes and Terraform summary |
 | `POST /api/v1/users` | admin | `email`, `password` (≥10 chars), `role` (admin/analyst) | 201 user |
 
 Passwords are stored as bcrypt hashes. A wrong email and a wrong password give

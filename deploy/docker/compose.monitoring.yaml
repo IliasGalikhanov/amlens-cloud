@@ -1,0 +1,55 @@
+# Prometheus and Grafana on top of the local stack. From the repository root:
+#   docker compose -f deploy/docker/compose.yaml -f deploy/docker/compose.monitoring.yaml up --build -d
+#   open http://localhost:8080/monitoring   # console, as admin@bank.kz
+#   open http://localhost:3000              # Grafana, admin / change-me-please (dev only)
+# Optional Terraform block on the screen: write deploy/docker/status/terraform.json
+# with scripts/terraform-status.mjs (the folder is git-ignored).
+# Host ports: GRAFANA_PORT, PROMETHEUS_PORT. Paths are relative to deploy/docker.
+services:
+  accounts:
+    environment:
+      PROMETHEUS_URL: http://prometheus:9090
+      GRAFANA_URL: http://localhost:${GRAFANA_PORT:-3000}
+      TERRAFORM_STATUS_FILE: /status/terraform.json
+    volumes:
+      - ./status:/status:ro
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=2d
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus:/prometheus
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    restart: unless-stopped
+    ports: ["127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"]
+
+  grafana:
+    image: grafana/grafana:12.2.0
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: change-me-please
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana-dashboards/antifraud.json
+    volumes:
+      - ../monitoring/prometheus/grafana/datasource.yml:/etc/grafana/provisioning/datasources/datasource.yml:ro
+      - ../monitoring/prometheus/grafana/provider.yml:/etc/grafana/provisioning/dashboards/provider.yml:ro
+      - ../monitoring/prometheus/grafana/antifraud.json:/var/lib/grafana-dashboards/antifraud.json:ro
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    restart: unless-stopped
+    depends_on: [prometheus]
+    ports: ["127.0.0.1:${GRAFANA_PORT:-3000}:3000"]
+
+volumes:
+  prometheus:

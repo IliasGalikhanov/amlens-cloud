@@ -1,0 +1,12 @@
+# Prometheus of the local stack (compose.monitoring.yaml). There is no cluster
+# here, so only the services are scraped; the labels match the in-cluster config.
+global:
+  scrape_interval: 15s
+  scrape_timeout: 10s
+
+scrape_configs:
+  - job_name: antifraud
+    static_configs:
+      - { targets: ["accounts:8080"], labels: { app: accounts-service } }
+      - { targets: ["transactions:8080"], labels: { app: transactions-service } }
+      - { targets: ["scoring:8080"], labels: { app: scoring-service } }
