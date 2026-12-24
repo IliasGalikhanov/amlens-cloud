@@ -16,5 +16,5 @@ thresholds:
 no_data: ok             # no traffic -> no errors
 notification:
   channel: antifraud-team-email
-  notify_on: [alarm, warning, ok]
-  repeat: 10m
+  notify_on: [alarm, warning, ok, no_data, error]
+  repeat: never
