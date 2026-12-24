@@ -1,0 +1,24 @@
+.path { display: grid; grid-template-columns: auto minmax(120px, 1fr) auto; gap: clamp(16px, 3vw, 40px); align-items: center; padding: 36px 0 44px; }
+.path__end { display: grid; gap: 2px; min-width: 0; max-width: 360px; }
+.path__role { color: var(--ink-3); font-size: var(--text-sm); }
+.path__name { font-size: var(--text-lg); font-weight: 600; letter-spacing: -0.025em; line-height: 1.2; overflow-wrap: anywhere; }
+.path__name a:hover { text-underline-offset: 4px; }
+.path__note { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); color: var(--ink-3); font-size: var(--text-sm); }
+.path .is-risk { color: var(--decline); font-weight: 600; }
+
+/* The line: whole when the money went through, dashed while it waits, cut when it was stopped */
+.path__way { --way: var(--ink); display: grid; gap: 6px; justify-items: center; color: var(--ink-3); font-size: var(--text-sm); }
+.path__label { white-space: nowrap; }
+.path__line { position: relative; width: 100%; height: 16px; }
+.path__line::before { content: ""; position: absolute; left: 0; right: 0; top: 7px; border-top: 2px solid var(--way); }
+.path__line::after { content: ""; position: absolute; right: 1px; top: 3px; width: 10px; height: 10px; border: solid var(--way); border-width: 2px 2px 0 0; transform: rotate(45deg); }
+.path--review .path__way, .path--declined .path__way { --way: var(--decline); color: var(--decline); }
+.path--review .path__line::before, .path--pending .path__line::before { border-top-style: dashed; }
+.path--declined .path__line::before { right: 50%; }
+.path--declined .path__line::after { right: auto; left: calc(50% - 1px); top: 0; width: 2px; height: 16px; border: 0; background: var(--way); transform: none; }
+
+@media (max-width: 720px) {
+  .path { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); padding: var(--space-5) 0 var(--space-6); }
+  .path__end { max-width: none; }
+  .path__way { justify-items: start; }
+}

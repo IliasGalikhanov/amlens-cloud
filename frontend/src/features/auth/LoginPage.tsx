@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react';
+import { Component, lazy, Suspense, useState, type FormEvent, type ReactNode } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router';
+import { hasWebGL } from '../../shared/lib/webgl.ts';
 import { ErrorNotice } from '../../shared/ui/Notice.tsx';
 import { Icon } from '../../shared/ui/Icon.tsx';
 import { useAuth } from './AuthProvider.tsx';
@@ -7,12 +8,15 @@ import { safeNext } from './session.ts';
 import '../../shared/ui/ui.css';
 import './LoginPage.css';
 
-/** What the console does, shown as small cards over the picture on the right. Illustrative, not live data. */
-const glimpses = [
-  { tone: 'decline', icon: 'shield', title: 'Перевод отклонён', text: '1 502 009 ₸ · балл риска 82' },
-  { tone: 'accent', icon: 'loop', title: 'Найден круг из 4 счетов', text: 'деньги вернулись отправителю за 3 часа' },
-  { tone: 'approve', icon: 'check', title: 'Очередь разобрана', text: '18 операций за 12 минут' },
-] as const;
+// three.js is large and only decorates this page, so the form never waits for it.
+const LoginNetwork = lazy(() => import('./LoginNetwork.tsx'));
+
+/** The picture may fail to load; signing in must still work. */
+class Quiet extends Component<{ children: ReactNode }, { broken: boolean }> {
+  state = { broken: false };
+  static getDerivedStateFromError() { return { broken: true }; }
+  render() { return this.state.broken ? null : this.props.children; }
+}
 
 export function LoginPage() {
   const { user, signIn, signOutReason } = useAuth();
@@ -25,6 +29,8 @@ export function LoginPage() {
   const [shown, setShown] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  // A phone shows the form alone and does not download the picture.
+  const [wide] = useState(() => window.matchMedia('(min-width: 901px)').matches && hasWebGL());
 
   if (user && !busy) return <Navigate to={next} replace />;
 
@@ -42,12 +48,12 @@ export function LoginPage() {
   }
 
   return (
-    <main className="login">
+    <main className={`login${wide ? '' : ' login--plain'}`}>
       <section className="login__side">
         <div className="login__brand"><span className="brand-mark" aria-hidden="true" />AERO</div>
 
         <form className="login__form" onSubmit={submit} noValidate>
-          <div className="login__heading login__rise" style={{ animationDelay: '60ms' }}>
+          <div className="login__heading">
             <h1>Добро пожаловать</h1>
             <p>Войдите, чтобы проверять операции и управлять правилами скоринга</p>
           </div>
@@ -56,7 +62,7 @@ export function LoginPage() {
             <p className="login__note">Сессия закончилась. Войдите снова, чтобы продолжить.</p>
           )}
 
-          <label className="login__field login__rise" style={{ animationDelay: '140ms' }}>
+          <label className="login__field">
             <span>Рабочий email</span>
             <input
               type="email" name="email" autoComplete="username" required autoFocus placeholder="name@bank.kz"
@@ -64,7 +70,7 @@ export function LoginPage() {
             />
           </label>
 
-          <label className="login__field login__rise" style={{ animationDelay: '200ms' }}>
+          <label className="login__field">
             <span>Пароль</span>
             <span className="login__password">
               <input
@@ -82,11 +88,11 @@ export function LoginPage() {
 
           {error !== null && <ErrorNotice error={error} />}
 
-          <button className="login__submit login__rise" style={{ animationDelay: '260ms' }} type="submit" disabled={busy || !email || !password}>
+          <button className="login__submit" type="submit" disabled={busy || !email || !password}>
             {busy ? 'Входим…' : 'Войти'}
           </button>
 
-          <p className="login__help login__rise" style={{ animationDelay: '320ms' }}>
+          <p className="login__help">
             Нет доступа? Учётные записи аналитиков заводит администратор банка.
           </p>
         </form>
@@ -94,21 +100,12 @@ export function LoginPage() {
         <p className="login__foot">Антифрод-консоль · только для сотрудников</p>
       </section>
 
-      <section className="login__art" aria-hidden="true">
-        <div className="login__picture">
-          <div className="login__glimpses">
-            {glimpses.map((card, i) => (
-              <div key={card.title} className={`login__glimpse login__glimpse--${card.tone}`} style={{ animationDelay: `${500 + i * 160}ms` }}>
-                <span className="login__glimpse-icon"><Icon name={card.icon} size={18} /></span>
-                <span className="login__glimpse-text">
-                  <strong>{card.title}</strong>
-                  <span>{card.text}</span>
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
+      {wide && (
+        <section className="login__art" aria-hidden="true">
+          <Quiet><Suspense fallback={null}><LoginNetwork /></Suspense></Quiet>
+          <p>Так консоль видит переводы: красным отмечен круг, по которому деньги вернулись к отправителю. Это пример, а не данные банка.</p>
+        </section>
+      )}
     </main>
   );
 }

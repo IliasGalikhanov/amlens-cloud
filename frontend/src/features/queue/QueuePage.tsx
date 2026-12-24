@@ -3,7 +3,6 @@ import { Link, useNavigate, useParams } from 'react-router';
 import type { Transaction } from '../../shared/api/types.ts';
 import { plural } from '../../shared/lib/format.ts';
 import { formatMoney, sumAmounts } from '../../shared/lib/money.ts';
-import { useSwissTheme } from '../../shared/lib/useSwissTheme.ts';
 import { Amount } from '../../shared/ui/Amount.tsx';
 import { ErrorNotice, Loading } from '../../shared/ui/Notice.tsx';
 import { isTyping } from '../transactions/keyboard.ts';
@@ -22,7 +21,6 @@ const FLIGHT_MS = 700;
 
 /** The analyst's desk: what waits on the left, the operation being decided in the middle, its client on the right. */
 export function QueuePage() {
-  useSwissTheme();
   const { transactionId } = useParams();
   const navigate = useNavigate();
   const queue = useReviewQueue();

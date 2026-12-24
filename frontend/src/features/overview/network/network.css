@@ -1,5 +1,4 @@
 /* The network takes the whole width of the window and starts under the top bar. */
-[data-theme="swiss"] .shell { overflow-x: clip; }
 .network {
   position: relative; width: 100vw; margin: calc(-72px - var(--space-5)) 0 var(--space-7) calc(50% - 50vw);
   height: clamp(640px, 94vh, 980px); overflow: hidden; background: var(--canvas);

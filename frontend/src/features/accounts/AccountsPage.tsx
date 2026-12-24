@@ -4,7 +4,6 @@ import type { Account, AccountStatus } from '../../shared/api/types.ts';
 import { formatAccountNumber } from '../../shared/lib/format.ts';
 import { accountStatusLabel } from '../../shared/lib/labels.ts';
 import { formatMoney } from '../../shared/lib/money.ts';
-import { useSwissTheme } from '../../shared/lib/useSwissTheme.ts';
 import { hasWebGL } from '../../shared/lib/webgl.ts';
 import { LazyView } from '../../shared/ui/LazyView.tsx';
 import { EmptyState, ErrorNotice, Loading } from '../../shared/ui/Notice.tsx';
@@ -29,7 +28,6 @@ const statuses: { value: AccountStatus | ''; label: string }[] = [
 
 /** Every client's risk over time as a 3D relief, with the list of accounts under it. */
 export function AccountsPage() {
-  useSwissTheme();
   const accounts = useAccountDirectory({ fresh: true });
   const all = useAllTransactions();
   const policy = usePolicy();

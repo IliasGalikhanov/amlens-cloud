@@ -1,0 +1,6 @@
+/* A page that does not exist or did not open */
+.lost { display: grid; justify-items: start; gap: var(--space-4); padding: 12vh 0; }
+.lost h1 { max-width: 16ch; font-size: clamp(40px, 7vw, 92px); font-weight: 600; letter-spacing: -0.045em; line-height: 1; }
+.lost p { max-width: 56ch; color: var(--ink-2); overflow-wrap: anywhere; }
+.lost__ways { display: flex; align-items: center; gap: var(--space-3) var(--space-5); flex-wrap: wrap; margin-top: var(--space-3); }
+.lost--alone { padding-left: var(--space-5); padding-right: var(--space-5); max-width: var(--content-width); margin: 0 auto; }

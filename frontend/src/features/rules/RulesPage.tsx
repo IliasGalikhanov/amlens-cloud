@@ -2,7 +2,6 @@ import { lazy, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import type { Rule } from '../../shared/api/types.ts';
 import { ruleKindLabel } from '../../shared/lib/labels.ts';
-import { useSwissTheme } from '../../shared/lib/useSwissTheme.ts';
 import { hasWebGL } from '../../shared/lib/webgl.ts';
 import { LazyView } from '../../shared/ui/LazyView.tsx';
 import { EmptyState, ErrorNotice, Loading } from '../../shared/ui/Notice.tsx';
@@ -22,7 +21,6 @@ const GatesStage = lazy(async () => ({ default: (await import('./gates/GatesStag
 
 /** The rules as 3D gates that operations fly through, with the list of rules under them. */
 export function RulesPage() {
-  useSwissTheme();
   const rules = useRules();
   const policy = usePolicy();
   const all = useAllTransactions();

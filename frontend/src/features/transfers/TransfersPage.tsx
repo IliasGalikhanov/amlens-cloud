@@ -1,7 +1,6 @@
 import { lazy, useCallback, useMemo, useState } from 'react';
 import { plural, shortId } from '../../shared/lib/format.ts';
 import { sumAmounts } from '../../shared/lib/money.ts';
-import { useSwissTheme } from '../../shared/lib/useSwissTheme.ts';
 import { hasWebGL } from '../../shared/lib/webgl.ts';
 import { Amount } from '../../shared/ui/Amount.tsx';
 import { LazyView } from '../../shared/ui/LazyView.tsx';
@@ -34,7 +33,6 @@ const flowSteps: Record<Period, { steps: number; hourly: boolean }> = {
 
 /** Loops of transfers as 3D spirals: every transfer climbs one step, money that came back closes the turn. */
 export function TransfersPage() {
-  useSwissTheme();
   const transfers = useTransfers();
   const accounts = useAccountDirectory();
   const [chosen, setChosen] = useState<Period | null>(null);

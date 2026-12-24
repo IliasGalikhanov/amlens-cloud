@@ -1,8 +1,8 @@
 import { useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { Link } from 'react-router';
-import type { Account, RuleKind, Transaction } from '../../shared/api/types.ts';
+import type { Account, Transaction } from '../../shared/api/types.ts';
 import { formatAccountNumber, formatDateTime, plural } from '../../shared/lib/format.ts';
-import { reviewReasonLabel, transactionKindLabel } from '../../shared/lib/labels.ts';
+import { reviewReasonLabel, ruleReasonLabel, transactionKindLabel } from '../../shared/lib/labels.ts';
 import { formatMoney } from '../../shared/lib/money.ts';
 import { ErrorNotice, Loading } from '../../shared/ui/Notice.tsx';
 import { RiskScale } from '../../shared/ui/RiskScale.tsx';
@@ -14,17 +14,6 @@ import { DecisionPanel } from '../transactions/DecisionPanel.tsx';
 import { counterpartyText } from '../transactions/TransactionsTable.tsx';
 import { clientFacts, timesText } from './clientFacts.ts';
 import { waitLabel, waitedMinutes } from './queueStats.ts';
-
-/** Why the rule matters, in the analyst's words; rule names are written by admins, often in English. */
-const reasonTitle: Record<RuleKind, string> = {
-  amount_above: 'Крупная сумма',
-  velocity: 'Много операций подряд',
-  night_time: 'Операция ночью',
-  merchant_keywords: 'Продавец из группы риска',
-  transfer_cycle: 'Деньги возвращаются отправителю',
-  fraud_ring: 'Группа связанных счетов',
-  ml_model: 'Модель считает операцию необычной',
-};
 
 interface Props {
   /** The chosen operation first, then what comes after it. */
@@ -180,7 +169,7 @@ function Case({ transaction: t, all, accounts, now, onDecided, asked }: { transa
         <ul>
           {hits.map((hit) => (
             <li key={hit.rule_id} title={hit.rule_name}>
-              <span><strong>{reasonTitle[hit.kind] ?? hit.rule_name}</strong>{hit.detail && <span>{ruleDetailText(hit.detail)}</span>}</span>
+              <span><strong>{ruleReasonLabel[hit.kind] ?? hit.rule_name}</strong>{hit.detail && <span>{ruleDetailText(hit.detail)}</span>}</span>
               <span className="case__plus">+{hit.score}</span>
             </li>
           ))}

@@ -2,13 +2,12 @@
 .risk-scale--approve { --zone: var(--approve); }
 .risk-scale--decline { --zone: var(--decline); }
 
-.risk-scale__track { position: relative; height: 10px; background: var(--neutral-wash); border-radius: 2px; }
+.risk-scale__track { position: relative; height: 10px; background: var(--neutral-wash); }
 /* Each fired rule is its own block; a 2px gap keeps neighbours apart */
 .risk-scale__segment {
   position: absolute; top: 0; bottom: 0; background: var(--zone);
   box-shadow: inset -2px 0 0 var(--surface);
 }
-.risk-scale__segment:first-child { border-radius: 2px 0 0 2px; }
 .risk-scale__threshold { position: absolute; top: -4px; bottom: -4px; width: 1px; background: var(--ink); }
 
 .risk-scale__labels { position: relative; height: 18px; margin-top: 6px; font-size: var(--text-xs); color: var(--ink-3); }
@@ -18,7 +17,7 @@
 .risk-meter { display: inline-flex; align-items: center; gap: var(--space-2); --zone: var(--review); }
 .risk-meter--approve { --zone: var(--approve); }
 .risk-meter--decline { --zone: var(--decline); }
-.risk-meter__bar { width: 44px; height: 4px; background: var(--neutral-wash); border-radius: 2px; overflow: hidden; }
+.risk-meter__bar { width: 44px; height: 4px; background: var(--neutral-wash); overflow: hidden; }
 .risk-meter__bar span { display: block; height: 100%; background: var(--zone); }
 .risk-meter__value { min-width: 2ch; text-align: right; font-weight: 600; }
 .risk-meter--none { font-size: var(--text-xs); color: var(--ink-3); }

@@ -1,54 +1,49 @@
 /*
- * Design tokens after the "Modern Minimal" theme: a near-white canvas with a
- * faint grid, white cards with a thin grey border and a small shadow, 12px
- * corners, one plain blue for actions, and red, amber and green kept for
- * decisions only. The main figure stands out by size, not by colour.
+ * Design tokens. White paper, black type, thin black rules and square corners.
+ * Red is the only colour and always means risk: a tint or an outline for what
+ * waits for a decision, solid for what was declined.
  */
 :root {
   color-scheme: light;
 
   /* Base */
-  --ink: #1F2328;            /* primary label */
-  --ink-2: #4B5563;          /* secondary label */
-  --ink-3: #6B7280;          /* tertiary label, 4.6:1 on canvas */
-  --canvas: #F7F8FA;         /* page */
+  --ink: #111111;            /* primary text */
+  --ink-2: #3D3D3D;          /* secondary text */
+  --ink-3: #666666;          /* captions, 5.7:1 on white */
+  --canvas: #FFFFFF;         /* page */
   --surface: #FFFFFF;        /* card */
-  --surface-sunk: #F9FAFB;
-  --fill: #F1F2F4;           /* grey pill buttons, fields, tracks */
-  --fill-strong: #E5E7EB;
-  --line: #E4E6EB;           /* hairline separators */
-  --line-strong: #D1D5DB;
+  --surface-sunk: #F6F6F6;
+  --fill: #F1F1F1;           /* grey buttons, fields, tracks */
+  --fill-strong: #E4E4E4;
+  --line: #DCDCDC;           /* hairline separators */
+  --line-strong: #B5B5B5;
 
   /* Action */
-  --accent: #3B82F6;
-  --accent-strong: #2563EB;
-  --accent-wash: #EFF6FF;
-  --focus: #3B82F6;
-  --focus-ring: 0 0 0 4px rgb(59 130 246 / 0.25);
-  --hero: linear-gradient(135deg, #1B2FE8 0%, #5B2DF2 60%, #7A2CF5 100%);
-  --on-hero: #FFFFFF;
-  --on-hero-2: rgb(255 255 255 / 0.76);
+  --accent: #111111;
+  --accent-strong: #000000;
+  --accent-wash: #F1F1F1;
+  --focus: #111111;
+  --focus-ring: 0 0 0 2px #FFFFFF, 0 0 0 4px #111111;
 
   /* Decisions */
-  --approve: #00875A;
-  --approve-wash: #E3F6EE;
-  --review: #E07B00;
-  --review-ink: #9A5200;
-  --review-wash: #FFF1DE;
-  --decline: #D9363E;
-  --decline-wash: #FFE9E9;
-  --neutral-wash: #EEF0F4;
+  --approve: #111111;
+  --approve-wash: #F1F1F1;
+  --review: #D9000D;
+  --review-ink: #D9000D;
+  --review-wash: #FDEBEC;
+  --decline: #D9000D;
+  --decline-wash: #FDEBEC;
+  --neutral-wash: #EBEBEB;
 
-  /* Charts: the same meanings, plus calm series colours */
-  --chart-approve: #00A86B;
-  --chart-review: #F5A524;
-  --chart-decline: #FF4D4F;
-  --chart-accent: #3B82F6;
-  --chart-series-2: #0F9D8A;  /* second and third line where colour means "which one" */
-  --chart-series-3: #8B5CF6;
-  --chart-grid: #EEF0F4;
+  /* Charts: the same meanings */
+  --chart-approve: #111111;
+  --chart-review: #F08F95;
+  --chart-decline: #D9000D;
+  --chart-accent: #111111;
+  --chart-grid: #E6E6E6;
   --chart-hover: rgb(0 0 0 / 0.04);
-  --ramp-low: #EEF2FA;        /* the pale end of the heatmap */
+  --net-calm: #111111;       /* calm things in the 3D pictures */
+  --ramp-low: #F4F4F4;        /* the pale end of the heatmap */
 
   /* Type: Inter as the open stand-in for SF Pro */
   --font-ui: "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
@@ -71,29 +66,21 @@
   --space-5: 24px;
   --space-6: 32px;
   --space-7: 48px;
-  --radius-sm: 6px;
-  --radius: 12px;            /* fields, small blocks */
-  --radius-pill: 999px;      /* chips, badges */
-  --radius-button: 6px;      /* buttons, segmented controls */
-  --radius-card: 12px;       /* cards */
+  --radius-sm: 0;
+  --radius: 0;            /* fields, small blocks */
+  --radius-button: 0;      /* buttons, segmented controls */
   --control-height: 40px;
-  /* One rhythm for every screen: padding inside a card, gap between cards */
-  --card-pad: 20px;
   --gap: 16px;
-  --bar-height: 56px;
   --content-width: 1280px;
 
   /* Depth */
-  /* Cards: a thin grey border (as a ring, so it takes no space) and a small shadow */
-  --shadow-card: 0 0 0 1px var(--line), 0 1px 3px rgb(0 0 0 / 0.07), 0 1px 2px -1px rgb(0 0 0 / 0.07);
-  --shadow-raised: 0 2px 6px rgb(0 0 0 / 0.06), 0 16px 40px rgb(0 0 0 / 0.10);
-  --material: rgb(255 255 255 / 0.72);
+  /* No shadows: a line as a ring, so it takes no space */
+  --shadow-raised: 0 0 0 1px var(--ink);
 
-  /* Motion: quick ease-out for state, a soft spring for pressing */
+  /* Motion: quick ease-out for state */
   --motion: 180ms cubic-bezier(0.25, 0.1, 0.25, 1);
-  --spring: 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root { --motion: 0ms linear; --spring: 0ms linear; }
+  :root { --motion: 0ms linear; }
 }

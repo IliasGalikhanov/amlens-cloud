@@ -4,7 +4,6 @@ import { ApiError } from '../../shared/api/http.ts';
 import { currencies, type Rule, type RuleKind } from '../../shared/api/types.ts';
 import { formatDateTime } from '../../shared/lib/format.ts';
 import { ruleKindLabel } from '../../shared/lib/labels.ts';
-import { useSwissTheme } from '../../shared/lib/useSwissTheme.ts';
 import { ErrorNotice, Loading } from '../../shared/ui/Notice.tsx';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { useRule, useSaveRule } from './queries.ts';
@@ -18,7 +17,6 @@ const kinds = Object.keys(paramFields) as RuleKind[];
 
 /** /rules/new and /rules/:ruleId. Analysts see the rule; only admins can change it. */
 export function RuleEditPage() {
-  useSwissTheme();
   const { ruleId } = useParams();
   const creating = !ruleId;
   const rule = useRule(ruleId);

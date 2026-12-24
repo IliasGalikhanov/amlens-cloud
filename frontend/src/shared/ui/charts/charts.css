@@ -1,7 +1,6 @@
 .chart-tooltip {
   min-width: 180px; padding: 10px 12px; display: grid; gap: 4px;
-  background: rgb(255 255 255 / 0.92); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
-  border-radius: 12px; box-shadow: var(--shadow-raised); font-size: var(--text-sm); color: var(--ink);
+  background: #FFFFFF; box-shadow: var(--shadow-raised); font-size: var(--text-sm); color: var(--ink);
 }
 .chart-tooltip__title { font-weight: 600; margin-bottom: 2px; }
 .chart-tooltip__row { display: flex; align-items: center; gap: 8px; }
@@ -9,7 +8,7 @@
 .chart-tooltip__value { margin-left: auto; font-weight: 600; }
 .chart-tooltip__footer { margin-top: 2px; padding-top: 6px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: var(--text-xs); }
 
-.chart-key { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 3px; }
+.chart-key { display: inline-block; flex: none; width: 10px; height: 10px; }
 
 .chart-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); color: var(--ink-2); }
 .chart-legend li { display: inline-flex; align-items: center; gap: 6px; }
@@ -18,8 +17,8 @@
 .recharts-wrapper, .recharts-surface { outline: none; }
 .recharts-wrapper :focus { outline: none; }
 
-/* Chart cards: a titled card with an optional legend or control on the right */
-.chart-card { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--card-pad); min-width: 0; }
+/* Charts: a titled section with an optional legend or control on the right */
+.chart-card { display: flex; flex-direction: column; gap: var(--space-3); padding: 24px 0 0; min-width: 0; }
 /* Cards in a row share its height: the body takes the spare room instead of leaving a gap at the bottom */
 .chart-card__head + :last-child { margin-block: auto; }
 .chart-card__plot { flex: 1 0 auto; }

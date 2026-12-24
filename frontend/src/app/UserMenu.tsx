@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useAuth } from '../features/auth/AuthProvider.tsx';
 import { roleLabel } from '../shared/lib/labels.ts';
 
-/** The signed-in person: an initial in a circle, details and sign-out in a small popover. */
+/** The signed-in person: an initial in a square, details and sign-out in a small popover. */
 export function UserMenu() {
   const { user, signOut } = useAuth();
   const [open, setOpen] = useState(false);
@@ -21,7 +21,7 @@ export function UserMenu() {
 
   if (!user) return null;
   return (
-    <div className="user-menu glass-pill" ref={root}>
+    <div className="user-menu" ref={root}>
       <button
         type="button" className="user-menu__button" aria-expanded={open} aria-controls={panelId}
         onClick={() => setOpen((value) => !value)}

@@ -72,3 +72,14 @@ export const ruleKindLabel: Record<RuleKind, string> = {
   fraud_ring: 'Группа связанных счетов',
   ml_model: 'Обученная модель',
 };
+
+/** Why the rule matters, in the analyst's words; rule names are written by admins, often in English. */
+export const ruleReasonLabel: Record<RuleKind, string> = {
+  amount_above: 'Крупная сумма',
+  velocity: 'Много операций подряд',
+  night_time: 'Операция ночью',
+  merchant_keywords: 'Продавец из группы риска',
+  transfer_cycle: 'Деньги возвращаются отправителю',
+  fraud_ring: 'Группа связанных счетов',
+  ml_model: 'Модель считает операцию необычной',
+};

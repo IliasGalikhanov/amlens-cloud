@@ -264,7 +264,7 @@ export class NetworkRenderer {
         this.scene.add(rim);
       }
       let label: CSS2DObject | null = null;
-      if (named.has(data.id)) {
+      if (data.name && named.has(data.id)) {
         // A label is a real button: the picture can be used from the keyboard too.
         const button = document.createElement('button');
         button.type = 'button';

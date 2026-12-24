@@ -1,6 +1,5 @@
 import { lazy, useCallback, useState } from 'react';
 import type { Monitoring, MonitoringRange } from '../../shared/api/monitoring.ts';
-import { useSwissTheme } from '../../shared/lib/useSwissTheme.ts';
 import { hasWebGL } from '../../shared/lib/webgl.ts';
 import { LazyView } from '../../shared/ui/LazyView.tsx';
 import { EmptyState, ErrorNotice, Loading } from '../../shared/ui/Notice.tsx';
@@ -32,7 +31,6 @@ const time = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digi
 
 /** The site at work: requests in pipes above, the cluster that serves them below. For administrators. */
 export function MonitoringPage() {
-  useSwissTheme();
   const { can } = useAuth();
   if (!can('viewMonitoring')) {
     return (

@@ -4,7 +4,7 @@
 .receipt-upload { display: grid; gap: var(--space-3); }
 .dropzone {
   display: grid; gap: var(--space-1); padding: var(--space-5); text-align: center;
-  border: 1.5px dashed var(--line-strong); border-radius: var(--radius); background: var(--surface-sunk);
+  border: 1px dashed var(--ink); background: var(--surface);
   transition: border-color var(--motion), background var(--motion);
 }
 .dropzone--over { border-color: var(--accent); background: var(--accent-wash); }

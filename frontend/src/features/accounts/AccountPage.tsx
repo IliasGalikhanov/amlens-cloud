@@ -5,7 +5,6 @@ import { transactionsApi } from '../../shared/api/transactions.ts';
 import { formatAccountNumber, formatDateTime } from '../../shared/lib/format.ts';
 import { accountStatusLabel } from '../../shared/lib/labels.ts';
 import { formatMoney } from '../../shared/lib/money.ts';
-import { useSwissTheme } from '../../shared/lib/useSwissTheme.ts';
 import { EmptyState, ErrorNotice, Loading } from '../../shared/ui/Notice.tsx';
 import { PageHeader } from '../../shared/ui/PageHeader.tsx';
 import { TransactionsTable } from '../transactions/TransactionsTable.tsx';
@@ -17,7 +16,6 @@ import './accounts.css';
 const AccountRiskProfile = lazy(() => import('./profile/AccountRiskProfile.tsx'));
 
 export function AccountPage() {
-  useSwissTheme();
   const { accountId } = useParams();
   const account = useAccount(accountId);
 
