@@ -20,7 +20,8 @@ x-go: &go
     postgres: { condition: service_healthy }
 
 x-database: &database
-  DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:?run start.sh}@postgres:5432/antifraud?sslmode=disable
+  DATABASE_URL: postgres://postgres@postgres:5432/antifraud?sslmode=disable
+  PGPASSWORD: ${POSTGRES_PASSWORD}
   BCRYPT_COST: "10"
 
 services:
