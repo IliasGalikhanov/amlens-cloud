@@ -1,0 +1,62 @@
+# Reads the log files on the node, so it runs as root, but read-only, without
+# capabilities and without access to the Kubernetes API.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: fluent-bit
+  labels: &labels
+    app.kubernetes.io/name: fluent-bit
+    app.kubernetes.io/part-of: antifraud
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: fluent-bit
+  template:
+    metadata:
+      labels: *labels
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 0
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: fluent-bit
+          image: fluent/fluent-bit:4.2.0
+          args: ["-c", "/config/fluent-bit.yaml"]
+          env:
+            - { name: MONIUM_HOST, value: ingest.monium.yandex.cloud }
+            - { name: MONIUM_PORT, value: "443" }
+            - { name: MONIUM_TLS, value: "on" }
+            - name: MONIUM_PROJECT   # folder__<folder id>
+              valueFrom: { secretKeyRef: { name: monium-writer, key: project } }
+            - name: MONIUM_API_KEY
+              valueFrom: { secretKeyRef: { name: monium-writer, key: api-key } }
+          ports:
+            - { name: http, containerPort: 2020 }
+          livenessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 15
+          readinessProbe:
+            httpGet: { path: /api/v1/health, port: http }
+            periodSeconds: 15
+          resources:
+            requests: { cpu: 20m, memory: 48Mi }
+            limits: { cpu: 200m, memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - { name: config, mountPath: /config, readOnly: true }
+            - { name: varlog, mountPath: /var/log, readOnly: true }
+            - { name: state, mountPath: /state }
+      volumes:
+        - name: config
+          configMap: { name: fluent-bit-config }
+        - name: varlog
+          hostPath: { path: /var/log, type: Directory }
+        # Read positions: a restarted pod does not send old lines again.
+        - name: state
+          hostPath: { path: /var/lib/antifraud-fluent-bit, type: DirectoryOrCreate }

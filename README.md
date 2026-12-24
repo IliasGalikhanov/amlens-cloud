@@ -16,7 +16,7 @@ Vision OCR and checked against the transaction.
 Go 1.25, PostgreSQL (one schema per service), React 19 + TypeScript.
 In the cloud: Managed Kubernetes, Managed PostgreSQL (single host in dev, master + replica in prod),
 Object Storage, Cloud Functions, Vision, ALB with a Certificate Manager
-certificate, Container Registry, Monitoring and Cloud Logging, all created
+certificate, Container Registry, Monium for metrics and logs, all created
 with Terraform.
 
 ```
@@ -72,7 +72,7 @@ Order of the first deployment; each step links to its full instructions.
    `prod`: VPC, NAT, security groups, service accounts, Kubernetes,
    Container Registry, PostgreSQL, buckets, receipt function and trigger.
 2. **Monitoring and logs**: [deploy/README.md](deploy/README.md#monitoring-and-logging).
-   Dashboard and log group from `deploy/monitoring/terraform`, Fluent Bit
+   Monium dashboard from `deploy/monitoring/terraform`, Fluent Bit
    for pod logs, two alert rules.
 3. **Kubernetes**: [deploy/README.md](deploy/README.md#kubernetes). Namespace,
    Secret from `deploy/k8s/secret.example.yaml`, then

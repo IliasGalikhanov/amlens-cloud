@@ -1,8 +1,7 @@
 # Alert 1: CPU of a Kubernetes node above 80 % for 3 minutes.
 #
-# Yandex Monitoring alerts have no Terraform resource in provider 0.253,
-# so they are created in the console (Monitoring -> Alerts -> Create) or
-# through the Monitoring API from this description. Steps: deploy/README.md.
+# The Terraform provider has no alert resource, so alerts are created by hand
+# in Monium from this description. Steps: README.md in this directory.
 name: antifraud-node-cpu-high
 description: CPU of a K8s worker node is above 80 % for 3 minutes
 type: threshold
@@ -17,6 +16,6 @@ thresholds:
   alarm: "> 80"
 no_data: no_data        # node removed -> not an alarm
 notification:
-  channel: antifraud-team-email   # Monitoring -> Notification channels (email of the team)
+  channel: antifraud-team-email   # Monium notification channel (email of the team)
   notify_on: [alarm, warning, ok]
   repeat: 10m

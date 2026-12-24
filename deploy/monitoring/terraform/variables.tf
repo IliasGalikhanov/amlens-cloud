@@ -29,9 +29,3 @@ variable "alb_id" {
   description = "Application Load Balancer ID (created by the ALB Ingress controller or terraform output edge)."
   type        = string
 }
-
-variable "log_retention" {
-  description = "How long Cloud Logging keeps pod logs."
-  type        = string
-  default     = "72h"
-}

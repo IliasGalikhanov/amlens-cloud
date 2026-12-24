@@ -1,7 +1,7 @@
 # Prometheus and Grafana
 
 Numbers for the admin screen **Мониторинг** (`/monitoring` in the console) and a
-Grafana dashboard. This is an addition to the Yandex Monitoring dashboard in
+Grafana dashboard. This is an addition to the Monium dashboard in
 `../terraform`, not a replacement.
 
 ```
