@@ -1,19 +1,38 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Keyboard, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { keyboardGap } from '../lib/keyboard';
 import { color, font, gradient, radius, space } from '../theme';
 import { RoundButton } from '.';
 import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
+
+const ios = Platform.OS === 'ios';
+let fullHeight = 0; // of a page without the keyboard, the same for all pages
+
+function useKeyboardHeight() {
+  const [height, setHeight] = useState(() => (Keyboard.isVisible() ? Keyboard.metrics()?.height ?? 0 : 0));
+  useEffect(() => {
+    const shown = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (event) => setHeight(event.endCoordinates.height));
+    const hidden = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setHeight(0));
+    return () => { shown.remove(); hidden.remove(); };
+  }, []);
+  return height;
+}
 
 /** A scrolling page below the phone's status bar. `footer` stays above the keyboard, `bar` floats over the content. */
 export function Screen({ title, onBack, onRefresh, footer, bar, children }: {
   title?: string; onBack?: () => void; onRefresh?: () => void; footer?: ReactNode; bar?: ReactNode; children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardHeight();
+  const [now, setNow] = useState(fullHeight);
+  // iOS counts the home indicator in the keyboard's height, Android leaves its buttons out.
+  const gap = keyboardGap(fullHeight, now, keyboard, ios ? 0 : insets.bottom);
   return (
-    <KeyboardAvoidingView style={[s.fill, { paddingTop: insets.top }]} behavior="padding">
+    <View style={[s.fill, { paddingTop: insets.top, paddingBottom: gap }]}
+      onLayout={({ nativeEvent: { layout } }) => { fullHeight = Math.max(fullHeight, layout.height); setNow(layout.height); }}>
       <ScrollView
         style={s.fill} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
         contentContainerStyle={[s.content, !!bar && { paddingBottom: insets.bottom + 112 }]}
@@ -27,11 +46,11 @@ export function Screen({ title, onBack, onRefresh, footer, bar, children }: {
         )}
         {children}
       </ScrollView>
-      {footer && <View style={[s.footer, { paddingBottom: insets.bottom + space.x4 }]}>{footer}</View>}
-      {bar && (
+      {footer && <View style={[s.footer, { paddingBottom: keyboard > 0 ? space.x3 : insets.bottom + space.x4 }]}>{footer}</View>}
+      {bar && keyboard === 0 && (
         <LinearGradient colors={['rgba(6,5,11,0)', color.bg]} locations={[0, 0.45]} style={[s.bar, { paddingBottom: insets.bottom + space.x4 }]}>{bar}</LinearGradient>
       )}
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
