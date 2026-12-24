@@ -93,7 +93,7 @@ jobs:
 
       - name: Publication check (no secrets or data in the repository)
         run: |
-          node --test scripts/check-publication.test.mjs
+          node --test scripts/check-publication.test.mjs scripts/terraform-status.test.mjs
           node scripts/check-publication.mjs
 
       - uses: hashicorp/setup-terraform@v4
@@ -139,6 +139,8 @@ jobs:
           kubectl kustomize deploy/k8s > /tmp/rendered.yaml
           kubeconform -strict -summary -kubernetes-version 1.33.0 /tmp/rendered.yaml
           kubeconform -strict -summary -kubernetes-version 1.33.0 deploy/k8s/secret.example.yaml
+          kubectl kustomize deploy/monitoring/prometheus > /tmp/monitoring.yaml
+          kubeconform -strict -summary -kubernetes-version 1.33.0 /tmp/monitoring.yaml
 
   # Part of stage 1: the images must start, migrate PostgreSQL and serve the
   # API through the console before anything is pushed.

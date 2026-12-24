@@ -6,7 +6,7 @@ import { formatMoney } from '../../shared/lib/money.ts';
 import { AccountStatusBadge, TransactionStatusBadge } from '../../shared/ui/StatusBadge.tsx';
 import { groupTitle, loopPath, loopsCount, loopTitle } from './loopNames.ts';
 import { PersonCard } from './person/PersonCard.tsx';
-import type { Selection } from './TransferCanvas.tsx';
+import type { Selection } from './transferView.tsx';
 import type { Ring, RingGroup, TransferGraph } from './transferGraph.ts';
 
 interface Props {

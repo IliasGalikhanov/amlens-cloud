@@ -12,6 +12,7 @@ import (
 	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/httpx"
 	"github.com/IliasGalikhanov/amlens-cloud/backend/platform/metrics"
 	"github.com/IliasGalikhanov/amlens-cloud/backend/services/accounts/internal/app"
+	"github.com/IliasGalikhanov/amlens-cloud/backend/services/accounts/internal/monitoring"
 )
 
 // Deps are what the router needs.
@@ -21,6 +22,8 @@ type Deps struct {
 	Accounts *app.Service
 	Auth     *app.AuthService
 	Tokens   *auth.Tokens
+	// Monitoring is optional: nil answers "disabled".
+	Monitoring *monitoring.Service
 	// Metrics is optional; tests may leave it nil.
 	Metrics *metrics.Registry
 }
@@ -46,6 +49,10 @@ func NewRouter(d Deps) http.Handler {
 	bm := newBusinessMetrics(m)
 	acc := &handlers{svc: d.Accounts, log: d.Log, bm: bm}
 	usr := &authHandlers{svc: d.Auth, log: d.Log, bm: bm}
+	mon := &monitoringHandlers{svc: d.Monitoring}
+	if mon.svc == nil {
+		mon.svc = monitoring.NewService(monitoring.Config{}, d.Log)
+	}
 	need := d.Tokens.Require
 
 	mux := http.NewServeMux()
@@ -64,6 +71,9 @@ func NewRouter(d Deps) http.Handler {
 	mux.HandleFunc("POST /api/v1/accounts/{id}/unblock", need(acc.unblockAccount, admins...))
 	mux.HandleFunc("POST /api/v1/accounts/{id}/close", need(acc.closeAccount, admins...))
 	mux.HandleFunc("PUT /api/v1/accounts/{id}/daily-limit", need(acc.changeDailyLimit, admins...))
+
+	// Infrastructure numbers, for administrators only.
+	mux.HandleFunc("GET /api/v1/monitoring/overview", need(mon.overview, admins...))
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		httpx.WriteError(w, http.StatusNotFound, "not_found", "route not found")

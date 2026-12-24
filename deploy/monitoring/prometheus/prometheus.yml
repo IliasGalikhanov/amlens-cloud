@@ -1,0 +1,57 @@
+# Prometheus in the cluster. Job names and the labels app, node and service
+# are used by backend/services/accounts/internal/monitoring/queries.go and by
+# the Grafana dashboard: change them together.
+global:
+  scrape_interval: 15s
+  scrape_timeout: 10s
+
+scrape_configs:
+  # The services: every pod of the namespace that has the prometheus.io annotations.
+  - job_name: antifraud
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names: [antifraud]
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+        regex: "true"
+        action: keep
+      # Finished pods keep their annotations but answer nothing.
+      - source_labels: [__meta_kubernetes_pod_phase]
+        regex: Succeeded|Failed
+        action: drop
+      - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_path]
+        regex: (.+)
+        target_label: __metrics_path__
+      # Discovery makes one target per declared port; the annotation picks the port.
+      - source_labels: [__meta_kubernetes_pod_ip, __meta_kubernetes_pod_annotation_prometheus_io_port]
+        separator: ":"
+        target_label: __address__
+      - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name]
+        target_label: app
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: pod
+      - source_labels: [__meta_kubernetes_pod_node_name]
+        target_label: node
+
+  # CPU and memory of nodes, pods and containers, straight from each kubelet.
+  # No privileged agent on the nodes is needed for this.
+  - job_name: kubelet
+    scheme: https
+    metrics_path: /metrics/resource
+    authorization:
+      credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+    tls_config:
+      # Kubelet certificates are usually self-signed; the traffic stays inside the node network.
+      insecure_skip_verify: true
+    kubernetes_sd_configs:
+      - role: node
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_node_name]
+        target_label: node
+
+  # Nodes, Deployments, HPAs and pods as Kubernetes objects.
+  - job_name: kube-state-metrics
+    honor_labels: true
+    static_configs:
+      - targets: [kube-state-metrics.monitoring.svc:8080]

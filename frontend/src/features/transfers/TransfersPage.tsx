@@ -1,18 +1,26 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { plural } from '../../shared/lib/format.ts';
 import { EmptyState, ErrorNotice, Loading } from '../../shared/ui/Notice.tsx';
 import { formatMoney, sumAmounts } from '../../shared/lib/money.ts';
 import { PageHeader } from '../../shared/ui/PageHeader.tsx';
 import { StatTile, StatTiles } from '../../shared/ui/StatTile.tsx';
 import { Amount } from '../../shared/ui/Amount.tsx';
+import { hasWebGL, savedView, saveView } from '../../shared/lib/webgl.ts';
+import { LazyView } from '../../shared/ui/LazyView.tsx';
 import { useRules } from '../rules/queries.ts';
 import { loopsCount } from './loopNames.ts';
 import { SelectionPanel } from './SelectionPanel.tsx';
-import { TransferCanvas, type Selection } from './TransferCanvas.tsx';
+import { TransferCanvas } from './TransferCanvas.tsx';
+import type { Selection } from './transferView.tsx';
 import { atLeast, buildTransferGraph, DEFAULT_MAX_CYCLE, inPeriod, neighbourhood, ringsOnly, type Period } from './transferGraph.ts';
 import { layoutEgo, layoutTransfers } from './transferLayout.ts';
 import { TRANSACTION_CAP, useAccountDirectory, useTransfers } from './queries.ts';
 import './transfers.css';
+
+// three.js is large: it is loaded when 3D is chosen for the first time.
+const TransferCanvas3D = lazy(async () => ({ default: (await import('./TransferCanvas3D.tsx')).TransferCanvas3D }));
+
+const VIEW_KEY = 'transfers-view';
 
 const periods: { value: Period; label: string }[] = [
   { value: 'day', label: 'Сутки' },
@@ -43,6 +51,9 @@ export function TransfersPage() {
   // The person the picture is built around; null shows everyone.
   const [focus, setFocus] = useState<string | null>(null);
   const [hops, setHops] = useState<1 | 2>(1);
+  const [is3d, setIs3d] = useState(() => hasWebGL() && savedView(VIEW_KEY));
+  const choose3d = (on: boolean) => { saveView(VIEW_KEY, on); setIs3d(on); };
+  const Canvas = is3d ? TransferCanvas3D : TransferCanvas;
   const [minAmount, setMinAmount] = useState(0);
 
   // Rings are as long as the transfer_cycle rule allows, so the picture matches what scoring flags.
@@ -101,6 +112,10 @@ export function TransfersPage() {
           ))}
         </div>
         <div className="transfers__tools">
+        <div className="segmented" role="group" aria-label="Вид схемы">
+          <button type="button" className="segmented__item" aria-pressed={!is3d} onClick={() => choose3d(false)}>2D</button>
+          <button type="button" className="segmented__item" aria-pressed={is3d} disabled={!hasWebGL()} title={hasWebGL() ? undefined : 'Этот браузер не поддерживает 3D'} onClick={() => choose3d(true)}>3D</button>
+        </div>
         <label className="transfers__min">
           Переводы
           <select className="select" value={minAmount} onChange={(e) => setMinAmount(Number(e.target.value))}>
@@ -142,10 +157,12 @@ export function TransfersPage() {
       {!loading && !error && view.graph.nodes.length > 0 && accounts.data && (
         <div className="transfers">
           <div className="transfers__stage">
-            <TransferCanvas
-              graph={view.graph} positions={view.positions} focus={focused}
-              accounts={accounts.data} selection={selection} onSelect={select}
-            />
+            <LazyView key={String(is3d)} label="Загружаем 3D…" failed="Не удалось показать 3D. Переключитесь на 2D.">
+              <Canvas
+                graph={view.graph} positions={view.positions} focus={focused}
+                accounts={accounts.data} selection={selection} onSelect={select}
+              />
+            </LazyView>
             <Legend />
             <p className="transfers__stats">
               {view.graph.nodes.length} {plural(view.graph.nodes.length, ['счёт', 'счёта', 'счетов'])},{' '}

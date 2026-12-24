@@ -10,6 +10,7 @@ const rules = {
   changeDailyLimit: ['admin'],
   decideTransaction: ['admin', 'analyst'],
   editRules: ['admin'],
+  viewMonitoring: ['admin'],
 } satisfies Record<string, Role[]>;
 
 export type Action = keyof typeof rules;

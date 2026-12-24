@@ -1,0 +1,98 @@
+.monitoring__updated { font-size: var(--text-sm); margin-right: var(--space-2); font-variant-numeric: tabular-nums; }
+.monitoring__partial { margin-bottom: var(--gap); background: var(--review-wash); color: var(--review-ink); }
+
+.monitoring__charts { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
+
+.monitoring__name { font-weight: 500; white-space: nowrap; }
+.monitoring__sub { font-size: var(--text-xs); color: var(--ink-3); white-space: nowrap; }
+.monitoring__pods td { padding-block: 10px; }
+
+.meter { display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
+.meter__track { display: block; width: 88px; height: 6px; border-radius: 3px; background: var(--fill-strong); overflow: hidden; }
+.meter__fill { display: block; height: 100%; border-radius: 3px; background: var(--chart-accent); }
+.meter__fill--warning { background: var(--chart-review); }
+.meter__fill--bad { background: var(--chart-decline); }
+.meter__value { font-variant-numeric: tabular-nums; }
+
+.spark { display: block; width: 120px; height: 28px; overflow: visible; }
+.spark path { fill: none; stroke: var(--chart-accent); stroke-width: 2; stroke-linejoin: round; }
+
+.monitoring__terraform { display: grid; grid-template-columns: minmax(200px, 1fr) 2fr; gap: var(--space-6); }
+.monitoring__terraform-total { margin-bottom: var(--space-3); }
+.module-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); font-size: var(--text-sm); }
+.module-bars li { display: grid; grid-template-columns: 160px 1fr 32px; align-items: center; gap: var(--space-3); }
+.module-bars__name { overflow-wrap: anywhere; }
+.module-bars__track span { display: block; height: 10px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--chart-accent); }
+.module-bars__count { text-align: right; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 720px) {
+  .monitoring__terraform { grid-template-columns: 1fr; }
+  .module-bars li { grid-template-columns: 110px 1fr 32px; }
+}
+
+/* Living picture of the cluster */
+.monitoring__cluster { margin-bottom: var(--gap); }
+.cluster3d__view { position: relative; }
+.cluster3d__stage {
+  position: relative; isolation: isolate; height: min(64vh, 560px); min-height: 380px; overflow: hidden;
+  border-radius: var(--radius); background: linear-gradient(to bottom, #FBFCFE, #EFF3F9);
+}
+.cluster3d__stage canvas { position: absolute; inset: 0; cursor: grab; }
+.cluster3d__labels { position: absolute !important; inset: 0; pointer-events: none; }
+.cluster3d__label {
+  pointer-events: auto; padding: 2px 8px; border: 0; border-radius: var(--radius-sm); cursor: pointer;
+  background: rgb(255 255 255 / 0.86); color: var(--ink); font: 600 var(--text-xs) / 1.5 var(--font-ui); white-space: nowrap;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.cluster3d__label--node { font-weight: 500; color: var(--ink-2); }
+.cluster3d__label:hover { color: var(--accent-strong); }
+.cluster3d__label[aria-pressed="true"] { background: var(--accent-strong); color: #fff; }
+.cluster3d__label:focus-visible, .cluster3d__tool:focus-visible, .cluster3d__close:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+.cluster3d__tools { position: absolute; top: var(--space-3); left: var(--space-3); display: flex; gap: 4px; }
+.cluster3d__tool {
+  min-width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--radius-button); cursor: pointer;
+  background: rgb(255 255 255 / 0.9); box-shadow: 0 0 0 1px var(--line); color: var(--ink-2); font: 500 var(--text-base) / 1 var(--font-ui);
+}
+.cluster3d__tool--text { padding: 0 10px; font-size: var(--text-sm); }
+.cluster3d__tool:hover { color: var(--ink); background: var(--surface); }
+
+.cluster3d__card {
+  position: absolute; bottom: var(--space-3); right: var(--space-3); width: 270px; display: grid; gap: var(--space-2); padding: var(--space-4);
+  background: rgb(255 255 255 / 0.94); border-radius: var(--radius); box-shadow: var(--shadow-raised); font-size: var(--text-sm);
+}
+.cluster3d__card-head { display: flex; justify-content: space-between; gap: var(--space-2); overflow-wrap: anywhere; }
+.cluster3d__close { align-self: start; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink-3); font-size: 18px; line-height: 1; cursor: pointer; }
+.cluster3d__rows { display: grid; gap: 6px; margin: 0; }
+.cluster3d__rows div { display: flex; justify-content: space-between; gap: var(--space-3); }
+.cluster3d__rows dt { color: var(--ink-2); }
+.cluster3d__rows dd { margin: 0; font-weight: 600; text-align: right; }
+.cluster3d__note, .cluster3d__hint { font-size: var(--text-xs); color: var(--ink-3); }
+.cluster3d__hint { margin-top: var(--space-2); }
+.cluster3d__hover { position: absolute; width: max-content; z-index: 2; transform: translate(-50%, calc(-100% - 12px)); pointer-events: none; }
+.cluster3d__failed { font-size: var(--text-sm); color: var(--ink-2); }
+
+.cluster3d__legend { display: flex; flex-wrap: wrap; gap: 4px var(--space-4); margin: var(--space-3) 0 0; padding: 0; list-style: none; font-size: var(--text-xs); color: var(--ink-2); }
+.cluster3d__legend li { display: inline-flex; align-items: center; gap: 6px; }
+.cluster3d__key { width: 10px; height: 10px; border-radius: 3px; background: #9AA3B5; }
+.cluster3d__key--good { background: var(--chart-approve); }
+.cluster3d__key--warning { background: var(--chart-review); }
+.cluster3d__key--bad { background: var(--chart-decline); }
+.cluster3d__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--chart-accent); }
+
+@media (max-width: 720px) {
+  .cluster3d__label { padding: 1px 5px; font-size: 11px; }
+  .cluster3d__card { position: static; width: auto; margin-top: var(--space-3); box-shadow: 0 0 0 1px var(--line); }
+}
+
+/* Load over time: one wide chart per measure */
+.load-chart { height: 280px; min-width: 0; }
+.load-now { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); margin: 0; padding: 0; list-style: none; }
+.load-now__name { display: flex; align-items: center; gap: 6px; font-size: var(--text-sm); color: var(--ink-2); }
+.load-now__value { display: block; padding-left: 16px; font-size: 20px; font-weight: 600; line-height: 1.3; color: var(--ink); }
+
+@media (max-width: 720px) {
+  .load-chart { height: 220px; }
+  .load-now { gap: var(--space-2) var(--space-4); }
+  .load-now__value { font-size: 17px; }
+}

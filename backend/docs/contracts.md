@@ -29,7 +29,7 @@ The load balancer routes by path prefix:
 
 | Path prefix | Service |
 |---|---|
-| `/api/v1/auth`, `/api/v1/users`, `/api/v1/accounts` | accounts-service |
+| `/api/v1/auth`, `/api/v1/users`, `/api/v1/accounts`, `/api/v1/monitoring` | accounts-service |
 | `/api/v1/transactions`, `/api/v1/receipts`, `/api/v1/stats` | transactions-service |
 | `/api/v1/rules`, `/api/v1/policy`, `/api/v1/evaluations` | scoring-service |
 
@@ -97,6 +97,10 @@ ConfigMap (plain settings) and Secret (marked **secret**). Defaults in brackets.
 
 **accounts-service**: `BCRYPT_COST` [12]; `BOOTSTRAP_ADMIN_EMAIL` and
 `BOOTSTRAP_ADMIN_PASSWORD` **secret**, optional, create the first admin once.
+Admin monitoring screen, all optional: `PROMETHEUS_URL` [empty, the screen says
+"not connected"], `K8S_NAMESPACE` [`antifraud`], `TERRAFORM_STATUS_FILE` (summary
+from `scripts/terraform-status.mjs`), `GRAFANA_URL` (link on the screen). Readiness
+does not depend on them.
 
 **transactions-service**: `ACCOUNTS_URL`, `SCORING_URL` (required),
 `ACCOUNTS_TIMEOUT`, `SCORING_TIMEOUT` [2s], `BANK_TIME_ZONE` [Asia/Almaty],

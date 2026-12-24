@@ -131,3 +131,5 @@
 .group-row__flag::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .group-row__flag--declined { color: var(--decline); }
 .group-row__flag--review, .group-row__flag--pending { color: var(--review-ink); }
+
+.transfer-canvas__fit { position: absolute; right: var(--space-4); top: var(--space-3); }

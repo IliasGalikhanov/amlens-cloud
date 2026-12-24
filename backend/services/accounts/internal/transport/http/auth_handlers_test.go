@@ -55,6 +55,10 @@ func TestRolesProtectRoutes(t *testing.T) {
 		{"analyst blocks", analyst, "POST", "/api/v1/accounts/" + id + "/block", `{"reason":"manual review"}`, 200},
 		{"analyst unblocks", analyst, "POST", "/api/v1/accounts/" + id + "/unblock", "", 403},
 		{"service has no profile", service, "GET", "/api/v1/auth/me", "", 403},
+		{"admin sees monitoring", a.tokenFor("admin-1", auth.RoleAdmin), "GET", "/api/v1/monitoring/overview", "", 200},
+		{"unknown range", a.tokenFor("admin-1", auth.RoleAdmin), "GET", "/api/v1/monitoring/overview?range=9y", "", 422},
+		{"analyst has no monitoring", analyst, "GET", "/api/v1/monitoring/overview", "", 403},
+		{"service has no monitoring", service, "GET", "/api/v1/monitoring/overview", "", 403},
 		{"login is public", "", "POST", "/api/v1/auth/login", `{"email":"x@y.kz","password":"whatever pw"}`, 401},
 	}
 	for _, c := range cases {
