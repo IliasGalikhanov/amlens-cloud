@@ -2,7 +2,7 @@
 
 The analyst console of the FinTech anti-fraud system: review queue, accounts,
 scoring rules, money-movement graph and analytics. React 19, TypeScript, Vite,
-TanStack Query, React Router, Recharts, react-force-graph. The interface is in
+TanStack Query, React Router, Recharts, three.js. The interface is in
 Russian.
 
 The backend API is the source of truth: see [`backend/README.md`](../backend/README.md),
@@ -20,7 +20,7 @@ The backend API is the source of truth: see [`backend/README.md`](../backend/REA
 | `/transactions/:id` | Operation card: parties, scoring explanation, decision, cash receipt upload (presigned PUT) and verdict | transactions, evaluations, Object Storage |
 | `/accounts`, `/accounts/:id` | 3D relief of risk (three.js: a row per client, time to the right, score as height), then the list with search by name, number or IIN, riskiest first; card with risk profile and role-aware actions (block, unblock, limit, close) | accounts, transactions |
 | `/rules`, `/rules/:id`, `/rules/new` | 3D gates (three.js): operations fly through every rule and rise by the points of the ones that fired; the list of rules with hit counts; editor (admin) with "Проверить на истории" backtest | rules, `/rules/stats`, `/rules/simulate`, transactions, evaluations |
-| `/transfers` | Force-directed transfer graph; circles of money and groups of circles; focus on one person with a contact-like card | transactions, accounts |
+| `/transfers` | 3D spirals (three.js): people are posts, every transfer of a loop climbs one step, so money that came back closes the turn; groups of loops, one person or pair, a card with their transfers | transactions, accounts |
 
 Roles: `admin` can do everything; `analyst` reads, blocks accounts and decides
 operations, but cannot unblock, close, change limits or edit rules. The

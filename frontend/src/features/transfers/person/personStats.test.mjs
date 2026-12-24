@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildTransferGraph, neighbourhood } from '../transferGraph.ts';
+import { buildTransferGraph } from '../transferGraph.ts';
 import { initials, personCounterparties, personFlows, personSummary, recentTransfers } from './personStats.ts';
 
 let n = 0;
@@ -29,16 +29,6 @@ test('counterparties join both directions on one row with the worst status', () 
     [['A', 400, 50.5, 2, 1, 'declined'], ['B', 0, 20, 0, 1, 'approved']]);
   assert.equal(rows[0].outEdge, 'Z>A');
   assert.equal(rows[0].inEdge, 'A>Z');
-});
-
-test('neighbourhood: one hop, two hops without outer-to-outer links', () => {
-  const one = neighbourhood(graph, 'Z', 1);
-  assert.deepEqual(one.nodes.map((x) => x.id).sort(), ['A', 'B', 'Z']);
-  assert.equal(one.edges.length, 3);
-  const two = neighbourhood(graph, 'Z', 2);
-  assert.deepEqual(two.nodes.map((x) => x.id).sort(), ['A', 'B', 'C', 'Z']);
-  assert.ok(two.edges.some((e) => e.id === 'B>C'), 'inner B to outer C stays');
-  assert.equal(two.distance.get('C'), 2);
 });
 
 test('flows per bank day and the latest transfers', () => {

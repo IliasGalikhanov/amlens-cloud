@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildTransferGraph, inPeriod, ringsOnly, stronglyConnected } from './transferGraph.ts';
+import { buildTransferGraph, inPeriod, stronglyConnected } from './transferGraph.ts';
 
 let n = 0;
 const transfer = (from, to, amount, status = 'approved', created_at = '2026-12-07T10:00:00Z') => ({
@@ -48,9 +48,6 @@ test('a loop becomes a ring with its members, transfers and volume', () => {
     index: 1, members: ['A', 'B', 'C'], edges: ['A>B', 'B>C', 'C>A'], group: 1, transfers: 3, total: '885.00', currency: 'KZT',
   });
   assert.equal(graph.nodes.find((x) => x.id === 'D').ring, null);
-  const only = ringsOnly(graph);
-  assert.deepEqual(only.nodes.map((x) => x.id).sort(), ['A', 'B', 'C']);
-  assert.equal(only.edges.length, 3);
 });
 
 test('period keeps only recent transfers', () => {

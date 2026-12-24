@@ -9,7 +9,7 @@ import { axisTick, chartColors } from '../../../shared/ui/charts/chartTheme.ts';
 import { ChartLegend, ChartTooltipCard } from '../../../shared/ui/charts/ChartTooltip.tsx';
 import { profileSummary } from '../../accounts/profile/profileStats.ts';
 import { useAllTransactions } from '../../transactions/queries.ts';
-import type { Selection } from '../transferView.tsx';
+import type { Selection } from '../spiral/tour.ts';
 import type { TransferGraph } from '../transferGraph.ts';
 import { loopPath, loopTitle } from '../loopNames.ts';
 import { initials, personCounterparties, personFlows, personSummary, recentTransfers } from './personStats.ts';
@@ -50,7 +50,7 @@ export function PersonCard({ id, graph, transfers, accounts, flowSteps, now, onS
   const netNegative = summary.net.startsWith('-');
 
   return (
-    <div className="person">
+    <section className="person" aria-label="Карточка человека">
       <header className="person__head">
         <span className={`person__avatar person__avatar--${node?.status ?? 'approved'}`} aria-hidden="true">{initials(account?.holder_name)}</span>
         <div className="person__who">
@@ -67,8 +67,8 @@ export function PersonCard({ id, graph, transfers, accounts, flowSteps, now, onS
         <div><dt>Отправил</dt><dd>{formatMoney(summary.sent, currency)}</dd></div>
         <div><dt>Получил</dt><dd>{formatMoney(summary.received, currency)}</dd></div>
         <div>
-          <dt>Сальдо</dt>
-          <dd className={netNegative ? 'person__net--out' : 'person__net--in'}>{netNegative ? '' : '+'}{formatMoney(summary.net, currency)}</dd>
+          <dt>Разница</dt>
+          <dd>{netNegative ? '' : '+'}{formatMoney(summary.net, currency)}</dd>
         </div>
         <div><dt>На проверку или в отказ</dt><dd>{Math.round(risk.flaggedShare * 100)} %</dd></div>
       </dl>
@@ -76,7 +76,7 @@ export function PersonCard({ id, graph, transfers, accounts, flowSteps, now, onS
       <section className="person__section" aria-label="Движение денег по времени">
         <div className="person__section-head">
           <h3>Движение денег</h3>
-          <ChartLegend items={[{ color: c.accent, label: 'Отправил' }, { color: c.approved, label: 'Получил' }]} />
+          <ChartLegend items={[{ color: c.accent, label: 'Отправил' }, { color: c.axis, label: 'Получил' }]} />
         </div>
         <div className="person__flows">
           <ResponsiveContainer width="100%" height="100%">
@@ -85,17 +85,17 @@ export function PersonCard({ id, graph, transfers, accounts, flowSteps, now, onS
               <Tooltip cursor={{ fill: 'rgb(0 0 0 / 0.04)', stroke: 'none' }} content={({ active, payload, label }) => {
                 if (!active || !payload?.length) return null;
                 const b = payload[0].payload as { sent: number; received: number };
-                return <ChartTooltipCard title={label} rows={[{ color: c.accent, label: 'Отправил', value: money(b.sent) }, { color: c.approved, label: 'Получил', value: money(b.received) }]} />;
+                return <ChartTooltipCard title={label} rows={[{ color: c.accent, label: 'Отправил', value: money(b.sent) }, { color: c.axis, label: 'Получил', value: money(b.received) }]} />;
               }} />
-              <Bar dataKey="sent" fill={c.accent} radius={[3, 3, 0, 0]} maxBarSize={10} animationDuration={500} />
-              <Bar dataKey="received" fill={c.approved} radius={[3, 3, 0, 0]} maxBarSize={10} animationDuration={500} />
+              <Bar dataKey="sent" fill={c.accent} maxBarSize={10} animationDuration={500} />
+              <Bar dataKey="received" fill={c.axis} maxBarSize={10} animationDuration={500} />
             </BarChart>
           </ResponsiveContainer>
         </div>
       </section>
 
       {node && node.rings.length > 0 && (
-        <section className="person__section">
+        <section className="person__section person__section--rings">
           <h3>Участвует в {node.rings.length} {plural(node.rings.length, ['круге', 'кругах', 'кругах'])} переводов</h3>
           <ul className="person__rings">
             {node.rings.slice(0, 4).map((index) => {
@@ -112,7 +112,7 @@ export function PersonCard({ id, graph, transfers, accounts, flowSteps, now, onS
               );
             })}
           </ul>
-          {node.rings.length > 4 && <p className="person__hint">и ещё {node.rings.length - 4}: все видны на схеме вокруг человека</p>}
+          {node.rings.length > 4 && <p className="person__hint">и ещё {node.rings.length - 4}: все есть в панели рядом с картинкой</p>}
           {group && (
             <button type="button" className="button button--quiet person__group" onClick={() => onSelect({ type: 'group', index: group.index })}>
               Вся группа вокруг {group.hub === id ? 'этого человека' : (accounts.get(group.hub)?.holder_name ?? shortId(group.hub))}
@@ -132,7 +132,7 @@ export function PersonCard({ id, graph, transfers, accounts, flowSteps, now, onS
                 title={`Отправил ${money(p.sent)} (${p.sentCount}), получил ${money(p.received)} (${p.receivedCount})`}
               >
                 <span className="partner__name">
-                  {name(p.id)}
+                  <span className="partner__who">{name(p.id)}</span>
                   {p.status === 'declined' && <span className="partner__flag" aria-label="есть отклонённые переводы">!</span>}
                   {p.status === 'review' && <span className="partner__flag partner__flag--review" aria-label="есть переводы на проверке">!</span>}
                 </span>
@@ -149,7 +149,7 @@ export function PersonCard({ id, graph, transfers, accounts, flowSteps, now, onS
         <p className="person__hint">Полоска влево — отправил, вправо — получил. Нажмите, чтобы увидеть переводы.</p>
       </section>
 
-      <section className="person__section">
+      <section className="person__section person__section--recent">
         <h3>Последние переводы</h3>
         <ul className="person__recent">
           {recent.map((t) => {
@@ -172,6 +172,6 @@ export function PersonCard({ id, graph, transfers, accounts, flowSteps, now, onS
       </section>
 
       <Link className="button person__open" to={`/accounts/${id}`}>Открыть счёт</Link>
-    </div>
+    </section>
   );
 }

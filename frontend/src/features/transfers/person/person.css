@@ -1,76 +1,72 @@
-.person { display: grid; gap: var(--space-5); }
+/* One person in full: who they are on the left, their transfers on the right. */
+.person { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5) var(--space-7); margin-bottom: var(--space-7); padding-top: var(--space-5); border-top: 2px solid var(--ink); }
 
-.person__head { display: flex; gap: var(--space-3); align-items: center; }
-.person__avatar {
-  flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%;
-  background: linear-gradient(160deg, #8EA3C7, #5D6E8E); color: #fff; font-size: 20px; font-weight: 650; letter-spacing: -0.02em;
-  box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--chart-approve);
-}
-.person__avatar--review, .person__avatar--pending { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--chart-review); }
-.person__avatar--declined { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--chart-decline); }
+.person__head { display: flex; gap: var(--space-4); align-items: center; }
+.person__avatar { flex: none; display: grid; place-items: center; width: 56px; height: 56px; background: var(--ink); color: #FFFFFF; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
+.person__avatar--declined { background: var(--decline); }
+.person__avatar--review { background: #FFFFFF; color: var(--review); box-shadow: inset 0 0 0 2px var(--review); }
 .person__who { display: grid; gap: 2px; min-width: 0; }
 .person__name { font-size: var(--text-lg); line-height: 1.15; }
 .person__number { font-size: var(--text-xs); color: var(--ink-3); }
 .person__badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 
-.person__numbers { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); margin: 0; }
-.person__numbers > div { padding: 10px 12px; background: var(--surface-sunk); border-radius: 12px; }
+.person__numbers { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3) var(--space-5); margin: 0; }
 .person__numbers dt { font-size: var(--text-xs); color: var(--ink-3); }
-.person__numbers dd { margin: 2px 0 0; font-size: var(--text-md); font-weight: 650; letter-spacing: -0.02em; white-space: nowrap; }
-.person__net--out { color: var(--decline); }
-.person__net--in { color: var(--approve); }
+.person__numbers dd { margin: 2px 0 0; font-size: var(--text-md); font-weight: 600; letter-spacing: -0.02em; white-space: nowrap; }
 
-.person__section { display: grid; gap: var(--space-2); }
-.person__section h3 { font-size: var(--text-sm); font-weight: 600; color: var(--ink-2); }
+.person__section { display: grid; align-content: start; gap: var(--space-2); }
+.person__section h3 { font-size: var(--text-base); font-weight: 600; color: var(--ink); }
 .person__section-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
 .person__section-head .chart-legend { font-size: var(--text-xs); }
-.person__flows { height: 96px; }
+.person__flows { height: 120px; }
 .person__hint { font-size: var(--text-xs); color: var(--ink-3); }
 
-.person__rings { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.person__rings { list-style: none; margin: 0; padding: 0; }
 .person__ring {
-  display: grid; gap: 1px; width: 100%; padding: 8px 10px; text-align: left; cursor: pointer;
-  border: 0; border-radius: 10px; background: var(--accent-wash); color: var(--ink); font: inherit; font-size: var(--text-sm);
-  transition: background var(--motion);
+  display: grid; gap: 1px; width: 100%; padding: 8px 0; text-align: left; cursor: pointer;
+  border: 0; border-top: 1px solid var(--line); background: none; color: var(--ink); font: inherit; font-size: var(--text-sm);
 }
-.person__ring:hover { background: #DCE6F8; }
-.person__ring-title { font-weight: 600; color: var(--accent); }
+.person__ring:hover .person__ring-title, .partner:hover .partner__who { text-decoration: underline; text-underline-offset: 3px; }
+.person__ring-title { font-weight: 600; }
 .person__ring-path { color: var(--ink-2); }
+.person__group { justify-self: start; padding: 0; min-height: auto; }
 
-.partners { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.partners { list-style: none; margin: 0; padding: 0; }
 .partner {
-  display: grid; grid-template-columns: minmax(0, 1fr) 96px 28px; align-items: center; gap: var(--space-2);
-  width: 100%; padding: 6px 8px; margin: 0 -8px; border: 0; border-radius: 8px; background: none;
+  display: grid; grid-template-columns: minmax(0, 1fr) 140px 28px; align-items: center; gap: var(--space-3);
+  width: 100%; padding: 8px 0; border: 0; border-top: 1px solid var(--line); background: none;
   font: inherit; font-size: var(--text-sm); color: var(--ink); text-align: left; cursor: pointer;
 }
-.partner:hover { background: var(--surface-sunk); }
-.partner__name { display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.partner__flag {
-  flex: none; display: grid; place-items: center; width: 15px; height: 15px; border-radius: 50%;
-  background: var(--decline); color: #fff; font-size: 10px; font-weight: 800;
-}
-.partner__flag--review { background: var(--review); }
+.partner__name { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.partner__who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.partner__flag { flex: none; display: grid; place-items: center; width: 15px; height: 15px; background: var(--decline); color: #FFFFFF; font-size: 10px; font-weight: 800; }
+.partner__flag--review { background: #FFFFFF; color: var(--review); box-shadow: inset 0 0 0 1px var(--review); }
 .partner__bars { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
 .partner__half { height: 6px; background: var(--fill); overflow: hidden; display: flex; }
-.partner__half--out { border-radius: 3px 0 0 3px; justify-content: flex-end; }
-.partner__half--in { border-radius: 0 3px 3px 0; }
-.partner__half--out span { background: var(--chart-accent); border-radius: 3px 0 0 3px; }
-.partner__half--in span { background: var(--chart-approve); border-radius: 0 3px 3px 0; }
+.partner__half--out { justify-content: flex-end; }
+.partner__half--out span { background: var(--ink); }
+.partner__half--in span { background: var(--ink-3); }
 .partner__count { font-size: var(--text-xs); color: var(--ink-3); text-align: right; }
 
-.person__recent { list-style: none; margin: 0; padding: 0; display: grid; }
+.person__recent { list-style: none; margin: 0; padding: 0; }
 .person__recent-row {
-  display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: var(--space-2); align-items: center;
+  display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; column-gap: var(--space-2); align-items: center;
   padding: 8px 0; border-top: 1px solid var(--line); color: var(--ink); font-size: var(--text-sm);
 }
-.person__recent li:first-child .person__recent-row { border-top: 0; }
 .person__recent-row:hover { text-decoration: none; }
-.person__recent-row:hover .person__recent-who { color: var(--accent); }
+.person__recent-row:hover .person__recent-who { text-decoration: underline; text-underline-offset: 3px; }
 .person__recent-row .badge { grid-column: 3; justify-self: end; }
-.person__dir { grid-row: span 2; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; font-size: 12px; font-weight: 700; }
-.person__dir--out { background: var(--accent-wash); color: var(--accent); }
-.person__dir--in { background: var(--approve-wash); color: var(--approve); }
+.person__dir { grid-row: span 2; font-weight: 700; }
 .person__recent-who { display: grid; min-width: 0; grid-row: span 2; }
 .person__recent-who .muted { font-size: var(--text-xs); }
 .person__recent-sum { font-weight: 600; white-space: nowrap; text-align: right; }
-.person__open { justify-self: start; }
+.person__open { justify-self: start; align-self: end; }
+
+/* The loops are the longest list: the chart and the people stand beside it, the transfers take the full width. */
+.person__section--rings { grid-column: 2; grid-row: 2 / span 2; }
+.person__section--recent { grid-column: 1 / -1; }
+
+@media (max-width: 800px) {
+  .person { grid-template-columns: minmax(0, 1fr); }
+  .person__section--rings { grid-column: auto; grid-row: auto; }
+}
