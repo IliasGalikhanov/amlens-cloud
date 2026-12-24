@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -78,18 +79,21 @@ func loadSettings() (settings, error) {
 }
 
 // checkAntifraudURL refuses to send the administrator's password over plain
-// HTTP to anything but this computer.
+// HTTP to anything but this computer or a neighbour container: a name without
+// a dot (http://console:8080) is known only inside the Docker network.
 func checkAntifraudURL(raw string) error {
 	u, err := url.Parse(raw)
 	if err == nil && u.Scheme == "https" && u.Host != "" {
 		return nil
 	}
 	if err == nil && u.Scheme == "http" {
-		if ip := net.ParseIP(u.Hostname()); u.Hostname() == "localhost" || (ip != nil && ip.IsLoopback()) {
+		host := u.Hostname()
+		ip := net.ParseIP(host)
+		if (ip != nil && ip.IsLoopback()) || (ip == nil && host != "" && !strings.Contains(host, ".")) {
 			return nil
 		}
 	}
-	return fmt.Errorf("invalid configuration: ANTIFRAUD_URL must be https:// (http:// only for localhost)")
+	return fmt.Errorf("invalid configuration: ANTIFRAUD_URL must be https:// (http:// only for localhost or a container name)")
 }
 
 func main() {

@@ -1,7 +1,8 @@
 # bank-service: demo mini-bank
 
 Balances, customer sign-in and payments for the mobile app. It runs on a
-laptop, is not deployed to the cloud, and asks the AMLens anti-fraud system
+laptop, or on one small server when phones in any network must reach it
+([server/README.md](server/README.md)), and asks the AMLens anti-fraud system
 about every payment before the money moves.
 
 ```
