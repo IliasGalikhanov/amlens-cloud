@@ -6,7 +6,7 @@ description: Share of HTTP 5xx answers on the public API is above 1 % for 5 minu
 type: expression
 query: |
   100 * series_sum("load_balancer.requests_count_per_second"{folderId="<FOLDER_ID>", service="application-load-balancer", load_balancer="<ALB_ID>", code="5*"})
-    / series_sum("load_balancer.requests_count_per_second"{folderId="<FOLDER_ID>", service="application-load-balancer", load_balancer="<ALB_ID>"})
+    / series_sum("load_balancer.requests_count_per_second"{folderId="<FOLDER_ID>", service="application-load-balancer", load_balancer="<ALB_ID>", code="total"})
 evaluation:
   window: 5m
   aggregation: avg
