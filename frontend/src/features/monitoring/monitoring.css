@@ -1,6 +1,6 @@
-.monitoring__updated { font-size: var(--text-sm); margin-right: var(--space-2); font-variant-numeric: tabular-nums; }
-.monitoring__partial { margin-bottom: var(--gap); background: var(--review-wash); color: var(--review-ink); }
-
+.monitoring__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-4); }
+.monitoring__head h2 { font-size: 20px; font-weight: 550; }
+.monitoring__filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .monitoring__charts { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
 
 .monitoring__name { font-weight: 500; white-space: nowrap; }
@@ -8,8 +8,8 @@
 .monitoring__pods td { padding-block: 10px; }
 
 .meter { display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
-.meter__track { display: block; width: 88px; height: 6px; border-radius: 3px; background: var(--fill-strong); overflow: hidden; }
-.meter__fill { display: block; height: 100%; border-radius: 3px; background: var(--chart-accent); }
+.meter__track { display: block; width: 88px; height: 6px; background: var(--fill-strong); overflow: hidden; }
+.meter__fill { display: block; height: 100%; background: var(--chart-accent); }
 .meter__fill--warning { background: var(--chart-review); }
 .meter__fill--bad { background: var(--chart-decline); }
 .meter__value { font-variant-numeric: tabular-nums; }
@@ -30,69 +30,54 @@
   .module-bars li { grid-template-columns: 110px 1fr 32px; }
 }
 
-/* Living picture of the cluster */
-.monitoring__cluster { margin-bottom: var(--gap); }
-.cluster3d__view { position: relative; }
-.cluster3d__stage {
-  position: relative; isolation: isolate; height: min(64vh, 560px); min-height: 380px; overflow: hidden;
-  border-radius: var(--radius); background: linear-gradient(to bottom, #FBFCFE, #EFF3F9);
-}
-.cluster3d__stage canvas { position: absolute; inset: 0; cursor: grab; }
-.cluster3d__labels { position: absolute !important; inset: 0; pointer-events: none; }
-.cluster3d__label {
-  pointer-events: auto; padding: 2px 8px; border: 0; border-radius: var(--radius-sm); cursor: pointer;
-  background: rgb(255 255 255 / 0.86); color: var(--ink); font: 600 var(--text-xs) / 1.5 var(--font-ui); white-space: nowrap;
-  box-shadow: 0 0 0 1px var(--line);
-}
-.cluster3d__label--node { font-weight: 500; color: var(--ink-2); }
-.cluster3d__label:hover { color: var(--accent-strong); }
-.cluster3d__label[aria-pressed="true"] { background: var(--accent-strong); color: #fff; }
-.cluster3d__label:focus-visible, .cluster3d__tool:focus-visible, .cluster3d__close:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+/* Pipes above, the cluster below */
+.cluster { height: clamp(720px, 92vh, 940px); }
+.cluster--empty { height: 520px; }
+.cluster .network__main { font-size: clamp(36px, 4vw, 54px); }
+.cluster .network__foot { padding-right: 290px; }
+.cluster::before { height: 32%; }
+.cluster__updated { margin-top: var(--space-3); font-size: var(--text-sm); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.cluster__partial { margin-top: var(--space-3); color: var(--review); font-size: var(--text-sm); }
+.cluster__hub { display: grid; justify-items: center; padding: 3px 8px; font-weight: 600; font-size: 13px; }
+.cluster__hub small { font-size: 12px; font-weight: 450; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.cluster__hub--risk, .cluster__hub--risk small { color: var(--decline); }
+.cluster .network__label:is(:hover, [aria-pressed="true"]), .cluster .network__label:is(:hover, [aria-pressed="true"]) small { color: #FFFFFF; }
+.cluster__key { display: inline-flex; align-items: center; gap: 6px; }
+.cluster__key i { width: 10px; height: 10px; background: var(--ink); }
+.cluster__key i.is-review { background: var(--chart-review); }
+.cluster__key i.is-declined { background: var(--chart-decline); }
+.cluster__key i.is-outline { background: none; box-shadow: inset 0 0 0 1px var(--ink); }
+.cluster__key i.is-line { width: 16px; height: 3px; background: var(--line-strong); }
 
-.cluster3d__tools { position: absolute; top: var(--space-3); left: var(--space-3); display: flex; gap: 4px; }
-.cluster3d__tool {
-  min-width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--radius-button); cursor: pointer;
-  background: rgb(255 255 255 / 0.9); box-shadow: 0 0 0 1px var(--line); color: var(--ink-2); font: 500 var(--text-base) / 1 var(--font-ui);
-}
-.cluster3d__tool--text { padding: 0 10px; font-size: var(--text-sm); }
-.cluster3d__tool:hover { color: var(--ink); background: var(--surface); }
+/* The panel scrolls and never covers the camera buttons. */
+.cluster__panel { max-height: calc(clamp(720px, 92vh, 940px) - 230px); overflow-y: auto; }
+.cluster__title { overflow-wrap: anywhere; }
+.cluster__name { font-size: var(--text-xs); color: var(--ink-3); overflow-wrap: anywhere; }
+.cluster__state { margin-top: var(--space-2); font-weight: 600; }
+.cluster__state.pick__what--review, .cluster__state.pick__what--decline { font-size: inherit; }
+.cluster__caption { margin-top: var(--space-4); font-weight: 600; }
 
-.cluster3d__card {
-  position: absolute; bottom: var(--space-3); right: var(--space-3); width: 270px; display: grid; gap: var(--space-2); padding: var(--space-4);
-  background: rgb(255 255 255 / 0.94); border-radius: var(--radius); box-shadow: var(--shadow-raised); font-size: var(--text-sm);
-}
-.cluster3d__card-head { display: flex; justify-content: space-between; gap: var(--space-2); overflow-wrap: anywhere; }
-.cluster3d__close { align-self: start; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink-3); font-size: 18px; line-height: 1; cursor: pointer; }
-.cluster3d__rows { display: grid; gap: 6px; margin: 0; }
-.cluster3d__rows div { display: flex; justify-content: space-between; gap: var(--space-3); }
-.cluster3d__rows dt { color: var(--ink-2); }
-.cluster3d__rows dd { margin: 0; font-weight: 600; text-align: right; }
-.cluster3d__note, .cluster3d__hint { font-size: var(--text-xs); color: var(--ink-3); }
-.cluster3d__hint { margin-top: var(--space-2); }
-.cluster3d__hover { position: absolute; width: max-content; z-index: 2; transform: translate(-50%, calc(-100% - 12px)); pointer-events: none; }
-.cluster3d__failed { font-size: var(--text-sm); color: var(--ink-2); }
-
-.cluster3d__legend { display: flex; flex-wrap: wrap; gap: 4px var(--space-4); margin: var(--space-3) 0 0; padding: 0; list-style: none; font-size: var(--text-xs); color: var(--ink-2); }
-.cluster3d__legend li { display: inline-flex; align-items: center; gap: 6px; }
-.cluster3d__key { width: 10px; height: 10px; border-radius: 3px; background: #9AA3B5; }
-.cluster3d__key--good { background: var(--chart-approve); }
-.cluster3d__key--warning { background: var(--chart-review); }
-.cluster3d__key--bad { background: var(--chart-decline); }
-.cluster3d__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--chart-accent); }
-
-@media (max-width: 720px) {
-  .cluster3d__label { padding: 1px 5px; font-size: 11px; }
-  .cluster3d__card { position: static; width: auto; margin-top: var(--space-3); box-shadow: 0 0 0 1px var(--line); }
+@media (max-width: 960px) {
+  .cluster, .cluster--empty { height: auto; }
+  .cluster .network__foot { padding-right: 0; }
+  .cluster__panel { max-height: none; }
+  .cluster--empty .network__empty { height: 300px; }
 }
 
 /* Load over time: one wide chart per measure */
 .load-chart { height: 280px; min-width: 0; }
 .load-now { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); margin: 0; padding: 0; list-style: none; }
 .load-now__name { display: flex; align-items: center; gap: 6px; font-size: var(--text-sm); color: var(--ink-2); }
-.load-now__value { display: block; padding-left: 16px; font-size: 20px; font-weight: 600; line-height: 1.3; color: var(--ink); }
+.load-now__value { display: block; padding-left: 28px; font-size: 20px; font-weight: 600; line-height: 1.3; color: var(--ink); }
 
 @media (max-width: 720px) {
   .load-chart { height: 220px; }
   .load-now { gap: var(--space-2) var(--space-4); }
   .load-now__value { font-size: 17px; }
+}
+
+/* The labels stand close on a phone: only the figures of what is wrong stay, the rest are in the panel. */
+@media (max-width: 700px) {
+  .cluster__hub { font-size: 12px; }
+  .cluster__hub:not(.cluster__hub--risk) small { display: none; }
 }

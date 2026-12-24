@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appOf, buildFlows, buildScene, dotsFor, litPods } from './clusterScene.ts';
+import { appOf, buildFlows, buildScene, dotsFor, litPods, pipeRadius } from './clusterScene.ts';
 
 const service = (name, rps) => ({
   name, up: 1, instances: 1, rps, error_ratio: 0, p95_seconds: 0.01, cpu_cores: 0.1, memory_bytes: 1, db_pool_ratio: 0,
@@ -73,4 +73,21 @@ test('dots grow with traffic and have a limit; picked things light their pods', 
   assert.equal(litPods(scene, { type: 'hub', id: 'postgresql' }, nodeOf), null);
   assert.deepEqual([...litPods(scene, { type: 'hub', id: 'accounts-service' }, nodeOf)], ['accounts-service-a-1', 'accounts-service-a-2']);
   assert.deepEqual([...litPods(scene, { type: 'node', name: 'n2' }, nodeOf)], ['accounts-service-a-2']);
+});
+
+test('pipes: wider with traffic, thinnest when unknown, health of the service they lead to', () => {
+  assert.ok(pipeRadius(null, 40) < pipeRadius(0, 40) && pipeRadius(0, 40) < pipeRadius(10, 40) && pipeRadius(10, 40) < pipeRadius(40, 40));
+  assert.equal(pipeRadius(0, 0), pipeRadius(0, 40));
+  const slow = { ...service('scoring-service', 10), p95_seconds: 0.9 };
+  const { flows } = buildScene({ ...data, services: [data.services[0], slow, data.services[2]] });
+  const health = new Map(flows.map((f) => [f.id, f.health]));
+  assert.equal(health.get('transactions-service>scoring-service'), 'warning');
+  assert.equal(health.get('caddy>accounts-service'), 'good');
+  assert.equal(health.get('scoring-service>db'), 'unknown');
+});
+
+test('the service that calls the others stands between them', () => {
+  const z = new Map(buildScene(data).hubs.map((h) => [h.id, h.z]));
+  assert.equal(z.get('transactions-service'), 0);
+  assert.equal(z.get('accounts-service') + z.get('scoring-service'), 0);
 });

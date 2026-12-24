@@ -1,21 +1,27 @@
 import { useMemo } from 'react';
-import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { axisTick, chartColors } from '../../shared/ui/charts/chartTheme.ts';
 import { ChartTooltipCard } from '../../shared/ui/charts/ChartTooltip.tsx';
 import type { MetricLine, Monitoring, ServiceLoad } from '../../shared/api/monitoring.ts';
-import { axisTicks, chartRows, isLonely } from './monitoring.ts';
+import { axisTicks, chartRows, isLonely, serviceTitle } from './monitoring.ts';
 
 const clock = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' });
 const moment = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-/** One measure of every service over the window. A service keeps its colour on all charts. */
-export function LinesChart({ id, title, subtitle, lines, data, colors, format, floor, now, limit }: {
+/** Lines differ by shade and by dashes, not by colour: red is only for the limit. */
+const looks: Record<string, { color: string; dash?: string }> = {
+  'accounts-service': { color: 'var(--ink)' },
+  'transactions-service': { color: 'var(--ink-3)', dash: '7 4' },
+  'scoring-service': { color: '#8E8E8E' },
+};
+
+/** One measure of every service over the window. A service keeps its line on all charts. */
+export function LinesChart({ id, title, subtitle, lines, data, format, floor, now, limit }: {
   id: string;
   title: string;
   subtitle: string;
   lines: MetricLine[];
   data: Monitoring;
-  colors: Map<string, string>;
   format: (value: number | null) => string;
   /** The axis reaches at least this value, so noise near zero does not look like a storm. */
   floor: number;
@@ -28,7 +34,7 @@ export function LinesChart({ id, title, subtitle, lines, data, colors, format, f
   const rows = useMemo(() => chartRows(lines, data), [lines, data]);
   const ticks = axisTicks(lines, floor);
   const top = ticks[ticks.length - 1];
-  const color = (name: string) => colors.get(name) ?? c.axis;
+  const look = (name: string) => looks[name] ?? { color: 'var(--ink-3)', dash: '2 4' };
   const last = new Map(lines.map((line) => [line.name, rows.findLastIndex((row) => row[line.name] !== null)]));
   const current = (name: string) => {
     const service = data.services.find((s) => s.name === name);
@@ -46,7 +52,7 @@ export function LinesChart({ id, title, subtitle, lines, data, colors, format, f
           <ul className="load-now" aria-label="Сейчас">
             {lines.map((line) => (
               <li key={line.name}>
-                <span className="load-now__name"><span className="chart-key" style={{ background: color(line.name) }} />{line.name}</span>
+                <span className="load-now__name"><Key {...look(line.name)} />{serviceTitle(line.name)}</span>
                 <span className="load-now__value">{format(current(line.name))}</span>
               </li>
             ))}
@@ -56,15 +62,7 @@ export function LinesChart({ id, title, subtitle, lines, data, colors, format, f
       {lines.length === 0 ? <p className="chart-card__empty muted">За этот период данных нет.</p> : (
         <div className="load-chart">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={rows} margin={{ top: 10, right: 12, bottom: 0, left: 0 }}>
-              <defs>
-                {lines.map((line, i) => (
-                  <linearGradient key={line.name} id={`${id}-fill-${i}`} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={color(line.name)} stopOpacity={0.16} />
-                    <stop offset="100%" stopColor={color(line.name)} stopOpacity={0} />
-                  </linearGradient>
-                ))}
-              </defs>
+            <LineChart data={rows} margin={{ top: 10, right: 12, bottom: 0, left: 0 }}>
               <CartesianGrid vertical={false} stroke={c.grid} />
               <XAxis
                 dataKey="t" type="number" domain={['dataMin', 'dataMax']} tick={axisTick} axisLine={false} tickLine={false}
@@ -88,26 +86,29 @@ export function LinesChart({ id, title, subtitle, lines, data, colors, format, f
                   return (
                     <ChartTooltipCard
                       title={moment.format(row.t * 1000)}
-                      rows={lines.map((line) => ({ color: color(line.name), label: line.name, value: format(row[line.name]) }))}
+                      rows={lines.map((line) => ({ label: serviceTitle(line.name), value: format(row[line.name]) }))}
                     />
                   );
                 }}
               />
-              {lines.map((line, i) => (
-                <Area
-                  key={line.name} type="monotone" dataKey={line.name} stroke={color(line.name)} strokeWidth={2} strokeLinecap="round"
-                  fill={`url(#${id}-fill-${i})`} fillOpacity={1}
+              {lines.map((line) => (
+                <Line
+                  key={line.name} type="monotone" dataKey={line.name} stroke={look(line.name).color} strokeWidth={2} strokeDasharray={look(line.name).dash}
                   dot={({ cx, cy, index, key }) => (
                     index === last.get(line.name) || isLonely(rows, index ?? -1, line.name)
-                      ? <circle key={key} cx={cx} cy={cy} r={4} fill={color(line.name)} stroke={c.surface} strokeWidth={2} /> : <g key={key} />
+                      ? <circle key={key} cx={cx} cy={cy} r={4} fill={look(line.name).color} stroke={c.surface} strokeWidth={2} /> : <g key={key} />
                   )}
                   activeDot={{ r: 5, strokeWidth: 2, stroke: c.surface }} isAnimationActive={false}
                 />
               ))}
-            </AreaChart>
+            </LineChart>
           </ResponsiveContainer>
         </div>
       )}
     </section>
   );
+}
+
+function Key({ color, dash }: { color: string; dash?: string }) {
+  return <svg className="load-now__key" width="22" height="4" aria-hidden="true"><path d="M0 2H22" stroke={color} strokeWidth="3" strokeDasharray={dash} /></svg>;
 }

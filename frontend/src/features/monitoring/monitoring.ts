@@ -64,6 +64,14 @@ export function isLonely(rows: ChartRow[], index: number, name: string) {
 
 export type Health = 'good' | 'warning' | 'bad' | 'unknown';
 
+const titles: Record<string, string> = { 'accounts-service': 'Счета', 'transactions-service': 'Операции', 'scoring-service': 'Скоринг', frontend: 'Вход' };
+
+/** What people call a service; the name from the cluster when there is no better one. */
+export const serviceTitle = (name: string) => titles[name] ?? name;
+
+/** Names of cloud nodes are long and differ only at the end. */
+export const shortNode = (name: string) => (name.length > 16 ? `…${name.slice(-6)}` : name);
+
 /** The limits match the alerts: 5xx over 1 %, answers slower than half a second. */
 export function serviceHealth(s: ServiceLoad): { health: Health; label: string } {
   if (s.instances === 0) return { health: 'unknown', label: 'Нет данных' };
@@ -122,4 +130,32 @@ export function sparkPath(row: ChartRow[], name: string, max: number, stepped: b
     before = value;
   });
   return path;
+}
+
+export function nodeHealth(node: ClusterNode): { health: Health; label: string } {
+  if (!node.ready) return { health: 'bad', label: 'Недоступен' };
+  // A busy node still works: only a lost one is really bad.
+  return loadHealth(node.cpu_ratio) === 'bad' ? { health: 'warning', label: 'Высокая нагрузка' } : { health: 'good', label: 'Готов' };
+}
+
+/** The fullest pool of database connections among the services; null when nobody reports it. */
+export function poolPeak(services: ServiceLoad[]): number | null {
+  const known = services.flatMap((s) => s.db_pool_ratio ?? []);
+  return known.length ? Math.max(...known) : null;
+}
+
+export interface Problem { type: 'hub' | 'node' | 'pod'; id: string; title: string; health: Health; label: string }
+
+/** Everything that needs attention, the worst first. */
+export function problems({ services, kubernetes }: Pick<Monitoring, 'services' | 'kubernetes'>): Problem[] {
+  const found: Problem[] = [
+    ...services.map((s) => ({ type: 'hub' as const, id: s.name, title: serviceTitle(s.name), ...serviceHealth(s) })),
+    // The entrance has no metrics of its own, only its pods can tell that it is down.
+    ...(kubernetes?.workloads ?? []).filter((w) => w.name === 'frontend' && w.ready < w.desired).map((w) => ({
+      type: 'hub' as const, id: w.name, title: serviceTitle(w.name), health: w.ready === 0 ? 'bad' as const : 'warning' as const, label: `Готово подов: ${w.ready} из ${w.desired}`,
+    })),
+    ...(kubernetes?.nodes ?? []).map((n) => ({ type: 'node' as const, id: n.name, title: `Узел ${shortNode(n.name)}`, ...nodeHealth(n) })),
+    ...(kubernetes?.pods ?? []).filter((p) => p.phase !== 'Succeeded').map((p) => ({ type: 'pod' as const, id: p.name, title: p.name, ...podState(p) })),
+  ];
+  return found.filter((p) => p.health !== 'good').sort((a, b) => order[a.health] - order[b.health]);
 }

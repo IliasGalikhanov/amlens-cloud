@@ -1,5 +1,5 @@
 import type { KubernetesState, Monitoring } from '../../shared/api/monitoring.ts';
-import { chartRows, formatBytes, formatCores, formatShare, podState, readyNodes, sortPods, workloadNote } from './monitoring.ts';
+import { chartRows, formatBytes, formatCores, formatShare, podState, readyNodes, serviceTitle, sortPods, workloadNote } from './monitoring.ts';
 import { HealthBadge, Meter, Spark } from './parts.tsx';
 
 const peak = (lines: KubernetesState['node_cpu'], name: string) =>
@@ -50,7 +50,7 @@ export function KubernetesSection({ data, kubernetes: k }: { data: Monitoring; k
                 const most = Math.max(w.max ?? 0, peak(k.replicas, w.name), w.desired);
                 return (
                   <tr key={w.name}>
-                    <td className="monitoring__name">{w.name}</td>
+                    <td><span className="monitoring__name">{serviceTitle(w.name)}</span>{serviceTitle(w.name) !== w.name && <div className="monitoring__sub">{w.name}</div>}</td>
                     <td><strong>{w.ready}</strong> из {w.desired}</td>
                     <td><Spark rows={replicas} name={w.name} max={most} stepped label={`Больше всего подов за период: ${peak(k.replicas, w.name)}`} /></td>
                     <td>{w.min === null || w.max === null ? <span className="muted">без HPA</span> : `${w.min}–${w.max}`}</td>

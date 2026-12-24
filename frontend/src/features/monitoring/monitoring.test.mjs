@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   axisTicks, chartRows, formatBytes, formatRps, formatSeconds, formatShare, isLonely, loadHealth, podState, serviceHealth, sortPods, sparkPath, workloadNote,
+  problems,
 } from './monitoring.ts';
 import { can } from '../auth/permissions.ts';
 
@@ -67,4 +68,16 @@ test('spark lines break at gaps', () => {
   assert.equal(sparkPath(rows, 'a', 4, true), 'M0.0000 0.7500H0.2500V0.5000M0.7500 0.5000H1.0000V0.0000');
   assert.equal(sparkPath(rows, 'missing', 4, true), '');
   assert.equal(sparkPath(rows, 'a', 0, true), '');
+});
+
+test('problems: the worst first, finished pods and healthy things are left out', () => {
+  const service = (name, over) => ({ name, up: 2, instances: 2, rps: 1, error_ratio: 0, p95_seconds: 0.1, cpu_cores: 1, memory_bytes: 1, db_pool_ratio: 0.1, ...over });
+  const node = (name, over) => ({ name, ready: true, pods: 1, cpu_cores: 2, memory_bytes: 1, cpu_ratio: 0.2, memory_ratio: 0.2, ...over });
+  const pod = (name, phase, ready) => ({ name, node: 'n', phase, ready, restarts: 0 });
+  const found = problems({
+    services: [service('accounts-service', {}), service('scoring-service', { p95_seconds: 0.8 })],
+    kubernetes: { workloads: [], nodes: [node('n', {}), node('cl1abcdefghijklmnop-ypuh', { ready: false })], pods: [pod('a', 'Running', true), pod('b', 'Pending', false), pod('job', 'Succeeded', false)] },
+  });
+  assert.deepEqual(found.map((p) => [p.type, p.title, p.health]), [['node', 'Узел …p-ypuh', 'bad'], ['hub', 'Скоринг', 'warning'], ['pod', 'b', 'warning']]);
+  assert.deepEqual(problems({ services: [service('accounts-service', {})], kubernetes: null }), []);
 });
