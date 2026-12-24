@@ -1,4 +1,4 @@
-import type { AccountFilter, AccountStatus } from '../../shared/api/types.ts';
+import type { Account, AccountStatus } from '../../shared/api/types.ts';
 
 // The list filter lives in the URL, so a filtered view can be reloaded and shared.
 
@@ -7,7 +7,8 @@ const statuses: AccountStatus[] = ['active', 'blocked', 'closed'];
 
 export interface AccountListState {
   status: AccountStatus | '';
-  iin: string;
+  /** Part of the name, the account number or the IIN. */
+  search: string;
   page: number;
 }
 
@@ -16,7 +17,7 @@ export function readListState(params: URLSearchParams): AccountListState {
   const page = Number(params.get('page'));
   return {
     status: status && statuses.includes(status) ? status : '',
-    iin: (params.get('iin') ?? '').replace(/\D/g, '').slice(0, 12),
+    search: (params.get('q') ?? '').slice(0, 100),
     page: Number.isInteger(page) && page > 1 ? page : 1,
   };
 }
@@ -24,17 +25,16 @@ export function readListState(params: URLSearchParams): AccountListState {
 export function writeListState(state: AccountListState) {
   const params = new URLSearchParams();
   if (state.status) params.set('status', state.status);
-  if (state.iin) params.set('iin', state.iin);
+  if (state.search) params.set('q', state.search);
   if (state.page > 1) params.set('page', String(state.page));
   return params;
 }
 
-/** IIN is matched exactly, so only a full 12-digit number is sent. */
-export function toApiFilter(state: AccountListState): AccountFilter {
-  return {
-    status: state.status || undefined,
-    holder_iin: state.iin.length === 12 ? state.iin : undefined,
-    limit: PAGE_SIZE,
-    offset: (state.page - 1) * PAGE_SIZE,
-  };
+export function matching(accounts: Account[], { status, search }: Pick<AccountListState, 'status' | 'search'>): Account[] {
+  const words = search.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  // A number is often pasted with spaces between its groups.
+  const solid = words.join('');
+  return accounts.filter((a) => (!status || a.status === status) && (
+    words.every((word) => a.holder_name.toLowerCase().includes(word))
+    || a.number.toLowerCase().includes(solid) || a.holder_iin.includes(solid)));
 }

@@ -18,7 +18,7 @@ The backend API is the source of truth: see [`backend/README.md`](../backend/REA
 | `/overview` | Live 3D network of accounts and operations (three.js) with the latest operations and money loops, then operations per hour or day, funnel, score bins, rule hits, weekday × hour heatmap | `/stats/*`, `/rules/stats`, transactions |
 | `/queue/:id?` | Operations in review as a 3D stack of cards: J/K to move, A to approve, D to decline with a reason, or drag the card; fired rules, how the operation compares with the client's history | transactions, evaluations |
 | `/transactions/:id` | Operation card: parties, scoring explanation, decision, cash receipt upload (presigned PUT) and verdict | transactions, evaluations, Object Storage |
-| `/accounts`, `/accounts/:id` | List with status and IIN filters; card with risk profile and role-aware actions (block, unblock, limit, close) | accounts, transactions |
+| `/accounts`, `/accounts/:id` | 3D relief of risk (three.js: a row per client, time to the right, score as height), then the list with search by name, number or IIN, riskiest first; card with risk profile and role-aware actions (block, unblock, limit, close) | accounts, transactions |
 | `/rules`, `/rules/:id`, `/rules/new` | Rules with hit counts; editor (admin) with "Проверить на истории" backtest | rules, `/rules/stats`, `/rules/simulate` |
 | `/transfers` | Force-directed transfer graph; circles of money and groups of circles; focus on one person with a contact-like card | transactions, accounts |
 

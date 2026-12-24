@@ -16,13 +16,16 @@ export function useTransfers() {
   return { ...all, data };
 }
 
-/** Names for the nodes. */
-export function useAccountDirectory() {
+/** No more accounts than this are read. */
+export const ACCOUNT_CAP = 5000;
+
+/** Every account by its id. `fresh` reads them again each time the screen opens. */
+export function useAccountDirectory({ fresh = false } = {}) {
   return useQuery({
     queryKey: ['accounts', 'directory'],
     queryFn: async () => {
       const directory = new Map<string, Account>();
-      for (let offset = 0; offset < 5000; offset += 200) {
+      for (let offset = 0; offset < ACCOUNT_CAP; offset += 200) {
         const page = await accountsApi.list({ limit: 200, offset });
         for (const account of page.items) directory.set(account.id, account);
         if (page.items.length < 200) break;
@@ -30,5 +33,6 @@ export function useAccountDirectory() {
       return directory;
     },
     staleTime: 5 * 60_000,
+    refetchOnMount: fresh ? 'always' : true,
   });
 }

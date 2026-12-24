@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query';
 import { Bar, BarChart, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { transactionsApi } from '../../../shared/api/transactions.ts';
 import type { Account } from '../../../shared/api/types.ts';
-import { formatMoney } from '../../../shared/lib/money.ts';
 import { ErrorNotice, Loading } from '../../../shared/ui/Notice.tsx';
 import { axisTick, chartColors } from '../../../shared/ui/charts/chartTheme.ts';
 import { ChartTooltipCard } from '../../../shared/ui/charts/ChartTooltip.tsx';
@@ -17,9 +16,7 @@ import { RiskTimeline } from './RiskTimeline.tsx';
 import { counterparties, profileSummary, riskPoints } from './profileStats.ts';
 import '../../../shared/ui/charts/charts.css';
 import './profile.css';
-import { StatTile, StatTiles } from '../../../shared/ui/StatTile.tsx';
 import { Amount } from '../../../shared/ui/Amount.tsx';
-import { ScoreRing } from '../../../shared/ui/ScoreRing.tsx';
 
 /** How risky this account looks over time, which rules it trips and who it trades with. Loaded lazily with the charts. */
 export default function AccountRiskProfile({ account }: { account: Account }) {
@@ -49,23 +46,14 @@ export default function AccountRiskProfile({ account }: { account: Account }) {
 
   return (
     <section className="profile" aria-labelledby="profile-title">
-      <h2 id="profile-title">Профиль риска</h2>
-      <StatTiles label="Профиль риска в цифрах">
-        <StatTile label="Операций" value={summary.total} hint="последние по счёту" tone="accent" icon="transfer" />
-        <StatTile
-          label="Средний балл" value={summary.averageScore ?? '—'} hint={`порог проверки ${policy.data.review_at}`} tone="dots"
-          corner={<ScoreRing score={summary.averageScore ?? undefined} policy={policy.data} size={44} />}
-        />
-        <StatTile
-          label="На проверку или в отказ" value={`${Math.round(summary.flaggedShare * 100)} %`} hint="доля операций счёта"
-          tone={summary.flaggedShare >= 0.3 ? 'decline' : summary.flaggedShare > 0 ? 'review' : 'approve'} icon="shield"
-        />
-        <StatTile
-          label="Оборот без отказов" value={<Amount amount={summary.turnover} currency={account.currency} />}
-          hint={`${formatMoney(summary.turnover, account.currency)} · одобренные и ждущие`} tone="approve" icon="coin"
-        />
-      </StatTiles>
-      <RiskTimeline points={points} policy={policy.data} />
+      <h2 id="profile-title" className="visually-hidden">Профиль риска</h2>
+      <dl className="profile__numbers">
+        <div><dt>Операций</dt><dd>{summary.total}</dd></div>
+        <div><dt>Средний балл</dt><dd>{summary.averageScore ?? '—'}</dd></div>
+        <div className={summary.flaggedShare > 0 ? 'is-risk' : undefined}><dt>На проверку или в отказ</dt><dd>{Math.round(summary.flaggedShare * 100)} %</dd></div>
+        <div><dt>Оборот без отказов</dt><dd><Amount amount={summary.turnover} currency={account.currency} /></dd></div>
+      </dl>
+      {points.length > 0 && <RiskTimeline points={points} policy={policy.data} />}
       <div className="profile__pair">
         <CounterpartyChart items={partners} accounts={accounts.data} currency={account.currency} />
         <AccountRules rules={rules} loading={evaluations.isPending && explained.length > 0} />
@@ -95,7 +83,7 @@ function AccountRules({ rules, loading }: { rules: RuleHits[]; loading: boolean 
                 const rule = payload[0].payload as RuleHits;
                 return <ChartTooltipCard title={rule.name} rows={[{ color: c.accent, label: 'Срабатываний', value: rule.hits }, { label: 'Добавило баллов', value: rule.points }]} />;
               }} />
-              <Bar dataKey="hits" fill={c.accent} radius={[0, 4, 4, 0]} maxBarSize={18} animationDuration={600}>
+              <Bar dataKey="hits" fill={c.accent} maxBarSize={18} animationDuration={600}>
                 <LabelList dataKey="hits" position="right" fill={c.ink} fontSize={13} fontWeight={600} />
               </Bar>
             </BarChart>

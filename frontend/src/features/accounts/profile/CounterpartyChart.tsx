@@ -10,7 +10,8 @@ import type { Counterparty } from './profileStats.ts';
  * A pair that both sends and receives a lot is what a loop looks like from one account.
  */
 export function CounterpartyChart({ items, accounts, currency }: { items: Counterparty[]; accounts: Map<string, Account> | undefined; currency: string }) {
-  const c = chartColors();
+  // Both directions are neutral here: red is kept for risk.
+  const c = { ...chartColors(), received: 'var(--line-strong)' };
   const name = (id: string) => accounts?.get(id)?.holder_name ?? shortId(id);
   const data = items.map((item) => ({ ...item, name: name(item.id), out: -item.sent, in: item.received }));
   const extent = Math.max(1, ...items.map((item) => Math.max(item.sent, item.received)));
@@ -23,7 +24,7 @@ export function CounterpartyChart({ items, accounts, currency }: { items: Counte
           <h2 id="partners-title" className="panel__title">С кем обменивается деньгами</h2>
           <p className="panel__subtitle">переводы этого счёта и на этот счёт</p>
         </div>
-        <ChartLegend items={[{ color: c.accent, label: 'Отправил' }, { color: c.approved, label: 'Получил' }]} />
+        <ChartLegend items={[{ color: c.accent, label: 'Отправил' }, { color: c.received, label: 'Получил' }]} />
       </div>
       {items.length === 0 ? <p className="muted chart-card__empty">Переводов с другими счетами не было.</p> : (
         <div className="chart-card__plot" style={{ height: Math.max(150, items.length * 44 + 30) }}>
@@ -41,13 +42,13 @@ export function CounterpartyChart({ items, accounts, currency }: { items: Counte
                   return (
                     <ChartTooltipCard title={row.name} rows={[
                       { color: c.accent, label: `Отправил (${row.sentCount})`, value: money(row.sent) },
-                      { color: c.approved, label: `Получил (${row.receivedCount})`, value: money(row.received) },
+                      { color: c.received, label: `Получил (${row.receivedCount})`, value: money(row.received) },
                     ]} />
                   );
                 }}
               />
-              <Bar dataKey="out" stackId="flow" fill={c.accent} radius={[4, 0, 0, 4]} maxBarSize={18} animationDuration={600} />
-              <Bar dataKey="in" stackId="flow" fill={c.approved} radius={[0, 4, 4, 0]} maxBarSize={18} animationDuration={600} />
+              <Bar dataKey="out" stackId="flow" fill={c.accent} maxBarSize={18} animationDuration={600} />
+              <Bar dataKey="in" stackId="flow" fill={c.received} maxBarSize={18} animationDuration={600} />
             </BarChart>
           </ResponsiveContainer>
         </div>

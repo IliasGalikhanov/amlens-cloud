@@ -19,10 +19,8 @@ export function AccountActions({ account }: { account: Account }) {
   ].filter(Boolean);
 
   return (
-    <section className="account-actions" aria-label="Действия со счётом">
-      {(blocks.length > 0 ? blocks : [<NoActions key="none" account={account} />]).map((block, i) => (
-        <div key={i} className="panel account-actions__card">{block}</div>
-      ))}
+    <section className="actions" aria-label="Действия со счётом">
+      {blocks.length > 0 ? blocks : <NoActions account={account} />}
     </section>
   );
 }

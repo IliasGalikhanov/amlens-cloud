@@ -1,29 +1,59 @@
-/*
- * Account card. On top: who the account belongs to with its details, and under it
- * a row of small cards, one per thing that can be done with the account (one for
- * an analyst, up to three for an admin). Below: the risk profile and the operations.
- */
-.account-top { display: grid; gap: var(--gap); }
-.account-actions { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--gap); align-items: start; }
-.account-actions__card { padding: var(--card-pad); }
-.account-hero { display: grid; gap: var(--space-5); padding: var(--card-pad); align-content: start; }
-.account-hero__who { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
-.account-hero__name { display: grid; gap: 4px; min-width: 0; }
-.account__title { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; font-size: var(--text-lg); font-weight: 700; letter-spacing: -0.02em; }
-.account-hero__ids { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; font-size: var(--text-sm); color: var(--ink-3); }
-.account-hero__dot { color: var(--line-strong); }
-.account-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; border-top: 1px solid var(--line); padding-top: var(--space-4); }
-.account-facts > div { padding: 0 var(--space-4); border-left: 1px solid var(--line); min-width: 0; }
-.account-facts > div:first-child { padding-left: 0; border-left: 0; }
-.account-facts dt { font-size: var(--text-xs); color: var(--ink-3); }
-.account-facts dd { margin: 4px 0 0; font-size: var(--text-md); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.account-facts__unit { font-size: var(--text-xs); font-weight: 600; color: var(--ink-3); }
-.account-hero__reason { padding: 10px var(--space-3); border-radius: var(--radius); background: var(--decline-wash); color: var(--decline); font-size: var(--text-sm); }
+/* The relief of risk stands like the network of the overview, a little lower, so the list below shows up. */
+.relief { height: clamp(600px, 88vh, 900px); }
+.relief .network__main { font-size: clamp(40px, 4.4vw, 60px); }
+.relief .pick__note.mono { font-size: var(--text-xs); }
+.relief__day, .relief__level { font: 500 12px / 1.2 var(--font-ui); color: var(--ink-3); white-space: nowrap; padding: 0 6px; text-shadow: 0 0 3px #FFFFFF, 0 0 5px #FFFFFF; }
+.relief__level { color: var(--decline); }
+.relief__when { margin-top: var(--space-3); font-weight: 600; }
+.relief__key { display: inline-flex; align-items: center; gap: 6px; }
+.relief__key i { width: 10px; height: 10px; background: var(--net-calm); }
+.relief__key i.is-review { background: var(--chart-review); }
+.relief__key i.is-declined { background: var(--chart-decline); }
+.relief .network__foot { padding-right: 290px; }
 
-@media (max-width: 1100px) { .account-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: var(--space-4); } .account-facts > div:nth-child(3) { padding-left: 0; border-left: 0; } }
+/* No haze behind the figures: a pale top would make a declined column look like a waiting one */
+.relief::before { display: none; }
 
+/* The list of accounts */
+.roll { display: grid; gap: var(--space-4); }
+.roll__head { display: flex; align-items: center; gap: var(--space-3) var(--space-5); flex-wrap: wrap; }
+.roll__head h2 { font-size: 20px; font-weight: 550; }
+.roll__kinds { display: flex; flex-wrap: wrap; gap: 2px var(--space-4); }
+.roll__kinds button { padding: 4px 0; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--ink-3); font: 500 var(--text-sm) / 1.4 var(--font-ui); cursor: pointer; }
+.roll__kinds button:hover, .roll__kinds button[aria-pressed="true"] { color: var(--ink); }
+.roll__kinds button[aria-pressed="true"] { border-color: var(--ink); }
+.roll__search { width: 280px; max-width: 100%; height: 38px; margin-left: auto; padding: 0 12px; border: 1px solid var(--ink); background: var(--surface); color: var(--ink); font: 400 var(--text-sm) / 1 var(--font-ui); }
+.roll__search::placeholder { color: var(--ink-3); }
+.roll__search:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.roll .is-risk { color: var(--decline); font-weight: 600; }
 
-/* The details card glows in the colour of the account's state */
-.account-info--active { background-image: radial-gradient(240px circle at 100% 0%, rgb(0 135 90 / 0.10), transparent 70%); }
-.account-info--blocked { background-image: radial-gradient(240px circle at 100% 0%, rgb(217 54 62 / 0.13), transparent 70%); }
-.account-info--closed { background-image: radial-gradient(240px circle at 100% 0%, rgb(107 114 128 / 0.12), transparent 70%); }
+@media (max-width: 960px) {
+  .relief { height: auto; }
+  .relief .network__foot { padding-right: 0; }
+  .roll__search { width: 100%; margin-left: 0; }
+}
+
+@media (max-width: 600px) {
+  .relief :is(.network__label, .relief__level) { padding: 2px; font-size: 11px; }
+  .relief__rest:not(:empty) { font-size: 0; }
+  .relief__rest:not(:empty)::after { content: "."; font-size: 11px; }
+}
+
+/* One account: who it is on top, the risk on the left, the facts and what can be done on the right */
+.holder-head { display: grid; gap: var(--space-2); padding-bottom: var(--space-4); margin-bottom: var(--space-5); border-bottom: 2px solid var(--ink); }
+.holder-head__back { font-size: var(--text-sm); }
+.holder-head__name { display: flex; align-items: baseline; gap: var(--space-2) var(--space-4); flex-wrap: wrap; }
+.holder-head__name h1 { font-size: clamp(30px, 3.4vw, 44px); font-weight: 600; letter-spacing: -0.035em; line-height: 1.1; }
+.holder-head__status { font-weight: 600; }
+.holder-head__ids { display: flex; flex-wrap: wrap; gap: 2px var(--space-5); color: var(--ink-3); font-size: var(--text-sm); }
+.holder-head__reason { color: var(--decline); }
+.holder { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: clamp(28px, 4vw, 56px); align-items: start; }
+.holder__main { display: grid; gap: var(--space-6); min-width: 0; }
+.holder__facts { margin: 0; font-size: var(--text-sm); }
+.holder__facts > div { display: flex; justify-content: space-between; gap: var(--space-4); padding: 9px 0; border-bottom: 1px solid var(--line); }
+.holder__facts dt { color: var(--ink-3); }
+.holder__facts dd { margin: 0; font-weight: 500; text-align: right; }
+.holder .actions { margin-top: var(--space-5); }
+.holder__ops { margin-top: var(--space-6); }
+.holder__ops > h2 { margin-bottom: var(--space-3); font-size: 20px; font-weight: 550; }
+@media (max-width: 960px) { .holder { grid-template-columns: minmax(0, 1fr); } }

@@ -1,147 +1,173 @@
-import { useEffect, useState } from 'react';
+import { lazy, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import type { Account, AccountStatus } from '../../shared/api/types.ts';
 import { formatAccountNumber } from '../../shared/lib/format.ts';
+import { accountStatusLabel } from '../../shared/lib/labels.ts';
 import { formatMoney } from '../../shared/lib/money.ts';
+import { useSwissTheme } from '../../shared/lib/useSwissTheme.ts';
+import { hasWebGL } from '../../shared/lib/webgl.ts';
+import { LazyView } from '../../shared/ui/LazyView.tsx';
 import { EmptyState, ErrorNotice, Loading } from '../../shared/ui/Notice.tsx';
-import { PageHeader } from '../../shared/ui/PageHeader.tsx';
-import { StatTile, StatTiles } from '../../shared/ui/StatTile.tsx';
-import { useAccountDirectory } from '../transfers/queries.ts';
-import { AccountStatusBadge } from '../../shared/ui/StatusBadge.tsx';
-import { PAGE_SIZE, readListState, toApiFilter, writeListState, type AccountListState } from './filters.ts';
-import { useAccounts } from './queries.ts';
+import { usePolicy } from '../scoring/queries.ts';
+import { useAllTransactions } from '../transactions/queries.ts';
+import { ACCOUNT_CAP, useAccountDirectory } from '../transfers/queries.ts';
+import { matching, PAGE_SIZE, readListState, writeListState, type AccountListState } from './filters.ts';
+import { ReliefPanel } from './relief/ReliefPanel.tsx';
+import { buildRelief, byRisk, clientRisks, MAX_ROWS, NO_RISK, stepName, type ClientRisk, type ReliefPick } from './relief/relief.ts';
+import '../overview/network/network.css';
 import './accounts.css';
 
-const statusTabs: { value: AccountStatus | ''; label: string }[] = [
+// three.js is large: the figures and the list are on screen before it arrives.
+const ReliefStage = lazy(async () => ({ default: (await import('./relief/ReliefStage.tsx')).ReliefStage }));
+
+const statuses: { value: AccountStatus | ''; label: string }[] = [
   { value: '', label: 'Все' },
   { value: 'active', label: 'Активные' },
   { value: 'blocked', label: 'Заблокированные' },
   { value: 'closed', label: 'Закрытые' },
 ];
 
+/** Every client's risk over time as a 3D relief, with the list of accounts under it. */
 export function AccountsPage() {
-  const [params, setParams] = useSearchParams();
-  const state = readListState(params);
-  const query = useAccounts(toApiFilter(state));
-  const navigate = useNavigate();
-  const directory = useAccountDirectory();
+  useSwissTheme();
+  const accounts = useAccountDirectory({ fresh: true });
+  const all = useAllTransactions();
+  const policy = usePolicy();
+  const [pick, setPick] = useState<ReliefPick>(null);
 
-  const update = (patch: Partial<AccountListState>) =>
-    setParams(writeListState({ ...state, page: 1, ...patch }), { replace: true });
+  const view = useMemo(() => {
+    if (!accounts.data) return null;
+    const items = all.data?.items ?? [];
+    const risks = clientRisks(items, accounts.data);
+    const ordered = byRisk([...accounts.data.values()], risks);
+    return { risks, ordered, relief: buildRelief(items, ordered) };
+  }, [accounts.data, all.data]);
 
-  const items = query.data?.items ?? [];
-  const from = (state.page - 1) * PAGE_SIZE;
-  const hasNext = items.length === PAGE_SIZE;
+  const count = (status?: AccountStatus) => view?.ordered.filter((a) => !status || a.status === status).length ?? 0;
+  const flagged = view ? [...view.risks.values()].filter((r) => r.declined + r.review > 0).length : 0;
+  const relief = view && all.data ? view.relief : null;
 
   return (
     <>
-      <PageHeader title="Счета" />
+      <section className="network relief" aria-label="Рельеф риска">
+        {!relief && !accounts.error && !all.error && <div className="network__loading"><Loading label="Строим рельеф…" /></div>}
+        {relief && relief.rows.length === 0 && <div className="network__empty"><p>Операций ещё не было, строить рельеф не из чего.</p></div>}
+        {relief && relief.rows.length > 0 && (hasWebGL() ? (
+          <LazyView label="Загружаем 3D…" failed="Не удалось загрузить 3D. Обновите страницу.">
+            <ReliefStage relief={relief} policy={policy.data} pick={pick} onPick={setPick} />
+          </LazyView>
+        ) : <div className="network__failed"><p>Этот браузер не показывает 3D. Те же данные есть в списке ниже.</p></div>)}
 
-      <AccountTiles all={directory.data ? [...directory.data.values()] : undefined} status={state.status} onStatus={(status) => update({ status })} />
+        <div className="network__over">
+          <div className="network__figures">
+            <h1 className="network__main">Счета</h1>
+            {view && (
+              <dl className="network__numbers">
+                <div><dt>Всего</dt><dd>{count().toLocaleString('ru-RU')}</dd></div>
+                <div className="is-declined"><dt>Заблокировано</dt><dd>{count('blocked').toLocaleString('ru-RU')}</dd></div>
+                {all.data && <div className="is-declined"><dt>С подозрениями</dt><dd>{flagged.toLocaleString('ru-RU')}</dd></div>}
+              </dl>
+            )}
+          </div>
+          {view && relief && <ReliefPanel pick={pick} onPick={setPick} relief={relief} ordered={view.ordered} risks={view.risks} />}
+          {relief && relief.rows.length > 0 && (
+            <div className="network__foot">
+              <p className="network__legend">
+                <span>Ряд — клиент{view!.risks.size > MAX_ROWS ? `, показаны ${MAX_ROWS} самых рискованных` : ''}</span>
+                <span>Столбик — {stepName(relief.stepHours)}, высота — самый высокий балл риска; низкий — балл 0 или без оценки</span>
+                <span className="relief__key"><i className="is-declined" />есть отказ</span>
+                <span className="relief__key"><i className="is-review" />есть операция на проверке</span>
+                <span className="relief__key"><i />всё одобрено</span>
+              </p>
+            </div>
+          )}
+        </div>
+      </section>
 
-      <div className="toolbar">
-        <div className="segmented" role="group" aria-label="Статус счёта">
-          {statusTabs.map((tab) => (
-            <button
-              key={tab.value} type="button" className="segmented__item"
-              aria-pressed={state.status === tab.value} onClick={() => update({ status: tab.value })}
-            >
-              {tab.label}
+      {accounts.isError && <ErrorNotice error={accounts.error} onRetry={() => void accounts.refetch()} />}
+      {all.isError && <ErrorNotice error={all.error} onRetry={() => void all.refetch()} />}
+      {accounts.isPending && <Loading />}
+      {view && <AccountList accounts={view.ordered} risks={all.data ? view.risks : null} />}
+    </>
+  );
+}
+
+function AccountList({ accounts, risks }: { accounts: Account[]; risks: Map<string, ClientRisk> | null }) {
+  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const state = readListState(params);
+  const update = (patch: Partial<AccountListState>) => setParams(writeListState({ ...state, page: 1, ...patch }), { replace: true, preventScrollReset: true });
+
+  const found = matching(accounts, state);
+  const pages = Math.max(1, Math.ceil(found.length / PAGE_SIZE));
+  const page = Math.min(state.page, pages);
+  const items = found.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  return (
+    <section className="roll" aria-labelledby="roll-title">
+      <div className="roll__head">
+        <h2 id="roll-title">Все счета</h2>
+        <div className="roll__kinds" role="group" aria-label="Статус счёта">
+          {statuses.map(({ value, label }) => (
+            <button key={value} type="button" aria-pressed={state.status === value} onClick={() => update({ status: value })}>
+              {label} {accounts.filter((a) => !value || a.status === value).length}
             </button>
           ))}
         </div>
-        <IinFilter value={state.iin} onChange={(iin) => update({ iin })} />
+        <input
+          className="roll__search" type="search" placeholder="Имя, номер счёта или ИИН" aria-label="Найти счёт"
+          value={state.search} onChange={(event) => update({ search: event.target.value })}
+        />
       </div>
+      {accounts.length >= ACCOUNT_CAP && <p className="muted">Загружены первые {ACCOUNT_CAP.toLocaleString('ru-RU')} счетов, поиск идёт по ним.</p>}
 
-      {query.isError && <ErrorNotice error={query.error} onRetry={() => void query.refetch()} />}
-      {query.isPending && <Loading />}
-      {query.isSuccess && items.length === 0 && (
-        <EmptyState title={state.status || state.iin ? 'Нет счетов с такими условиями' : 'Счетов пока нет'}>
-          {(state.status || state.iin) && (
-            <button type="button" className="button button--quiet" onClick={() => update({ status: '', iin: '' })}>
-              Сбросить фильтры
-            </button>
-          )}
+      {items.length === 0 ? (
+        <EmptyState title={accounts.length ? 'Нет счетов с такими условиями' : 'Счетов пока нет'}>
+          {accounts.length > 0 && <button type="button" className="button" onClick={() => update({ status: '', search: '' })}>Сбросить фильтры</button>}
         </EmptyState>
-      )}
-
-      {items.length > 0 && (
-        <div className="table-wrap" aria-busy={query.isFetching}>
+      ) : (
+        <div className="table-wrap">
           <table className="table">
             <thead>
               <tr>
                 <th>Владелец</th>
                 <th>Номер счёта</th>
                 <th>ИИН</th>
-                <th className="num">Дневной лимит</th>
+                <th className="num">Операций</th>
+                <th className="num">Отклонено</th>
+                <th className="num">На проверке</th>
+                <th className="num">Оборот без отказов</th>
                 <th>Статус</th>
               </tr>
             </thead>
             <tbody>
-              {items.map((account) => (
-                <tr key={account.id} data-link onClick={() => navigate(`/accounts/${account.id}`)}>
-                  <td>
-                    <Link to={`/accounts/${account.id}`} onClick={(event) => event.stopPropagation()}>
-                      {account.holder_name}
-                    </Link>
-                  </td>
-                  <td className="mono">{formatAccountNumber(account.number)}</td>
-                  <td className="mono">{account.holder_iin}</td>
-                  <td className="num">{formatMoney(account.daily_limit.amount, account.daily_limit.currency)}</td>
-                  <td><AccountStatusBadge status={account.status} /></td>
-                </tr>
-              ))}
+              {items.map((account) => {
+                const risk = risks && (risks.get(account.id) ?? NO_RISK);
+                return (
+                  <tr key={account.id} data-link onClick={() => navigate(`/accounts/${account.id}`)}>
+                    <td><Link to={`/accounts/${account.id}`} onClick={(event) => event.stopPropagation()}>{account.holder_name}</Link></td>
+                    <td className="mono">{formatAccountNumber(account.number)}</td>
+                    <td className="mono">{account.holder_iin}</td>
+                    <td className="num">{risk?.total ?? '—'}</td>
+                    <td className={`num ${risk?.declined ? 'is-risk' : 'muted'}`}>{risk?.declined ?? '—'}</td>
+                    <td className={`num ${risk?.review ? 'is-risk' : 'muted'}`}>{risk?.review ?? '—'}</td>
+                    <td className="num">{risk ? formatMoney(risk.turnover, account.currency) : '—'}</td>
+                    <td className={account.status === 'blocked' ? 'is-risk' : account.status === 'closed' ? 'muted' : undefined}>{accountStatusLabel[account.status]}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
       )}
 
-      {(state.page > 1 || hasNext) && (
+      {pages > 1 && (
         <nav className="pager" aria-label="Страницы">
-          <span className="muted">Счета {from + 1}–{from + items.length}</span>
-          <button type="button" className="button" disabled={state.page === 1}
-            onClick={() => setParams(writeListState({ ...state, page: state.page - 1 }))}>Назад</button>
-          <button type="button" className="button" disabled={!hasNext}
-            onClick={() => setParams(writeListState({ ...state, page: state.page + 1 }))}>Дальше</button>
+          <span className="muted">Счета {(page - 1) * PAGE_SIZE + 1}–{(page - 1) * PAGE_SIZE + items.length} из {found.length}</span>
+          <button type="button" className="button" disabled={page === 1} onClick={() => update({ page: page - 1 })}>Назад</button>
+          <button type="button" className="button" disabled={page === pages} onClick={() => update({ page: page + 1 })}>Дальше</button>
         </nav>
       )}
-    </>
-  );
-}
-
-/** The backend matches the IIN exactly, so the filter applies once all 12 digits are in. */
-function IinFilter({ value, onChange }: { value: string; onChange: (iin: string) => void }) {
-  const [draft, setDraft] = useState(value);
-  useEffect(() => { setDraft(value); }, [value]);
-
-  const partial = draft.length > 0 && draft.length < 12;
-  return (
-    <label className="iin-filter">
-      <span className="visually-hidden">ИИН владельца</span>
-      <input
-        className="input mono" inputMode="numeric" placeholder="ИИН владельца, 12 цифр"
-        value={draft} aria-describedby="iin-hint"
-        onChange={(event) => {
-          const next = event.target.value.replace(/\D/g, '').slice(0, 12);
-          setDraft(next);
-          if (next.length === 0 || next.length === 12) onChange(next);
-        }}
-      />
-      {partial && <span id="iin-hint" className="field__hint">Ещё {12 - draft.length} цифр</span>}
-    </label>
-  );
-}
-
-/** How many accounts there are in each state; pressing a tile filters the list by it. */
-function AccountTiles({ all, status, onStatus }: { all: Account[] | undefined; status: AccountStatus | ''; onStatus: (status: AccountStatus | '') => void }) {
-  const count = (s?: AccountStatus) => (all ? all.filter((a) => !s || a.status === s).length.toLocaleString('ru-RU') : '—');
-  const toggle = (s: AccountStatus | '') => onStatus(status === s ? '' : s);
-  return (
-    <StatTiles label="Счета по статусам">
-      <StatTile label="Всего счетов" value={count()} hint="все клиенты банка" tone="accent" icon="people" onClick={() => onStatus('')} selected={status === ''} />
-      <StatTile label="Активные" value={count('active')} hint="могут проводить операции" tone="approve" icon="check" onClick={() => toggle('active')} selected={status === 'active'} />
-      <StatTile label="Заблокированные" value={count('blocked')} hint="операции не проходят" tone="decline" icon="shield" onClick={() => toggle('blocked')} selected={status === 'blocked'} />
-      <StatTile label="Закрытые" value={count('closed')} hint="счёт больше не работает" tone="dots" icon="cross" onClick={() => toggle('closed')} selected={status === 'closed'} />
-    </StatTiles>
+    </section>
   );
 }

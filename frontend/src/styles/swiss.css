@@ -80,3 +80,8 @@
 [data-theme="swiss"] .button--decline[type="submit"], [data-theme="swiss"] .button--decline[type="submit"]:hover:not(:disabled) { background: var(--decline); color: #FFFFFF; }
 [data-theme="swiss"] .textarea { border: 1px solid var(--ink); background: #FFFFFF; }
 [data-theme="swiss"] .button kbd, [data-theme="swiss"] .risk-scale :is(.risk-scale__track, .risk-scale__segment) { border-radius: 0; }
+[data-theme="swiss"] .chart-key { border-radius: 0; }
+[data-theme="swiss"] .table-wrap { padding: 0; border-top: 2px solid var(--ink); background: #FFFFFF; box-shadow: none; }
+[data-theme="swiss"] .table td { padding-top: 12px; padding-bottom: 12px; }
+[data-theme="swiss"] .table :is(th, td):first-child { padding-left: var(--space-3); }
+[data-theme="swiss"] .table :is(th, td):last-child { padding-right: var(--space-3); }
