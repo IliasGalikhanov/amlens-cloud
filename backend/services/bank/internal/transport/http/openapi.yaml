@@ -1,0 +1,213 @@
+openapi: 3.0.3
+info:
+  title: bank-service
+  version: "1.0"
+  description: |
+    Demo mini-bank for the mobile app. Every payment is checked by the AMLens
+    anti-fraud system before the money moves. Amounts are decimal strings in
+    KZT ("1500.50"). Errors use `{"error": {"code", "message"}}`; 422 also has `field`.
+servers:
+  - url: /
+security:
+  - bearer: []
+paths:
+  /api/v1/register:
+    post:
+      summary: Become a customer; signs in at once
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone, full_name, pin]
+              properties:
+                phone: { type: string, example: "+77011234567" }
+                full_name: { type: string, example: Aliya Serikova }
+                pin: { type: string, description: 4 to 6 digits }
+      responses:
+        "201": { $ref: "#/components/responses/Session" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/login:
+    post:
+      summary: Sign in; five wrong PINs lock the phone for 15 minutes (429 login_locked)
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone, pin]
+              properties:
+                phone: { type: string }
+                pin: { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/Session" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/me:
+    get:
+      summary: The signed-in customer with the balance
+      responses:
+        "200":
+          description: Customer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Customer" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/recipients/lookup:
+    post:
+      summary: Who has this phone, to confirm the name before a transfer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone]
+              properties:
+                phone: { type: string }
+      responses:
+        "200":
+          description: Recipient
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  phone: { type: string }
+                  name: { type: string, example: Daniyar K. }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/transfers:
+    post:
+      summary: Send money to another customer by phone
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone, amount]
+              properties:
+                phone: { type: string }
+                amount: { type: string, example: "5000" }
+                description: { type: string }
+      responses:
+        "201": { $ref: "#/components/responses/Payment" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/purchases:
+    post:
+      summary: Pay a merchant
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [merchant_name, amount]
+              properties:
+                merchant_name: { type: string, example: Coffee House }
+                amount: { type: string, example: "900" }
+      responses:
+        "201": { $ref: "#/components/responses/Payment" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/payments:
+    get:
+      summary: History, newest first; incoming payments appear once completed
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, default: 50, maximum: 200 } }
+        - { name: offset, in: query, schema: { type: integer, default: 0 } }
+      responses:
+        "200":
+          description: Payments
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Payment" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/payments/{id}:
+    get:
+      summary: One payment; poll it while the status is processing or review
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { $ref: "#/components/responses/Payment" }
+        default: { $ref: "#/components/responses/Error" }
+  /metrics:
+    get:
+      summary: Prometheus metrics
+      security: []
+      responses:
+        "200": { description: Metrics }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Random, one per payment the customer confirms; repeat it when retrying
+      schema: { type: string, minLength: 8, maxLength: 100 }
+  responses:
+    Session:
+      description: Signed in
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              access_token: { type: string }
+              token_type: { type: string, example: Bearer }
+              expires_in: { type: integer }
+              customer: { $ref: "#/components/schemas/Customer" }
+    Payment:
+      description: Payment with its current status
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Payment" }
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: object
+                properties:
+                  code: { type: string, example: insufficient_funds }
+                  message: { type: string }
+                  field: { type: string }
+  schemas:
+    Customer:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        phone: { type: string }
+        full_name: { type: string }
+        account_number: { type: string }
+        currency: { type: string, example: KZT }
+        balance: { type: string }
+        held: { type: string, description: Reserved by payments being checked }
+        available: { type: string }
+    Payment:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [transfer, purchase] }
+        direction: { type: string, enum: [in, out] }
+        title: { type: string, description: The other person or the merchant }
+        amount: { type: string }
+        currency: { type: string }
+        description: { type: string }
+        status: { type: string, enum: [processing, review, completed, rejected] }
+        reject_code:
+          type: string
+          enum: [account_blocked, recipient_unavailable, daily_limit, security, not_accepted]
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
