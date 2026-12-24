@@ -1,7 +1,7 @@
 // HPA demo: ramps up POST /api/v1/transactions until CPU of the pods
 // passes 60 % and the HPA adds replicas (2 -> 5), then ramps down.
 //
-//   k6 run -e BASE_URL=https://api.<domain> \
+//   k6 run -e BASE_URL=https://<domain> \
 //          -e ADMIN_EMAIL=admin@bank.kz -e ADMIN_PASSWORD=... \
 //          deploy/load/load-test.js
 //

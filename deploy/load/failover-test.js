@@ -1,7 +1,7 @@
 // Failover demo: a steady flow of transactions while a pod is deleted
 // (kubectl delete pod ...). Passing thresholds = no user-visible errors.
 //
-//   k6 run -e BASE_URL=https://api.<domain> \
+//   k6 run -e BASE_URL=https://<domain> \
 //          -e ADMIN_EMAIL=admin@bank.kz -e ADMIN_PASSWORD=... \
 //          deploy/load/failover-test.js
 import { login, openAccounts, purchase } from './lib.js';

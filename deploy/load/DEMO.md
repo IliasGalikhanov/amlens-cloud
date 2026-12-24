@@ -8,9 +8,9 @@ Monium dashboard `antifraud-overview` open in the browser.
 ```sh
 kubectl -n antifraud get deploy,hpa,pdb      # 3 deployments, HPA 2/5, PDB minAvailable 1
 kubectl -n antifraud get pods -o wide        # 2 pods per service, Running, READY 1/1
-curl -s https://api.<domain>/api/v1/auth/login -d '{"email":"...","password":"..."}' | head -c 80
+curl -s https://<domain>/api/v1/auth/login -d '{"email":"...","password":"..."}' | head -c 80
 
-export BASE_URL=https://api.<domain> ADMIN_EMAIL=admin@bank.kz ADMIN_PASSWORD='...'
+export BASE_URL=https://<domain> ADMIN_EMAIL=admin@bank.kz ADMIN_PASSWORD='...'
 ```
 
 Install k6: https://grafana.com/docs/k6/latest/set-up/install-k6/
@@ -78,7 +78,34 @@ Measured locally (docker compose, 1 replica each): 20 VUs gave ~190 RPS,
 p95 10 ms, transactions-service used ~250m CPU, i.e. well above 60 % of
 its 100m request, so the HPA does react on the cluster.
 
-## 3. Alerts (if time allows)
+### Clean up after k6
+
+The scenarios repeat purchases on a few accounts, so the velocity rule sends
+almost all of them to review: the console queue and the overview fill with
+`Load Test N` clients. Show the console before the load test, or clean up:
+
+```sh
+deploy/load/cleanup-load-test.sh          # counts the rows
+deploy/load/cleanup-load-test.sh --yes    # deletes them, cannot be undone
+```
+
+It removes only accounts named `Load Test N` with their transactions and
+scoring evaluations.
+
+## 3. Rollback (about 1 minute)
+
+```sh
+kubectl -n antifraud rollout history deployment/frontend
+kubectl -n antifraud rollout undo deployment/frontend     # previous version
+kubectl -n antifraud rollout status deployment/frontend
+kubectl -n antifraud rollout undo deployment/frontend     # and back again
+```
+
+Use the console for this. Do not roll scoring-service back to an image older
+than migration `0006_ml_model_rule`: it cannot read the model rule, and every
+payment goes to review.
+
+## 4. Alerts (if time allows)
 
 During the load test with `PEAK_VUS=150`, node CPU can pass 80 % for
 3 minutes and the `antifraud-node-cpu-high` alert fires (e-mail).
