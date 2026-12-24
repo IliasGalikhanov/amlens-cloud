@@ -1,6 +1,7 @@
-# One Yandex Monitoring dashboard for the defense demo: Kubernetes nodes
-# and pods, load balancer RPS and 5xx, PostgreSQL. All queries use metrics
-# that Yandex Cloud collects by itself, no agent needed.
+# One dashboard for the defense demo: Kubernetes nodes and pods, load balancer
+# RPS and 5xx, PostgreSQL. It opens in Monium (monium.yandex.cloud), which
+# replaced Yandex Monitoring; the provider resource kept its old name. All
+# queries use metrics that Yandex Cloud collects by itself, no agent needed.
 locals {
   f   = "folderId=\"${var.folder_id}\""
   k8s = "${local.f}, service=\"managed-kubernetes\", cluster_id=\"${var.k8s_cluster_id}\""

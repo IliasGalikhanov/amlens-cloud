@@ -1,7 +1,7 @@
 # Live demo: Failover and Load test (HPA)
 
 Checklist for the defense (TZ section 4). Three terminals and the
-Yandex Monitoring dashboard `antifraud-overview` open in the browser.
+Monium dashboard `antifraud-overview` open in the browser.
 
 ## 0. Before the demo (5 minutes earlier)
 
@@ -34,7 +34,7 @@ What to say and show:
    the new pod is ready; transactions-service retries calls to other
    services on 502/503/504.
 3. Terminal 1 at the end: `http_req_failed 0.00%`, all checks green.
-4. Cloud Logging: `json_payload.msg = "shutting down"` shows the graceful stop.
+4. Monium Logs: `message="shutting down"` shows the graceful stop.
 
 Optional, database failover (Managed PostgreSQL, master + replica):
 
@@ -82,4 +82,4 @@ its 100m request, so the HPA does react on the cluster.
 
 During the load test with `PEAK_VUS=150`, node CPU can pass 80 % for
 3 minutes and the `antifraud-node-cpu-high` alert fires (e-mail).
-Show the alert history in Monitoring -> Alerts.
+Show the alert history in Monium, Алерты и SLO -> Алерты.

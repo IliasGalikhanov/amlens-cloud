@@ -1,0 +1,61 @@
+# Logs of the antifraud pods -> Monium Logs (OTLP over HTTPS).
+# Message = msg, severity = level, every other JSON field = attribute.
+service:
+  flush: 2
+  log_level: info
+  http_server: on
+  http_listen: 0.0.0.0
+  http_port: 2020
+  health_check: on
+
+parsers:
+  - name: json_line
+    format: json
+
+pipeline:
+  inputs:
+    - name: tail
+      tag: kube.*
+      path: /var/log/containers/*_antifraud_*.log
+      multiline.parser: cri
+      db: /state/tail.db
+      mem_buf_limit: 16MB
+      skip_long_lines: on
+      read_from_head: on
+      processors:
+        logs:
+          - name: parser
+            key_name: log
+            parser: json_line
+            reserve_data: on
+          - name: lua
+            script: /config/record.lua
+            call: record
+          - name: opentelemetry_envelope
+          - name: content_modifier
+            context: otel_resource_attributes
+            action: upsert
+            key: service.name
+            value: antifraud
+          - name: content_modifier
+            context: otel_resource_attributes
+            action: upsert
+            key: cluster
+            value: default
+
+  outputs:
+    - name: opentelemetry
+      match: kube.*
+      host: ${MONIUM_HOST}
+      port: ${MONIUM_PORT}
+      logs_uri: /otlp/v1/logs
+      tls: ${MONIUM_TLS}
+      tls.verify: on
+      compress: gzip
+      logs_body_key: $msg
+      logs_body_key_attributes: true
+      logs_severity_text_message_key: level
+      header:
+        - Authorization Api-Key ${MONIUM_API_KEY}
+        - x-monium-project ${MONIUM_PROJECT}
+      retry_limit: 10

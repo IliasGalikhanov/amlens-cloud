@@ -9,7 +9,7 @@ deploy/
   docker/        Dockerfile for the 3 Go services, local compose stack, smoke test
   Caddyfile      console web server (frontend/Dockerfile), routes API requests to three services
   k8s/           Kubernetes manifests (kustomize): Deployments, Services, HPA, PDB, frontend NodePort
-  monitoring/    Terraform: Monitoring dashboard, Cloud Logging group; alert specs; Fluent Bit
+  monitoring/    Terraform: Monium dashboard; alert specs; Fluent Bit -> Monium Logs; Prometheus
   load/          k6 load and failover tests, demo scripts, DEMO.md runbook
 .github/workflows/deploy.yml   CI/CD: Test & Lint -> Build & Push -> Deploy
 ```
@@ -22,7 +22,7 @@ deploy/
 | HPA 2 -> 5 pods at CPU > 60 % | `k8s/<service>/hpa.yaml` |
 | Terraform ALB with Certificate Manager TLS and Caddy target | `../terraform/modules/edge`, `k8s/frontend/service.yaml` |
 | CI/CD, 3 stages, Rolling Update without downtime | `.github/workflows/deploy.yml`, `maxUnavailable: 0` |
-| Monitoring dashboard + 2 alerts, Cloud Logging | `monitoring/` |
+| Dashboard + 2 alerts, central logs (Monium) | `monitoring/` |
 | Failover and load test (k6) | `load/`, `load/DEMO.md` |
 
 ## Images
@@ -131,20 +131,27 @@ deployments and, if wanted, require a manual approval.
 ```sh
 cd deploy/monitoring/terraform
 cp terraform.tfvars.example terraform.tfvars    # IDs from the main stack outputs
-terraform init && terraform apply                # dashboard, log group, Fluent Bit SA
-cd - && LOG_GROUP_ID=... SA_ID=... K8S_CLUSTER_ID=... deploy/monitoring/logging/install-fluent-bit.sh
+terraform init && terraform apply                # dashboard, Fluent Bit service account
+cd -
+MONIUM_PROJECT=$(terraform -chdir=deploy/monitoring/terraform output -raw monium_project) \
+SA_ID=$(terraform -chdir=deploy/monitoring/terraform output -raw fluent_bit_service_account_id) \
+  deploy/monitoring/logging/install-fluent-bit.sh
 ```
+
+Yandex Cloud closed Monitoring and Cloud Logging on 1 December 2026. Metrics,
+dashboards, alerts and logs are now in [Monium](https://monium.yandex.cloud),
+project `folder__<folder id>`.
 
 - Dashboard `antifraud-overview`: node CPU/RAM, ALB RPS by code and 5xx %,
   pod CPU vs the HPA target, pod memory, PostgreSQL connections, CPU and
   replication lag. Only built-in Yandex Cloud metrics, no agent.
-- Alerts (the Terraform provider has no alert resource, create them in
-  Monitoring -> Alerts from these files, notification channel = team e-mail):
+- Alerts (the Terraform provider has no alert resource, create them in Monium,
+  steps in [monitoring/alerts/README.md](monitoring/alerts/README.md)):
   `monitoring/alerts/node-cpu-high.yaml` (node CPU > 80 % for 3 min) and
   `monitoring/alerts/http-5xx-rate.yaml` (5xx > 1 % for 5 min).
-- Logs: Fluent Bit -> log group `antifraud-pods`; queries for the
-  screenshots (`level = "ERROR"`, one `request_id` across services) are in
-  `monitoring/logging/queries.md`.
+- Logs: Fluent Bit (DaemonSet, namespace `logging`) -> Monium Logs,
+  `service="antifraud"`; queries for the screenshots (`level=ERROR`, one
+  `request_id` across services) are in `monitoring/logging/queries.md`.
 
 - Prometheus, Grafana and the admin screen `/monitoring` in the console:
   [monitoring/prometheus/README.md](monitoring/prometheus/README.md).
@@ -186,11 +193,11 @@ k6 load test with HPA: step-by-step in [load/DEMO.md](load/DEMO.md).
 - Manifests are schema-checked (kubeconform, K8s 1.33) and the images were
   run with PostgreSQL in docker compose, but nothing has been applied to the
   real cluster yet: the cloud side (items A1-A12) is not ready.
-- The Yandex Monitoring dashboard uses only built-in metrics. The services' own
+- The Monium dashboard uses only built-in metrics. The services' own
   Prometheus metrics (`/metrics`) are collected by `monitoring/prometheus`, which
   keeps two days of history without a persistent disk.
 - No NetworkPolicy in namespace `antifraud` yet (Calico is enabled in the cluster). A default-deny
   policy with exceptions for the ALB, the service calls and PostgreSQL is
   the next hardening step.
-- Yandex Monitoring alerts are created in the console from the YAML specs,
+- Monium alerts are created in the web interface from the YAML specs,
   because the Terraform provider has no alert resource.

@@ -1,40 +1,48 @@
-# Cloud Logging queries for the demo
+# Monium log queries for the demo
 
-The services write one JSON object per line to stdout (fields `time`,
-`level`, `msg`, `service`, and for HTTP requests `method`, `path`,
-`status`, `duration_ms`, `request_id`). Fluent Bit puts the JSON into
-`json_payload`. Open Cloud Logging, log group `antifraud-pods`, and use:
+The services write one JSON object per line to stdout. Fluent Bit
+(`fluent-bit/`) sends it to Monium: `msg` becomes the message, `level` the
+severity, the other fields (`method`, `path`, `status`, `duration_ms`,
+`request_id`) become attributes. It adds `app` (the Deployment, for example
+`transactions-service`) and `pod`.
+
+Open <https://monium.yandex.cloud>, project `folder__<folder id>`, **Обзор ->
+Логи**, and switch the query to text (`</>`). Every query starts with the same
+two labels, written as `...` in the table:
+
+```
+{project="folder__<folder id>", service="antifraud", level=ERROR}
+```
 
 | What to show | Query |
 |---|---|
-| Only errors (required screenshot) | `level = "ERROR"` |
-| Errors of one service | `level = "ERROR" and json_payload.service = "transactions-service"` |
-| Warnings and errors | `level >= WARN` |
-| One request through all services | `json_payload.request_id = "<X-Request-ID from the response>"` |
-| Server errors on the API | `json_payload.status >= 500` |
-| Slow requests | `json_payload.duration_ms > 1000` |
-| Failover moment: pod shutdown | `json_payload.msg = "shutting down" or json_payload.msg = "http server stopped"` |
-| Failed sign-ins | `json_payload.service = "accounts-service" and json_payload.path = "/api/v1/auth/login" and json_payload.status = 401` |
+| Only errors (required screenshot) | `{..., level=ERROR}` |
+| Errors of one service | `{..., level=ERROR, app="transactions-service"}` |
+| Warnings and errors | `{..., level >= WARN}` |
+| One request through all services | `{..., request_id="<X-Request-ID from the response>"}` |
+| Server errors on the API | `{..., status >= 500}` |
+| Slow requests | `{..., duration_ms > 1000}` |
+| Failover moment: pod shutdown | `{..., message="shutting down"}`, then `"http server stopped"` |
+| Failed sign-ins | `{..., app="accounts-service", path="/api/v1/auth/login", status=401}` |
 
-If `level` is not recognized as the record level, use
-`json_payload.level = "ERROR"` instead.
+If a field is not found, open one record: it shows whether the field is a label
+(`status`) or sits in `meta` (`meta.status`).
 
 ## Receipt OCR function (Cloud Functions)
 
 `receipt-ocr` writes the same JSON lines (`service = "receipt-ocr"`, plus
-`object_key` for one receipt). Its logs do not go through Fluent Bit: Cloud
-Functions sends them to the folder's **default** log group, because the
-Terraform function has no `log_group_id`. Open Cloud Logging, log group
-`default`, or the function page -> **Logs**. The function is named
+`object_key` for one receipt), but Cloud Functions delivers them, not Fluent
+Bit. They go to the default log group of the folder, and Monium uses the name
+of a log group as the `service` label, so look under `service="default"` or
+open the function page -> **Логи**. The function is named
 `<environment name>-receipts` (`terraform output` in the environment).
 
 | What to show | Query |
 |---|---|
-| Only function errors (required screenshot) | `resource_type = "serverless.function" and level = "ERROR"` |
-| Errors of this function only | `resource_type = "serverless.function" and resource_id = "<function ID>" and level = "ERROR"` |
-| One receipt end to end | `json_payload.object_key = "<object key in raw-uploads>"` |
-| Processing failures that will be retried | `json_payload.msg = "receipt processing failed, will retry"` |
-| Results rejected by transactions-service | `json_payload.msg = "result rejected by transactions-service"` |
+| Only function errors (required screenshot) | `{project="folder__<folder id>", service="default", level=ERROR}` |
+| One receipt end to end | add `object_key="<object key in raw-uploads>"` |
+| Processing failures that will be retried | add `message=*"receipt processing failed, will retry"` |
+| Results rejected by transactions-service | add `message=*"result rejected by transactions-service"` |
 
 Execution logs must be enabled (`enable_execution_logs`, Terraform). A file
 Vision cannot read is not an error (the receipt is marked unreadable). To get

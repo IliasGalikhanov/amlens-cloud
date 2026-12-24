@@ -1,0 +1,17 @@
+# Fluent Bit on every node: logs of the antifraud pods -> Monium Logs.
+# Render:  kubectl kustomize deploy/monitoring/logging/fluent-bit
+# Apply:   deploy/monitoring/logging/install-fluent-bit.sh (it creates the Secret first)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: logging
+
+resources:
+  - namespace.yaml
+  - daemonset.yaml
+
+# The generated name changes with the content, so a new config restarts the pods.
+configMapGenerator:
+  - name: fluent-bit-config
+    files:
+      - fluent-bit.yaml
+      - record.lua
