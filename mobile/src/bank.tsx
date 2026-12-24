@@ -1,22 +1,19 @@
-import * as SecureStore from 'expo-secure-store';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AppState, Platform } from 'react-native';
+import { AppState } from 'react-native';
 import { api, ApiError, type Customer, type Payment, type Session } from './api';
+import { store } from './store';
 
-const TOKEN_KEY = 'bank_token';
 // Often enough that incoming money appears while the person is looking.
 const REFRESH_MS = 4000;
 
-// The phone's keychain. The browser has none, so there the session lives until reload.
-const store = {
-  load: async () => (Platform.OS === 'web' ? null : SecureStore.getItemAsync(TOKEN_KEY)),
-  save: async (token: string) => { if (Platform.OS !== 'web') await SecureStore.setItemAsync(TOKEN_KEY, token); },
-  clear: async () => { if (Platform.OS !== 'web') await SecureStore.deleteItemAsync(TOKEN_KEY); },
-};
+/** The customer this phone belongs to. Next time the PIN alone signs them in; the PIN itself is never stored. */
+export interface Profile { phone: string; name: string; pinLength: number }
+const PROFILE_KEY = 'bank_profile';
 
 interface Bank {
-  /** False until the stored session has been read. */
+  /** False until the remembered customer has been read. */
   ready: boolean;
+  profile: Profile | null;
   token: string | null;
   customer: Customer | null;
   /** Null until the first answer. */
@@ -24,8 +21,10 @@ interface Bank {
   /** The last refresh failed, so the numbers may be old. */
   offline: boolean;
   expired: boolean;
-  signIn: (session: Session) => void;
+  signIn: (session: Session, pinLength: number) => void;
+  /** Ends the session; the phone still remembers the customer. */
   signOut: () => void;
+  forget: () => void;
   refresh: () => Promise<void>;
 }
 
@@ -33,6 +32,7 @@ const BankContext = createContext<Bank | null>(null);
 
 export function BankProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
+  const [profile, setProfile] = useState<Profile | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [payments, setPayments] = useState<Payment[] | null>(null);
@@ -48,14 +48,13 @@ export function BankProvider({ children }: { children: ReactNode }) {
     setPayments(null);
     setOffline(false);
     setExpired(isExpired);
-    void (next ? store.save(next) : store.clear()).catch(() => {});
   }, []);
 
   useEffect(() => {
-    store.load().catch(() => null).then((saved) => {
-      if (saved) { current.current = saved; setToken(saved); }
-      setReady(true);
-    });
+    store.read(PROFILE_KEY)
+      .then((saved) => { if (saved) setProfile(JSON.parse(saved) as Profile); })
+      .catch(() => {})
+      .finally(() => setReady(true));
   }, []);
 
   const refresh = useCallback(async () => {
@@ -90,12 +89,22 @@ export function BankProvider({ children }: { children: ReactNode }) {
     return () => { stopped = true; clearTimeout(timer); listener.remove(); };
   }, [token, refresh]);
 
-  const signIn = useCallback((s: Session) => change(s.access_token, s.customer), [change]);
+  const signIn = useCallback((s: Session, pinLength: number) => {
+    const next = { phone: s.customer.phone, name: s.customer.full_name, pinLength };
+    setProfile(next);
+    void store.write(PROFILE_KEY, JSON.stringify(next)).catch(() => {});
+    change(s.access_token, s.customer);
+  }, [change]);
   const signOut = useCallback(() => change(null, null), [change]);
+  const forget = useCallback(() => {
+    setProfile(null);
+    void store.remove(PROFILE_KEY).catch(() => {});
+    change(null, null);
+  }, [change]);
 
   const value = useMemo(
-    () => ({ ready, token, customer, payments, offline, expired, signIn, signOut, refresh }),
-    [ready, token, customer, payments, offline, expired, signIn, signOut, refresh],
+    () => ({ ready, profile, token, customer, payments, offline, expired, signIn, signOut, forget, refresh }),
+    [ready, profile, token, customer, payments, offline, expired, signIn, signOut, forget, refresh],
   );
   return <BankContext.Provider value={value}>{children}</BankContext.Provider>;
 }

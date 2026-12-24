@@ -17,6 +17,7 @@ import { HomeScreen } from './src/screens/HomeScreen';
 import { LoginScreen } from './src/screens/LoginScreen';
 import { PaymentScreen } from './src/screens/PaymentScreen';
 import { PayScreen } from './src/screens/PayScreen';
+import { PinScreen } from './src/screens/PinScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
 import { color } from './src/theme';
 import { Backdrop } from './src/ui/art';
@@ -61,14 +62,14 @@ function Screens() {
 }
 
 function Root({ fontsReady }: { fontsReady: boolean }) {
-  const { ready, token } = useBank();
+  const { ready, profile, token } = useBank();
   const shown = ready && fontsReady;
   useEffect(() => { if (shown) void SplashScreen.hideAsync(); }, [shown]);
   if (!shown) return null;
   return (
     <View style={{ flex: 1, backgroundColor: color.bg }}>
       <Backdrop />
-      {token ? <Screens /> : <LoginScreen />}
+      {token ? <Screens /> : profile ? <PinScreen profile={profile} /> : <LoginScreen />}
     </View>
   );
 }

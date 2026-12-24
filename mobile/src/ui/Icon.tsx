@@ -20,6 +20,7 @@ const paths = {
   cup: 'M5 9h12v5a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5V9Zm12 1h1.5a2.5 2.5 0 0 1 0 5H17M9 3v3m4-3v3',
   cart: 'M3 4h2.5L8 15h9.5L20 7.5H6.3M9 19.5h.01M16.5 19.5h.01',
   dice: 'M5 5h14v14H5V5Zm4 4h.01M15 9h.01M12 12h.01M9 15h.01M15 15h.01',
+  erase: 'M9 6h11v12H9l-6-6 6-6Zm3 3.5 5 5m0-5-5 5',
   exit: 'M14 4H6v16h8M10 12h10m-4-4 4 4-4 4',
 } as const;
 

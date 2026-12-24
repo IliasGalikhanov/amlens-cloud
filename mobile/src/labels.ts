@@ -31,7 +31,7 @@ const messages: Record<string, string> = {
   network_error: `Нет связи с банком (${BANK_URL}). Проверьте, что телефон и ноутбук в одной сети Wi-Fi.`,
   invalid_credentials: 'Неверный номер или PIN.',
   login_locked: 'Слишком много неверных PIN. Попробуйте через 15 минут.',
-  phone_taken: 'Этот номер уже зарегистрирован. Войдите.',
+  phone_taken: 'Этот номер уже зарегистрирован. Введите его PIN.',
   recipient_not_found: 'Клиента с таким номером нет.',
   insufficient_funds: 'Недостаточно денег на счёте.',
   antifraud_unavailable: 'Система безопасности недоступна. Повторите через минуту.',

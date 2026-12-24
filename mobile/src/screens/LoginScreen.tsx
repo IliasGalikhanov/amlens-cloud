@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { api } from '../api';
+import { api, ApiError } from '../api';
 import { useBank } from '../bank';
 import { errorMessage } from '../labels';
 import { groupPhone, phoneDigits, toPhone } from '../lib/phone';
@@ -11,8 +11,9 @@ import { Text } from '../ui/Text';
 
 type Mode = 'login' | 'register';
 
+/** The first sign-in on this phone. After it PinScreen asks for the PIN alone. */
 export function LoginScreen() {
-  const { signIn, expired } = useBank();
+  const { signIn } = useBank();
   const [mode, setMode] = useState<Mode>('login');
   const [phone, setPhone] = useState('');
   const [name, setName] = useState('');
@@ -28,9 +29,10 @@ export function LoginScreen() {
     setBusy(true);
     setError(null);
     try {
-      signIn(await (registering ? api.register(toPhone(phone), name.trim(), pin) : api.login(toPhone(phone), pin)));
+      signIn(await (registering ? api.register(toPhone(phone), name.trim(), pin) : api.login(toPhone(phone), pin)), pin.length);
     } catch (caught) {
       setError(caught);
+      if (caught instanceof ApiError && caught.code === 'phone_taken') setMode('login'); // the phone stays, only the PIN is missing
       setPin('');
       setBusy(false);
     }
@@ -45,8 +47,6 @@ export function LoginScreen() {
       </View>
 
       <Tabs<Mode> options={[['login', 'Вход'], ['register', 'Новый клиент']]} value={mode} onChange={(next) => { setMode(next); setError(null); }} />
-
-      {expired && error === null && <Notice tone="review">Сессия закончилась. Войдите снова, чтобы продолжить.</Notice>}
 
       <Field label="Телефон" prefix="+7" placeholder="701 123 45 67" keyboardType="phone-pad" autoComplete="tel" editable={!busy}
         value={groupPhone(phone)} onChangeText={(value) => setPhone(phoneDigits(value))} />
