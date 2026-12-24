@@ -68,6 +68,8 @@ export class SpiralRenderer {
   private held = false;
   private rest = REST;
   private side = 1;
+  /** The part of the picture that no text covers, in pixels from its top. */
+  private room = { top: 0, bottom: 0 };
 
   constructor(host: HTMLElement, handlers: SpiralHandlers) {
     this.host = host;
@@ -109,6 +111,9 @@ export class SpiralRenderer {
     this.listen(document, 'visibilitychange', this.wake);
     const size = new ResizeObserver(() => this.resize());
     size.observe(host);
+    // The buttons can wrap to a second line and take more of the picture.
+    const head = this.overlay('.network__figures');
+    if (head) size.observe(head);
     const seen = new IntersectionObserver(([entry]) => { this.visible = entry.isIntersecting; this.wake(); });
     seen.observe(host);
     this.cleanups.push(() => size.disconnect(), () => seen.disconnect());
@@ -417,12 +422,13 @@ export class SpiralRenderer {
     const tanY = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
     // On a wide screen the panel stands to the right of the picture: leave room for it.
     const tanX = tanY * this.camera.aspect * (wide ? Math.max(0.46, 1 - 480 / width) : 0.86);
+    const tall = wide ? (this.room.bottom - this.room.top) / this.host.clientHeight : 0.85;
     let distance = this.controls.minDistance;
     for (const built of shown) {
       const reach = built.tower.others.length ? OUTER + 0.5 : RADIUS + 1;
       for (const x of [-reach, reach]) for (const y of [0, built.height + (this.picked ? 0 : 2)]) for (const z of [-reach, reach]) {
         const p = new THREE.Vector3(built.centre.x + x, y, built.centre.z + z).sub(centre);
-        distance = Math.max(distance, Math.abs(p.dot(right)) / tanX + p.dot(away), Math.abs(p.dot(up)) / (tanY * (wide ? 0.62 : 0.85)) + p.dot(away));
+        distance = Math.max(distance, Math.abs(p.dot(right)) / tanX + p.dot(away), Math.abs(p.dot(up)) / (tanY * tall) + p.dot(away));
       }
     }
     distance = Math.min(distance, this.controls.maxDistance);
@@ -439,6 +445,19 @@ export class SpiralRenderer {
     fog.far = distance * 3;
   }
 
+  private overlay(selector: string) { return this.host.closest('.network')?.querySelector(selector) ?? null; }
+
+  /** Where the towers may stand: under the title and its buttons, above the legend. */
+  private measure(height: number) {
+    const from = this.host.getBoundingClientRect().top;
+    const head = this.overlay('.network__figures');
+    const foot = this.overlay('.network__foot');
+    // The names hang about 24 px above and below the towers.
+    const top = head ? head.getBoundingClientRect().bottom - from + 30 : height * 0.28;
+    const bottom = foot ? foot.getBoundingClientRect().top - from - 24 : height * 0.9;
+    return { top, bottom: Math.max(bottom, top + height * 0.3) };
+  }
+
   private resize() {
     const { clientWidth: width, clientHeight: height } = this.host;
     if (!width || !height) return;
@@ -446,11 +465,14 @@ export class SpiralRenderer {
     this.labels.setSize(width, height);
     const before = this.camera.aspect;
     this.camera.aspect = width / height;
-    // The middle of the picture is a little left and below the middle of the window: the text is above and to the right.
-    if (width > 960) this.camera.setViewOffset(width, height, width * 0.1, -height * 0.09, width, height);
+    const room = this.measure(height);
+    const moved = width > 960 && Math.abs(room.top - this.room.top) + Math.abs(room.bottom - this.room.bottom) > 8;
+    this.room = room;
+    // The picture is centred in the free room, and a little to the left: the panel stands on the right.
+    if (width > 960) this.camera.setViewOffset(width, height, width * 0.1, height / 2 - (room.top + room.bottom) / 2, width, height);
     else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
-    if (Math.abs(before - this.camera.aspect) > 0.15) this.frameAll(true);
+    if (moved || Math.abs(before - this.camera.aspect) > 0.15) this.frameAll(true);
     this.paint();
   }
 
