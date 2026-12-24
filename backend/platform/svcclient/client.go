@@ -82,21 +82,31 @@ var ErrUnavailable = errors.New("service unavailable")
 
 // GetJSON fetches path and decodes the JSON answer into out.
 func (c *Client) GetJSON(ctx context.Context, path string, out any) error {
-	return c.call(ctx, http.MethodGet, path, nil, out)
+	return c.call(ctx, http.MethodGet, path, nil, nil, out)
 }
 
 // PostJSON sends in as JSON and decodes the answer into out. It is retried
 // like GET, so only use it for endpoints that are idempotent (for example
 // keyed by a transaction id).
 func (c *Client) PostJSON(ctx context.Context, path string, in, out any) error {
+	return c.post(ctx, path, nil, in, out)
+}
+
+// PostJSONKeyed is PostJSON with an Idempotency-Key header, for endpoints
+// that use it to recognise a repeat.
+func (c *Client) PostJSONKeyed(ctx context.Context, path, key string, in, out any) error {
+	return c.post(ctx, path, map[string]string{"Idempotency-Key": key}, in, out)
+}
+
+func (c *Client) post(ctx context.Context, path string, headers map[string]string, in, out any) error {
 	body, err := json.Marshal(in)
 	if err != nil {
 		return err
 	}
-	return c.call(ctx, http.MethodPost, path, body, out)
+	return c.call(ctx, http.MethodPost, path, headers, body, out)
 }
 
-func (c *Client) call(ctx context.Context, method, path string, body []byte, out any) error {
+func (c *Client) call(ctx context.Context, method, path string, headers map[string]string, body []byte, out any) error {
 	delay := c.backoff
 	var lastErr error
 	for attempt := 0; attempt <= c.retries; attempt++ {
@@ -109,7 +119,7 @@ func (c *Client) call(ctx context.Context, method, path string, body []byte, out
 			delay *= 3
 		}
 		start := time.Now()
-		err := c.do(ctx, method, path, body, out)
+		err := c.do(ctx, method, path, headers, body, out)
 		if c.observe != nil {
 			status := 200
 			var se *StatusError
@@ -130,7 +140,7 @@ func (c *Client) call(ctx context.Context, method, path string, body []byte, out
 	return fmt.Errorf("%w: %v", ErrUnavailable, lastErr)
 }
 
-func (c *Client) do(ctx context.Context, method, path string, body []byte, out any) error {
+func (c *Client) do(ctx context.Context, method, path string, headers map[string]string, body []byte, out any) error {
 	var reader io.Reader
 	if body != nil {
 		reader = bytes.NewReader(body)
@@ -148,6 +158,9 @@ func (c *Client) do(ctx context.Context, method, path string, body []byte, out a
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Accept", "application/json")
+	for name, v := range headers {
+		req.Header.Set(name, v)
+	}
 	if id := httpserver.RequestIDFrom(ctx); id != "" {
 		req.Header.Set(httpserver.RequestIDHeader, id)
 	}

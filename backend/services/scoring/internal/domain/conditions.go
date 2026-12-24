@@ -148,8 +148,20 @@ func ParseCondition(kind Kind, params json.RawMessage) (Condition, error) {
 			return nil, invalid("params.window_hours", "must be 1 to 720")
 		}
 		return FraudRing{MinMembers: p.MinMembers, MinTransfers: p.MinTransfers, Window: time.Duration(p.WindowHours) * time.Hour}, nil
+
+	case KindModel:
+		var p struct {
+			MinRisk int `json:"min_risk"`
+		}
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		if p.MinRisk < 1 || p.MinRisk > 99 {
+			return nil, invalid("params.min_risk", "must be 1 to 99")
+		}
+		return ModelRisk{MinRisk: p.MinRisk}, nil
 	}
-	return nil, invalid("kind", "must be amount_above, velocity, night_time, merchant_keywords, transfer_cycle or fraud_ring")
+	return nil, invalid("kind", "must be amount_above, velocity, night_time, merchant_keywords, transfer_cycle, fraud_ring or ml_model")
 }
 
 func mustJSON(v any) json.RawMessage {

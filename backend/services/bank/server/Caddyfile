@@ -1,0 +1,14 @@
+# Caddy gets and renews the certificate for SITE by itself.
+{$SITE} {
+	header X-Content-Type-Options nosniff
+	request_body {
+		max_size 64KB
+	}
+	@bank path /api/v1/* /readyz
+	handle @bank {
+		reverse_proxy bank:8080
+	}
+	handle {
+		respond "not found" 404
+	}
+}

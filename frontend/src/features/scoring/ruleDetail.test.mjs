@@ -20,3 +20,10 @@ test('known scoring explanations are told in Russian', () => {
 test('unknown text is shown as sent', () => {
   assert.equal(ruleDetailText('model says so'), 'model says so');
 });
+
+test('the model explains itself in Russian', () => {
+  assert.equal(ruleDetailText('model risk 99%: amount 45.0 times the usual, 4 transactions in 10 min before it, new recipient'),
+    'модель оценила риск в 99%: сумма в 45 раз больше обычной, 4 операции за 10 минут до неё, новый получатель');
+  assert.equal(ruleDetailText('model risk 12%: late hour 23:xx, something new'), 'модель оценила риск в 12%: позднее время, 23:xx, something new');
+  assert.equal(ruleDetailText('model risk 11%'), 'модель оценила риск в 11%');
+});

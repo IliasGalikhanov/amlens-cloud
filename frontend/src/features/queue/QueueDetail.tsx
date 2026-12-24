@@ -18,6 +18,7 @@ import { waitLabel, waitTone, waitedMinutes } from './queueStats.ts';
 
 const ruleIcon: Record<RuleKind, IconName> = {
   amount_above: 'coin', velocity: 'bolt', night_time: 'moon', merchant_keywords: 'tag', transfer_cycle: 'loop', fraud_ring: 'people',
+  ml_model: 'chip',
 };
 const zoneText = { approve: 'в норме', review: 'на проверку', decline: 'на отказ' };
 

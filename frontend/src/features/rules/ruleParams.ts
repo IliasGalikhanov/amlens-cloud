@@ -45,6 +45,9 @@ export const paramFields: Record<RuleKind, ParamField[]> = {
     { key: 'min_transfers', label: 'Переводов внутри, от', type: 'int', min: 2, max: 10000 },
     { key: 'window_hours', label: 'За часов', type: 'int', min: 1, max: 720 },
   ],
+  ml_model: [
+    { key: 'min_risk', label: 'Риск от, %', type: 'int', min: 1, max: 99, hint: 'Мошенничество редкое, поэтому 10% — уже много. Модель смотрит только на операции в тенге' },
+  ],
 };
 
 const defaults: Record<RuleKind, Record<string, unknown>> = {
@@ -54,6 +57,7 @@ const defaults: Record<RuleKind, Record<string, unknown>> = {
   merchant_keywords: { keywords: ['casino', 'bet'] },
   transfer_cycle: { max_length: 4, window_hours: 168 },
   fraud_ring: { min_members: 4, min_transfers: 6, window_hours: 168 },
+  ml_model: { min_risk: 10 },
 };
 
 /** What the form edits: every value as typed. */
@@ -145,6 +149,7 @@ export function describeCondition(kind: RuleKind, params: Record<string, unknown
     case 'merchant_keywords': return `продавец содержит: ${(p.keywords as string[] | undefined ?? []).join(', ')}`;
     case 'transfer_cycle': return `круг не длиннее ${p.max_length} ${plural(p.max_length, ['перевода', 'переводов', 'переводов'])}, окно ${p.window_hours} ч`;
     case 'fraud_ring': return `группа от ${p.min_members} ${plural(p.min_members, ['счёта', 'счетов', 'счетов'])} и ${p.min_transfers} ${plural(p.min_transfers, ['перевода', 'переводов', 'переводов'])}, окно ${p.window_hours} ч`;
+    case 'ml_model': return `модель оценивает риск от ${p.min_risk}%`;
     default: return JSON.stringify(params);
   }
 }

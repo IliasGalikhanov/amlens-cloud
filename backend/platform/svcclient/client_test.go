@@ -104,3 +104,16 @@ func TestPostJSONSendsBodyAndRetries(t *testing.T) {
 		t.Fatalf("err=%v out=%+v calls=%d", err, out, calls.Load())
 	}
 }
+
+func TestPostJSONKeyedSendsIdempotencyKey(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"key":"` + r.Header.Get("Idempotency-Key") + `"}`))
+	}))
+	defer srv.Close()
+
+	var out struct{ Key string }
+	err := New(srv.URL, staticToken("t"), time.Second).PostJSONKeyed(context.Background(), "/", "k-1", struct{}{}, &out)
+	if err != nil || out.Key != "k-1" {
+		t.Fatalf("err=%v out=%+v", err, out)
+	}
+}

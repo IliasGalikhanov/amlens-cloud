@@ -242,10 +242,22 @@ stored with the rules that fired, so each decision can be explained.
 | `merchant_keywords` | `{"keywords": ["casino", "bet"]}` | merchant name contains a keyword (case-insensitive) |
 | `transfer_cycle` | `{"max_length": 4, "window_hours": 168}` | a transfer A -> B closes a loop: B already sent money back to A through at most `max_length - 1` transfers |
 | `fraud_ring` | `{"min_members": 4, "min_transfers": 6, "window_hours": 168}` | sender and receiver share a Louvain community of at least `min_members` accounts with at least `min_transfers` transfers inside |
+| `ml_model` | `{"min_risk": 10}` | the trained model gives at least `min_risk` percent fraud probability; KZT only |
 
-Migrations seed six rules: Large amount (40), Burst of transactions (50),
+Migrations seed seven rules: Large amount (40), Burst of transactions (50),
 Night time (15), High-risk merchant (60), Money returns to sender (60),
-Fraud ring (50).
+Fraud ring (50), Fraud model (40).
+
+`ml_model` is a logistic regression trained on synthetic data in
+[ml/fraud_model.ipynb](../ml/fraud_model.ipynb). It weighs the amount, the
+usual amount of the account, bursts, the hour and new recipients together, so
+it can notice a transaction that stays below every fixed limit. The weights
+are built into the binary from `services/scoring/internal/fraudmodel/model.json`.
+To retrain, run the notebook, replace that file and run the tests: they compare
+Go with the answers of scikit-learn. With 40 points the model alone sends to
+review. It never declines: unless the other rules reach the decline threshold
+by themselves, the score stops one point below it. Its quality on real fraud
+is unknown.
 
 Graph rules look only at transfers. For each evaluation scoring loads the
 transfer neighbourhood of the sender and receiver within the window (a few

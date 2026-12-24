@@ -24,12 +24,15 @@ const (
 	RoleAnalyst Role = "analyst"
 	// RoleService is another backend service or the Cloud Function.
 	RoleService Role = "service"
+	// RoleCustomer is a client of the mini-bank. Only bank-service issues and
+	// accepts it, with its own secret; no anti-fraud route allows it.
+	RoleCustomer Role = "customer"
 )
 
 // ParseRole validates a role name.
 func ParseRole(s string) (Role, error) {
 	switch r := Role(s); r {
-	case RoleAdmin, RoleAnalyst, RoleService:
+	case RoleAdmin, RoleAnalyst, RoleService, RoleCustomer:
 		return r, nil
 	}
 	return "", fmt.Errorf("unknown role %q", s)

@@ -1,0 +1,113 @@
+# The mini-bank with its own copy of the anti-fraud system on one small
+# server. Packed by scripts/bank-server.mjs, started by start.sh, see README.md.
+# Only the bank is open to the internet; the console listens on the server itself.
+name: aero-bank
+
+x-service: &service
+  pull_policy: never # every image comes in images.tar.gz
+  read_only: true
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+  restart: unless-stopped
+  mem_limit: 128m
+  logging: &logging
+    driver: json-file
+    options: { max-size: "5m", max-file: "2" }
+
+x-go: &go
+  <<: *service
+  depends_on:
+    postgres: { condition: service_healthy }
+
+x-database: &database
+  DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:?run start.sh}@postgres:5432/antifraud?sslmode=disable
+  BCRYPT_COST: "10"
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    pull_policy: never
+    restart: unless-stopped
+    mem_limit: 384m
+    logging: *logging
+    environment:
+      POSTGRES_DB: antifraud
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes: ["postgres:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d antifraud"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  accounts:
+    <<: *go
+    image: aero-bank/accounts
+    environment:
+      <<: *database
+      JWT_SECRET: ${JWT_SECRET}
+      BOOTSTRAP_ADMIN_EMAIL: ${ADMIN_EMAIL}
+      BOOTSTRAP_ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+
+  scoring:
+    <<: *go
+    image: aero-bank/scoring
+    environment:
+      <<: *database
+      JWT_SECRET: ${JWT_SECRET}
+
+  transactions:
+    <<: *go
+    image: aero-bank/transactions
+    environment:
+      <<: *database
+      JWT_SECRET: ${JWT_SECRET}
+      ACCOUNTS_URL: http://accounts:8080
+      SCORING_URL: http://scoring:8080
+      # No storage here: receipt photos do not work on this server.
+      S3_ENDPOINT: http://s3.invalid:9000
+      S3_USE_SSL: "false"
+      S3_ACCESS_KEY_ID: none
+      S3_SECRET_ACCESS_KEY: none
+
+  console:
+    <<: *service
+    image: aero-bank/console
+    environment:
+      ACCOUNTS_UPSTREAM: accounts:8080
+      TRANSACTIONS_UPSTREAM: transactions:8080
+      SCORING_UPSTREAM: scoring:8080
+    tmpfs:
+      - /data:uid=10001,gid=10001
+      - /config:uid=10001,gid=10001
+      - /tmp:uid=10001,gid=10001
+    ports: ["127.0.0.1:${CONSOLE_PORT:-8080}:8080"]
+
+  bank:
+    <<: *go
+    image: aero-bank/bank
+    environment:
+      <<: *database
+      BANK_JWT_SECRET: ${BANK_JWT_SECRET}
+      ANTIFRAUD_URL: ${ANTIFRAUD_URL:-http://console:8080}
+      ANTIFRAUD_EMAIL: ${ANTIFRAUD_EMAIL:-${ADMIN_EMAIL}}
+      ANTIFRAUD_PASSWORD: ${ANTIFRAUD_PASSWORD:-${ADMIN_PASSWORD}}
+
+  # HTTPS for the phones. The console's image is reused for its Caddy.
+  edge:
+    <<: *service
+    image: aero-bank/console
+    environment:
+      SITE: ${SITE:?run start.sh}
+    healthcheck: { disable: true }
+    tmpfs:
+      - /config:uid=10001,gid=10001
+      - /tmp:uid=10001,gid=10001
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+    ports: ["${HTTP_PORT:-80}:80", "${HTTPS_PORT:-443}:443"]
+
+volumes:
+  postgres:
+  certificates:

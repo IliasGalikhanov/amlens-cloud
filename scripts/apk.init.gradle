@@ -1,0 +1,7 @@
+// Windows only: ninja from the Android SDK refuses names longer than 260
+// characters, so CMake must replace them with short ones by itself.
+gradle.beforeProject { project ->
+    project.plugins.withId('com.android.application') {
+        project.android.defaultConfig.externalNativeBuild.cmake.arguments '-DCMAKE_OBJECT_PATH_MAX=250'
+    }
+}
