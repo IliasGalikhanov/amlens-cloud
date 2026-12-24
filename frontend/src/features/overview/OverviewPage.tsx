@@ -1,7 +1,7 @@
 import { lazy, useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { shortId } from '../../shared/lib/format.ts';
-import { useNightTheme } from '../../shared/lib/useNightTheme.ts';
+import { useSwissTheme } from '../../shared/lib/useSwissTheme.ts';
 import { hasWebGL } from '../../shared/lib/webgl.ts';
 import { Amount } from '../../shared/ui/Amount.tsx';
 import { LazyView } from '../../shared/ui/LazyView.tsx';
@@ -39,7 +39,7 @@ const percent = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
 
 /** The first screen: the bank's accounts and operations as a living 3D network, with the figures over it and the charts below. */
 export function OverviewPage() {
-  useNightTheme();
+  useSwissTheme();
   const [range, setRange] = useState<Range>('month');
   const [metric, setMetric] = useState<Metric>('total');
   const [showPrevious, setShowPrevious] = useState(true);

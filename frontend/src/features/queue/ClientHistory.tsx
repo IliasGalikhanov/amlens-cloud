@@ -29,7 +29,7 @@ export function ClientHistory({ operation, all }: { operation: Transaction; all:
       <h3 id="history-title">
         {items.length} {plural(items.length, ['операция', 'операции', 'операций'])}, <span className="history__flagged">{flagged} с подозрением</span>
       </h3>
-      <svg className="history__plot" viewBox={`0 0 ${items.length * 10} ${H}`} preserveAspectRatio="none" role="img"
+      <svg className="history__plot" viewBox={`0 0 ${items.length * 10} ${H + 6}`} preserveAspectRatio="none" role="img"
         aria-label="Баллы операций клиента, слева старые">
         {policy.data && (
           <>
@@ -42,17 +42,17 @@ export function ClientHistory({ operation, all }: { operation: Transaction; all:
           const height = Math.max(2, (score / max) * H);
           return (
             <rect
-              key={t.id} x={i * 10 + 2} y={H - height} width={6} height={height} rx={2}
-              fill={tone[t.status]} opacity={t.id === current ? 1 : 0.4}
-              className={t.id === current ? 'history__current' : undefined}
+              key={t.id} x={i * 10 + 2} y={H - height} width={6} height={height}
+              fill={tone[t.status]}
               onClick={() => navigate(`/transactions/${t.id}`)}
             >
               <title>{`${formatShortDateTime(t.created_at)}: ${formatMoney(t.amount.amount, t.amount.currency)}, балл ${t.risk_score ?? '—'}, ${transactionStatusLabel[t.status].toLowerCase()}`}</title>
             </rect>
           );
         })}
+        <rect className="history__current" x={items.findIndex((t) => t.id === current) * 10} y={H + 3} width={10} height={3} />
       </svg>
-      <p className="history__legend">Высота столбика — балл, слева старые, яркий — эта операция. Линии — пороги проверки и отказа.</p>
+      <p className="history__legend">Высота столбика — балл, слева старые. Чертой снизу отмечена эта операция. Линии — пороги проверки и отказа.</p>
     </section>
   );
 }

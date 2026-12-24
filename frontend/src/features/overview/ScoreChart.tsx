@@ -47,7 +47,7 @@ export function ScoreChart({ bins, policy }: { bins: ScoreBin[]; policy: Policy 
             />
             <ReferenceLine x={String(policy.review_at)} position="start" stroke={c.ink} strokeOpacity={0.5} label={{ value: 'проверка', position: 'top', fill: c.axis, fontSize: 11 }} />
             <ReferenceLine x={String(policy.decline_at)} position="start" stroke={c.ink} strokeOpacity={0.5} label={{ value: 'отказ', position: 'top', fill: c.axis, fontSize: 11 }} />
-            <Bar dataKey="count" radius={[4, 4, 0, 0]} maxBarSize={28} animationDuration={700}>
+            <Bar dataKey="count" maxBarSize={28} animationDuration={700}>
               {bins.map((bin) => <Cell key={bin.label} fill={zoneColor[zoneFor(bin.from, policy)]} />)}
             </Bar>
           </BarChart>

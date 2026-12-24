@@ -1,0 +1,82 @@
+/*
+ * The Swiss look of the overview and the queue: white paper, black type, thin
+ * black rules and square corners. Red is the only colour and always means risk:
+ * a tint or an outline for what waits for a decision, solid for what was declined.
+ * It is on while <html data-theme="swiss">, see useSwissTheme.ts.
+ */
+:root[data-theme="swiss"] {
+  --ink: #111111;
+  --ink-2: #3D3D3D;
+  --ink-3: #666666;
+  --canvas: #FFFFFF;
+  --surface: #FFFFFF;
+  --surface-sunk: #F6F6F6;
+  --fill: #F1F1F1;
+  --fill-strong: #E4E4E4;
+  --line: #DCDCDC;
+  --line-strong: #B5B5B5;
+
+  --accent: #111111;
+  --accent-strong: #000000;
+  --accent-wash: #F1F1F1;
+  --focus: #111111;
+  --focus-ring: 0 0 0 2px #FFFFFF, 0 0 0 4px #111111;
+
+  --approve: #111111;
+  --approve-wash: #F1F1F1;
+  --review: #D9000D;
+  --review-ink: #D9000D;
+  --review-wash: #FDEBEC;
+  --decline: #D9000D;
+  --decline-wash: #FDEBEC;
+  --neutral-wash: #EBEBEB;
+
+  --chart-approve: #111111;
+  --chart-review: #F08F95;
+  --chart-decline: #D9000D;
+  --chart-accent: #111111;
+  --chart-grid: #E6E6E6;
+  --ramp-low: #F4F4F4;
+  --net-calm: #111111;
+
+  --radius-sm: 0;
+  --radius: 0;
+  --radius-pill: 0;
+  --radius-button: 0;
+  --radius-card: 0;
+  --shadow-card: 0 0 0 1px var(--line);
+  --shadow-raised: 0 0 0 1px var(--ink);
+}
+
+/* The grid is part of the page here, so it does not fade out. */
+[data-theme="swiss"] body::before { mask-image: none; }
+
+/* The bar: words on a line instead of glass pills */
+[data-theme="swiss"] .topbar { background: #FFFFFF; border-bottom: 1px solid var(--ink); }
+[data-theme="swiss"] .glass-pill {
+  padding-left: 0; padding-right: 0; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+[data-theme="swiss"] .topbar__link { border-radius: 0; }
+[data-theme="swiss"] .topbar__link:hover { background: none; text-decoration: underline; text-underline-offset: 6px; }
+[data-theme="swiss"] .topbar__link.active { background: var(--ink); color: #FFFFFF; box-shadow: none; text-decoration: none; }
+[data-theme="swiss"] .topbar__count { border-radius: 0; }
+[data-theme="swiss"] .user-menu__button { border-radius: 0; }
+[data-theme="swiss"] .user-menu__button:hover { background: var(--fill); }
+[data-theme="swiss"] .user-menu__avatar, [data-theme="swiss"] .user-menu__panel, [data-theme="swiss"] .brand-mark { border-radius: 0; }
+[data-theme="swiss"] .brand-mark { background-image: linear-gradient(#FFFFFF, #FFFFFF), linear-gradient(var(--ink), var(--ink)); }
+
+[data-theme="swiss"] .segmented { padding: 0; background: none; box-shadow: 0 0 0 1px var(--ink); }
+[data-theme="swiss"] .segmented__item[aria-pressed="true"] { background: var(--ink); color: #FFFFFF; box-shadow: none; }
+[data-theme="swiss"] .segmented__item:focus-visible { position: relative; box-shadow: var(--focus-ring); }
+[data-theme="swiss"] .badge, [data-theme="swiss"] .notice, [data-theme="swiss"] .chip,
+[data-theme="swiss"] .chart-tooltip, [data-theme="swiss"] .switch__track, [data-theme="swiss"] .switch__track::after { border-radius: 0; }
+[data-theme="swiss"] .chart-tooltip { background: #FFFFFF; }
+[data-theme="swiss"] .button:active:not(:disabled) { transform: none; }
+[data-theme="swiss"] .button--approve:hover:not(:disabled) { background: #3D3D3D; }
+[data-theme="swiss"] .button--decline { background: #FFFFFF; box-shadow: inset 0 0 0 1px var(--decline); }
+[data-theme="swiss"] .button--decline:hover:not(:disabled) { background: var(--decline-wash); }
+[data-theme="swiss"] .button--decline:focus-visible { box-shadow: inset 0 0 0 1px var(--decline), var(--focus-ring); }
+/* The button that really declines is solid */
+[data-theme="swiss"] .button--decline[type="submit"], [data-theme="swiss"] .button--decline[type="submit"]:hover:not(:disabled) { background: var(--decline); color: #FFFFFF; }
+[data-theme="swiss"] .textarea { border: 1px solid var(--ink); background: #FFFFFF; }
+[data-theme="swiss"] .button kbd, [data-theme="swiss"] .risk-scale :is(.risk-scale__track, .risk-scale__segment) { border-radius: 0; }

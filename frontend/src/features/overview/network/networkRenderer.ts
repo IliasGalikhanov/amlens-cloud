@@ -21,7 +21,8 @@ export interface NetworkHandlers {
 interface AccountMesh {
   data: NetAccount;
   ball: THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>;
-  halo: THREE.Sprite | null;
+  /** The red edge of an account under suspicion. */
+  rim: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial> | null;
   label: CSS2DObject | null;
 }
 interface FlowLine {
@@ -31,20 +32,6 @@ interface FlowLine {
   phase: number;
 }
 
-function glowTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 64;
-  canvas.height = 64;
-  const ctx = canvas.getContext('2d')!;
-  const light = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-  light.addColorStop(0, 'rgba(255,255,255,0.9)');
-  light.addColorStop(0.3, 'rgba(255,255,255,0.28)');
-  light.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = light;
-  ctx.fillRect(0, 0, 64, 64);
-  return new THREE.CanvasTexture(canvas);
-}
-
 export class NetworkRenderer {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly labels = new CSS2DRenderer();
@@ -52,7 +39,6 @@ export class NetworkRenderer {
   private readonly camera = new THREE.PerspectiveCamera(42, 1, 0.5, 900);
   private readonly controls: OrbitControls;
   private readonly colors: Record<TransactionStatus | 'back' | 'mark', THREE.Color>;
-  private readonly glow = glowTexture();
   private readonly ballGeometry = new THREE.SphereGeometry(1, 40, 28);
   private readonly dotGeometry = new THREE.SphereGeometry(1, 18, 12);
   private readonly accounts = new Map<string, AccountMesh>();
@@ -87,9 +73,9 @@ export class NetworkRenderer {
     const css = getComputedStyle(document.documentElement);
     const token = (name: string, fallback: string) => new THREE.Color(css.getPropertyValue(name).trim() || fallback);
     this.colors = {
-      approved: token('--net-calm', '#D9D5CB'), pending: token('--net-calm', '#D9D5CB'),
-      review: token('--chart-review', '#F3B950'), declined: token('--chart-decline', '#FF5A47'),
-      back: token('--canvas', '#0C0C0D'), mark: token('--ink', '#F1EFEA'),
+      approved: token('--net-calm', '#111111'), pending: token('--net-calm', '#111111'),
+      review: token('--chart-review', '#F08F95'), declined: token('--chart-decline', '#D9000D'),
+      back: token('--canvas', '#FFFFFF'), mark: token('--ink', '#111111'),
     };
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -101,12 +87,12 @@ export class NetworkRenderer {
     host.append(canvas, this.labels.domElement);
 
     this.scene.fog = new THREE.Fog(this.colors.back, 60, 260);
-    this.scene.add(new THREE.HemisphereLight('#FFFFFF', '#4A4640', 1.7));
+    this.scene.add(new THREE.HemisphereLight('#FFFFFF', '#B8B8B8', 1.7));
     const sun = new THREE.DirectionalLight('#FFFFFF', 2.2);
     sun.position.set(40, 80, 50);
     this.scene.add(sun);
 
-    this.floor = new THREE.GridHelper(420, 70, '#3A3A3D', '#242427');
+    this.floor = new THREE.GridHelper(420, 70, '#C9C9C9', '#E2E2E2');
     this.floor.position.y = -20;
     this.marker = new THREE.Mesh(new THREE.TorusGeometry(1, 0.045, 8, 64), new THREE.MeshBasicMaterial({ color: this.colors.mark, fog: false }));
     this.marker.visible = false;
@@ -203,7 +189,6 @@ export class NetworkRenderer {
     this.marker.material.dispose();
     this.ballGeometry.dispose();
     this.dotGeometry.dispose();
-    this.glow.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
     this.labels.domElement.remove();
@@ -249,11 +234,11 @@ export class NetworkRenderer {
   }
 
   private clearAccounts() {
-    for (const { ball, halo, label } of this.accounts.values()) {
+    for (const { ball, rim, label } of this.accounts.values()) {
       if (label) ball.remove(label);
       this.scene.remove(ball);
       ball.material.dispose();
-      if (halo) { this.scene.remove(halo); halo.material.dispose(); }
+      if (rim) { this.scene.remove(rim); rim.material.dispose(); }
     }
     this.accounts.clear();
   }
@@ -262,20 +247,21 @@ export class NetworkRenderer {
     this.clearAccounts();
     const named = new Set([...next].sort((a, b) => b.operations - a.operations).slice(0, MAX_LABELS).map((a) => a.id));
     for (const data of next) {
-      const color = this.colors[data.status];
-      const risky = data.status === 'declined' || data.status === 'review';
+      // Declined is solid red; waiting for a decision is white with a red edge.
+      const waits = data.status === 'review';
+      const color = waits ? this.colors.back : this.colors[data.status];
       const ball = new THREE.Mesh(this.ballGeometry, new THREE.MeshStandardMaterial({
-        color, roughness: 0.38, metalness: 0.05, emissive: color, emissiveIntensity: risky ? 0.35 : 0.06, transparent: true,
+        color, roughness: 0.38, metalness: 0.05, emissive: color, emissiveIntensity: data.status === 'declined' ? 0.35 : 0.06, transparent: true,
       }));
       ball.position.set(data.x, data.y, data.z);
       ball.scale.setScalar(data.radius);
       ball.userData.id = data.id;
-      let halo: THREE.Sprite | null = null;
-      if (risky) {
-        halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glow, color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
-        halo.position.copy(ball.position);
-        halo.scale.setScalar(data.radius * 7);
-        this.scene.add(halo);
+      let rim: AccountMesh['rim'] = null;
+      if (waits) {
+        rim = new THREE.Mesh(this.ballGeometry, new THREE.MeshBasicMaterial({ color: this.colors.declined, side: THREE.BackSide, transparent: true }));
+        rim.position.copy(ball.position);
+        rim.scale.setScalar(data.radius * 1.14);
+        this.scene.add(rim);
       }
       let label: CSS2DObject | null = null;
       if (named.has(data.id)) {
@@ -286,12 +272,12 @@ export class NetworkRenderer {
         button.textContent = data.name;
         button.addEventListener('click', () => this.handlers.onPick({ type: 'account', id: data.id }));
         label = new CSS2DObject(button);
-        label.position.set(0, -1.15, 0);
+        label.position.set(0, -1.3, 0);
         label.center.set(0.5, 0);
         ball.add(label);
       }
       this.scene.add(ball);
-      this.accounts.set(data.id, { data, ball, halo, label });
+      this.accounts.set(data.id, { data, ball, rim, label });
     }
     this.floor.position.y = Math.min(-14, ...next.map((a) => a.y - 11));
   }
@@ -369,11 +355,11 @@ export class NetworkRenderer {
   /** Colours and brightness for what is picked. */
   private paint() {
     const { lit, pick } = this;
-    for (const [id, { ball, halo, label }] of this.accounts) {
+    for (const [id, { ball, rim, label }] of this.accounts) {
       const on = !lit || lit.accounts.has(id);
       ball.material.opacity = on ? 1 : DIM;
       ball.material.depthWrite = on;
-      if (halo) halo.material.opacity = on ? 0.55 : 0.04;
+      if (rim) rim.material.opacity = on ? 1 : DIM;
       if (label) {
         const button = label.element as HTMLButtonElement;
         button.classList.toggle('network__label--dim', !on);
@@ -385,13 +371,18 @@ export class NetworkRenderer {
       line.material.opacity = lit ? (lit.flows.has(flow.id) ? 0.95 : 0.05) : flow.loop ? (calm ? 0.35 : 0.7) : 0.22;
     }
     const color = new THREE.Color();
+    const place = new THREE.Matrix4();
     this.operations.forEach((o, i) => {
       const on = !lit || lit.operations.has(o.id);
       const calm = o.status === 'approved' || o.status === 'pending';
-      color.copy(this.colors.back).lerp(this.colors[o.status], on ? (calm && !lit ? 0.5 : 1) : 0.035);
+      color.copy(this.colors.back).lerp(this.colors[o.status], calm && !lit ? 0.5 : 1);
       this.operationMesh?.setColorAt(i, color);
+      // The others all but disappear: pale dots would look like holes in the lit accounts.
+      const size = on ? o.size : 0.001;
+      this.operationMesh?.setMatrixAt(i, place.makeScale(size, size, size).setPosition(o.x, o.y, o.z));
     });
     if (this.operationMesh?.instanceColor) this.operationMesh.instanceColor.needsUpdate = true;
+    if (this.operationMesh) this.operationMesh.instanceMatrix.needsUpdate = true;
 
     this.marker.visible = false;
     if (pick?.type === 'account') this.mark(this.accounts.get(pick.id)?.data, 1.5);
@@ -532,7 +523,7 @@ export class NetworkRenderer {
     const place = new THREE.Matrix4();
     this.operations.forEach((o, i) => {
       const since = this.born.get(o.id);
-      if (since === undefined) return;
+      if (since === undefined || (this.lit && !this.lit.operations.has(o.id))) return;
       const part = Math.min(1, (this.clock - since) / BIRTH_SECONDS);
       const size = o.size * (1 + 5 * (1 - part) ** 2);
       this.operationMesh!.setMatrixAt(i, place.makeScale(size, size, size).setPosition(o.x, o.y, o.z));

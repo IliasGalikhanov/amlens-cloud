@@ -43,7 +43,7 @@ export function RulesChart({ rules, sample, loading }: { rules: RuleHits[]; samp
                   );
                 }}
               />
-              <Bar dataKey="hits" fill={c.accent} radius={[0, 4, 4, 0]} maxBarSize={20} animationDuration={700}>
+              <Bar dataKey="hits" fill={c.accent} maxBarSize={20} animationDuration={700}>
                 <LabelList dataKey="hits" position="right" fill={c.ink} fontSize={13} fontWeight={600} />
               </Bar>
             </BarChart>
