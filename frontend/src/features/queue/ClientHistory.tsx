@@ -1,25 +1,22 @@
-import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
-import { transactionsApi } from '../../shared/api/transactions.ts';
+import type { Transaction } from '../../shared/api/types.ts';
 import { formatShortDateTime, plural } from '../../shared/lib/format.ts';
 import { transactionStatusLabel } from '../../shared/lib/labels.ts';
 import { formatMoney } from '../../shared/lib/money.ts';
 import { usePolicy } from '../scoring/queries.ts';
+import { historyAround } from './clientFacts.ts';
 
 const tone = { approved: 'var(--chart-approve)', pending: 'var(--chart-review)', review: 'var(--chart-review)', declined: 'var(--chart-decline)' };
 
 /**
- * The client's recent operations as thin bars of their risk score, oldest left:
+ * The client's operations around this one as thin bars of their risk score, oldest left:
  * is this one an outlier, or does the account always look like this?
  */
-export function ClientHistory({ accountId, current }: { accountId: string; current: string }) {
+export function ClientHistory({ operation, all }: { operation: Transaction; all: Transaction[] }) {
   const navigate = useNavigate();
   const policy = usePolicy();
-  const history = useQuery({
-    queryKey: ['transactions', 'list', { account_id: accountId, limit: 30 }],
-    queryFn: ({ signal }) => transactionsApi.list({ account_id: accountId, limit: 30 }, signal),
-  });
-  const items = [...(history.data?.items ?? [])].reverse();
+  const current = operation.id;
+  const items = historyAround(operation, all, 30);
   if (items.length < 2) return null;
 
   const max = policy.data?.max_score ?? 100;
@@ -28,19 +25,16 @@ export function ClientHistory({ accountId, current }: { accountId: string; curre
   const at = (score: number) => H - (score / max) * H;
 
   return (
-    <section className="q-card client-history" aria-labelledby="history-title">
-      <div className="q-card__head client-history__head">
-        <h3 id="history-title">История клиента</h3>
-        <span className="muted">
-          {items.length} {plural(items.length, ['операция', 'операции', 'операций'])}, на проверку или в отказ — {flagged}
-        </span>
-      </div>
-      <svg className="client-history__plot" viewBox={`0 0 ${items.length * 10} ${H}`} preserveAspectRatio="none" role="img"
-        aria-label="Баллы последних операций клиента, слева старые">
+    <section className="history" aria-labelledby="history-title">
+      <h3 id="history-title">
+        {items.length} {plural(items.length, ['операция', 'операции', 'операций'])}, <span className="history__flagged">{flagged} с подозрением</span>
+      </h3>
+      <svg className="history__plot" viewBox={`0 0 ${items.length * 10} ${H}`} preserveAspectRatio="none" role="img"
+        aria-label="Баллы операций клиента, слева старые">
         {policy.data && (
           <>
-            <line x1="0" x2={items.length * 10} y1={at(policy.data.review_at)} y2={at(policy.data.review_at)} className="client-history__threshold" />
-            <line x1="0" x2={items.length * 10} y1={at(policy.data.decline_at)} y2={at(policy.data.decline_at)} className="client-history__threshold" />
+            <line x1="0" x2={items.length * 10} y1={at(policy.data.review_at)} y2={at(policy.data.review_at)} className="history__threshold" />
+            <line x1="0" x2={items.length * 10} y1={at(policy.data.decline_at)} y2={at(policy.data.decline_at)} className="history__threshold" />
           </>
         )}
         {items.map((t, i) => {
@@ -49,8 +43,8 @@ export function ClientHistory({ accountId, current }: { accountId: string; curre
           return (
             <rect
               key={t.id} x={i * 10 + 2} y={H - height} width={6} height={height} rx={2}
-              fill={tone[t.status]} opacity={t.id === current ? 1 : 0.55}
-              className={t.id === current ? 'client-history__current' : undefined}
+              fill={tone[t.status]} opacity={t.id === current ? 1 : 0.4}
+              className={t.id === current ? 'history__current' : undefined}
               onClick={() => navigate(`/transactions/${t.id}`)}
             >
               <title>{`${formatShortDateTime(t.created_at)}: ${formatMoney(t.amount.amount, t.amount.currency)}, балл ${t.risk_score ?? '—'}, ${transactionStatusLabel[t.status].toLowerCase()}`}</title>
@@ -58,7 +52,7 @@ export function ClientHistory({ accountId, current }: { accountId: string; curre
           );
         })}
       </svg>
-      <p className="client-history__legend muted">Каждый столбик — операция, высота — балл; яркий — та, что на проверке. Линии — пороги проверки и отказа.</p>
+      <p className="history__legend">Высота столбика — балл, слева старые, яркий — эта операция. Линии — пороги проверки и отказа.</p>
     </section>
   );
 }

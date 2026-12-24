@@ -1,35 +1,37 @@
-import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
 import type { Transaction } from '../../shared/api/types.ts';
-import { formatMoney } from '../../shared/lib/money.ts';
-import { Icon } from '../../shared/ui/Icon.tsx';
-import { EmptyState, ErrorNotice, Loading } from '../../shared/ui/Notice.tsx';
-import { PageHeader } from '../../shared/ui/PageHeader.tsx';
-import { usePolicy } from '../scoring/queries.ts';
+import { plural } from '../../shared/lib/format.ts';
+import { formatMoney, sumAmounts } from '../../shared/lib/money.ts';
+import { useNightTheme } from '../../shared/lib/useNightTheme.ts';
+import { Amount } from '../../shared/ui/Amount.tsx';
+import { ErrorNotice, Loading } from '../../shared/ui/Notice.tsx';
 import { isTyping } from '../transactions/keyboard.ts';
 import { useAllTransactions, useReviewQueue } from '../transactions/queries.ts';
 import { useAccountDirectory } from '../transfers/queries.ts';
-import { QueueDetail } from './QueueDetail.tsx';
+import { CaseStack } from './CaseStack.tsx';
+import { ClientPanel } from './ClientPanel.tsx';
 import { QueueList } from './QueueList.tsx';
-import { QueueStats } from './QueueStats.tsx';
+import { stackFrom } from './clientFacts.ts';
 import { neighbour, pickAfterGone, sortQueue, type QueueOrder } from './queueOrder.ts';
-import { byKind, kindCounts, type KindFilter } from './queueStats.ts';
-import '../../shared/ui/ScoreRing.css';
+import { byKind, decidedToday, kindCounts, waitLabel, waitedMinutes, type KindFilter } from './queueStats.ts';
 import './queue.css';
 
-interface Toast { id: number; verdict: 'approved' | 'declined'; text: string }
+const STACK = 5;
+const FLIGHT_MS = 700;
 
-/** The analyst's workbench: the shift at a glance on top, the waiting operations and the chosen one below. */
+/** The analyst's desk: what waits on the left, the operation being decided in the middle, its client on the right. */
 export function QueuePage() {
+  useNightTheme();
   const { transactionId } = useParams();
   const navigate = useNavigate();
   const queue = useReviewQueue();
   const all = useAllTransactions();
   const accounts = useAccountDirectory();
-  const policy = usePolicy();
   const [order, setOrder] = useState<QueueOrder>('risk');
   const [kind, setKind] = useState<KindFilter>('all');
-  const [toast, setToast] = useState<Toast | null>(null);
+  const [leaving, setLeaving] = useState<Transaction | null>(null);
+  const [said, setSaid] = useState('');
   const now = queue.dataUpdatedAt || Date.now();
 
   const waiting = queue.data?.items ?? [];
@@ -44,6 +46,8 @@ export function QueuePage() {
   useEffect(() => {
     if (queue.isSuccess && !selected && items.length > 0) open(pickAfterGone(items, lastIndex.current));
   });
+  // The last one of the chosen kind is done: back to the whole queue.
+  useEffect(() => { if (kind !== 'all' && items.length === 0 && waiting.length > 0) setKind('all'); }, [kind, items.length, waiting.length]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -58,53 +62,61 @@ export function QueuePage() {
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  // The decision is confirmed in words for a few seconds, then the toast goes.
   useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), 3200);
+    if (!leaving) return;
+    const timer = window.setTimeout(() => setLeaving(null), FLIGHT_MS);
     return () => window.clearTimeout(timer);
-  }, [toast]);
+  }, [leaving]);
   const onDecided = (t: Transaction) => {
     if (t.status !== 'approved' && t.status !== 'declined') return;
-    const who = accounts.data?.get(t.account_id)?.holder_name;
-    setToast({ id: Date.now(), verdict: t.status, text: `${formatMoney(t.amount.amount, t.amount.currency)}${who ? `, ${who}` : ''}` });
+    setLeaving(t);
+    setSaid(`${t.status === 'approved' ? 'Одобрено' : 'Отклонено'}: ${formatMoney(t.amount.amount, t.amount.currency)}, ${accounts.data?.get(t.account_id)?.holder_name ?? 'клиент'}`);
   };
+
+  const done = useMemo(() => all.data && decidedToday(all.data.items, now), [all.data, now]);
+  const oldest = waiting.length ? Math.max(...waiting.map((t) => waitedMinutes(t, now))) : 0;
+  const held = sumAmounts(waiting.filter((t) => t.amount.currency === 'KZT').map((t) => t.amount.amount));
+  const share = done && done.total + waiting.length > 0 ? done.total / (done.total + waiting.length) : 0;
 
   return (
     <>
-      <PageHeader title="Очередь на проверку" />
+      <header className="desk-head">
+        <h1>Очередь</h1>
+        {queue.isSuccess && (
+          <dl>
+            <div><dt>ждут решения</dt><dd className="is-waiting">{waiting.length}</dd></div>
+            {waiting.length > 0 && <div><dt>задержано</dt><dd><Amount amount={held} currency="KZT" /></dd></div>}
+            {waiting.length > 0 && <div><dt>самая старая</dt><dd>{waitLabel(oldest)}</dd></div>}
+            {done && <div><dt>разобрано сегодня</dt><dd>{done.total}</dd></div>}
+          </dl>
+        )}
+        <span className="desk-head__bar" role="progressbar" aria-label="Разобрано за сегодня" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)}>
+          <span style={{ width: `${share * 100}%` }} />
+        </span>
+      </header>
+      <p className="visually-hidden" role="status">{said}</p>
 
       {queue.isPending && <Loading />}
       {queue.isError && <ErrorNotice error={queue.error} onRetry={() => void queue.refetch()} />}
+      {all.isError && <ErrorNotice error={all.error} onRetry={() => void all.refetch()} />}
 
-      {queue.isSuccess && (
-        <QueueStats waiting={waiting} all={all.data?.items} policy={policy.data} now={now} />
+      {queue.isSuccess && waiting.length === 0 && !leaving && (
+        <section className="desk-done">
+          <h2>Очередь разобрана</h2>
+          {done && done.total > 0 && <p>Сегодня {done.total} {plural(done.total, ['решение', 'решения', 'решений'])}: одобрено {done.approved}, отклонено {done.declined}.</p>}
+          <p>Новые операции появятся здесь сами, список обновляется каждые 30 секунд.</p>
+          <Link className="button button--primary" to="/overview">Вернуться к обзору</Link>
+        </section>
       )}
 
-      {queue.isSuccess && waiting.length === 0 && (
-        <EmptyState title="Очередь пуста — всё разобрано">
-          Новые операции на проверку появятся здесь сами: список обновляется каждые 30 секунд.
-        </EmptyState>
-      )}
-
-      {waiting.length > 0 && (
-        <div className="queue">
+      {(waiting.length > 0 || leaving) && (
+        <div className="desk">
           <QueueList
             items={items} counts={kindCounts(waiting)} kind={kind} onKind={setKind}
-            selectedId={selected?.id} order={order} onOrder={setOrder} accounts={accounts.data} now={now}
+            selected={selected} order={order} onOrder={setOrder} accounts={accounts.data} now={now}
           />
-          {selected ? (
-            <QueueDetail key={selected.id} transaction={selected} accounts={accounts.data} now={now} onDecided={onDecided} />
-          ) : (
-            <EmptyState title="В этом разделе пусто">Выберите другой вид операций слева.</EmptyState>
-          )}
-        </div>
-      )}
-
-      {toast && (
-        <div key={toast.id} className={`toast toast--${toast.verdict}`} role="status">
-          <span className="toast__icon"><Icon name={toast.verdict === 'approved' ? 'check' : 'cross'} size={16} /></span>
-          <span><strong>{toast.verdict === 'approved' ? 'Одобрено' : 'Отклонено'}</strong> {toast.text}</span>
+          <CaseStack stack={selected ? stackFrom(items, selected.id, STACK) : []} leaving={leaving} all={all.data?.items} accounts={accounts.data} now={now} onDecided={onDecided} />
+          {selected && <ClientPanel transaction={selected} waiting={waiting} all={all.data?.items} accounts={accounts.data} />}
         </div>
       )}
     </>

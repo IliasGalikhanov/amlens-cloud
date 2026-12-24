@@ -1,4 +1,5 @@
 import { useLayoutEffect, useState } from 'react';
+import '../../styles/night.css';
 
 const on = () => { document.documentElement.dataset.theme = 'night'; };
 

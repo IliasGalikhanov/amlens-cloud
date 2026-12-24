@@ -18,13 +18,16 @@ interface Props {
   /** A and D work from the keyboard when the panel is the main thing on screen. */
   hotkeys?: boolean;
   onDecided?: (transaction: Transaction) => void;
+  /** The card was dragged towards a verdict: ask to confirm it. A new object is a new request. */
+  asked?: { verdict: 'approve' | 'decline' } | null;
 }
 
 /** Approve or decline an operation waiting for review. Declining needs a reason. */
-export function DecisionPanel({ transaction, hotkeys = false, onDecided }: Props) {
+export function DecisionPanel({ transaction, hotkeys = false, onDecided, asked }: Props) {
   const { can } = useAuth();
   const decide = useDecide();
   const [declining, setDeclining] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [reason, setReason] = useState('');
   const reasonRef = useRef<HTMLTextAreaElement>(null);
 
@@ -33,7 +36,12 @@ export function DecisionPanel({ transaction, hotkeys = false, onDecided }: Props
   const busy = decide.isPending;
 
   // A new operation starts with a clean form.
-  useEffect(() => { setDeclining(false); setReason(''); decide.reset(); }, [transaction.id]);
+  useEffect(() => { setDeclining(false); setConfirming(false); setReason(''); decide.reset(); }, [transaction.id]);
+  useEffect(() => {
+    if (!asked) return;
+    setDeclining(asked.verdict === 'decline');
+    setConfirming(asked.verdict === 'approve');
+  }, [asked]);
 
   const approve = () => decide.mutate({ id: transaction.id, verdict: 'approve' }, { onSuccess: onDecided });
   const decline = (text: string) => decide.mutate({ id: transaction.id, verdict: 'decline', reason: text }, { onSuccess: onDecided });
@@ -41,9 +49,11 @@ export function DecisionPanel({ transaction, hotkeys = false, onDecided }: Props
   useEffect(() => {
     if (!hotkeys || !allowed) return;
     const onKey = (event: KeyboardEvent) => {
-      if (isTyping(event) || busy) return;
+      // A held key must not run through the queue: a decision cannot be undone.
+      if (isTyping(event) || busy || event.repeat) return;
+      if (event.key === 'Escape') setConfirming(false);
       if (event.code === 'KeyA') { event.preventDefault(); approve(); }
-      if (event.code === 'KeyD') { event.preventDefault(); setDeclining(true); }
+      if (event.code === 'KeyD') { event.preventDefault(); setConfirming(false); setDeclining(true); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -61,7 +71,14 @@ export function DecisionPanel({ transaction, hotkeys = false, onDecided }: Props
 
   return (
     <section className="decision" aria-label="Решение по операции">
-      {!declining ? (
+      {confirming && !declining ? (
+        <div className="decision__buttons">
+          <button type="button" className="button button--approve" autoFocus disabled={busy} onClick={approve}>
+            {busy ? 'Сохраняем…' : 'Да, одобрить'}
+          </button>
+          <button type="button" className="button" disabled={busy} onClick={() => setConfirming(false)}>Отмена</button>
+        </div>
+      ) : !declining ? (
         <div className="decision__buttons">
           <button type="button" className="button button--approve" disabled={busy} onClick={approve}>
             {busy ? 'Сохраняем…' : 'Одобрить'}{hotkeys && <kbd>A</kbd>}

@@ -1,5 +1,5 @@
 /*
- * The overview is a dark room around the 3D network: neutral black, bone-white
+ * The dark look of the overview and the queue: neutral black, bone-white
  * for ordinary things, and amber and red only for what needs attention.
  * It is on while <html data-theme="night">, see useNightTheme.ts.
  */
@@ -61,13 +61,7 @@
 [data-theme="night"] .segmented__item[aria-pressed="true"] { background: var(--ink); color: #0C0C0D; box-shadow: none; }
 [data-theme="night"] .chart-tooltip { background: rgb(28 28 30 / 0.94); }
 [data-theme="night"] .switch__track::after { background: #0C0C0D; }
-
-/* Below the network there are no cards: sections stand on the page, parted by a line. */
-[data-theme="night"] .overview__grid { column-gap: 56px; row-gap: 48px; }
-[data-theme="night"] .overview__grid > .panel {
-  padding: 24px 0 0; background: none; border-radius: 0; border-top: 1px solid var(--line-strong);
-}
-[data-theme="night"] .overview__grid > .panel:hover { transform: none; box-shadow: none; }
-[data-theme="night"] .overview__grid > .panel::before, [data-theme="night"] .overview__grid > .panel::after { display: none; }
-[data-theme="night"] .overview__grid .panel__title { font-size: 20px; font-weight: 550; }
-[data-theme="night"] .heat-totals > div { padding: 0; border: 0; background: none; }
+[data-theme="night"] .button--approve, [data-theme="night"] .button--approve:hover:not(:disabled) { color: #0C0C0D; }
+[data-theme="night"] .button--approve:hover:not(:disabled) { background: #B4DBBC; }
+[data-theme="night"] .button--approve kbd { background: rgb(0 0 0 / 0.14); }
+[data-theme="night"] .button--decline:hover:not(:disabled) { background: #4C211B; }

@@ -47,8 +47,3 @@ export function kindCounts(items: Transaction[]): Record<KindFilter, number> {
 }
 
 export const byKind = (items: Transaction[], kind: KindFilter) => (kind === 'all' ? items : items.filter((t) => t.kind === kind));
-
-export function averageScore(items: Transaction[]) {
-  const scored = items.filter((t) => typeof t.risk_score === 'number');
-  return scored.length ? Math.round(scored.reduce((sum, t) => sum + t.risk_score!, 0) / scored.length) : null;
-}

@@ -1,6 +1,7 @@
 import { lazy, useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { shortId } from '../../shared/lib/format.ts';
+import { useNightTheme } from '../../shared/lib/useNightTheme.ts';
 import { hasWebGL } from '../../shared/lib/webgl.ts';
 import { Amount } from '../../shared/ui/Amount.tsx';
 import { LazyView } from '../../shared/ui/LazyView.tsx';
@@ -21,10 +22,8 @@ import {
   binsFromScores, bucketsFromActivity, cellsFromHeatmap, compareSeries, funnelFrom, hitsFromRuleStats, kpisFromSummary, outcomesFromSummary, rangeLength, within,
   type Metric, type Range,
 } from './stats.ts';
-import { useNightTheme } from './useNightTheme.ts';
 import '../../shared/ui/charts/charts.css';
 import './overview.css';
-import './night.css';
 import './network/network.css';
 
 // three.js is large: the figures are on screen before it arrives.
