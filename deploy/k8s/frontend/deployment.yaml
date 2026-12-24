@@ -10,6 +10,9 @@ metadata:
     app.kubernetes.io/part-of: antifraud
 spec:
   revisionHistoryLimit: 5
+  # The ALB notices new and leaving pods only after its health checks (every 5 s,
+  # 2-3 in a row). Replace the pods slower than that, or it answers 503.
+  minReadySeconds: 15
   selector:
     matchLabels:
       app.kubernetes.io/name: frontend
@@ -22,7 +25,7 @@ spec:
     metadata:
       labels: *labels
     spec:
-      terminationGracePeriodSeconds: 15
+      terminationGracePeriodSeconds: 35   # preStop 20s + Caddy shutdown + margin
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
@@ -64,7 +67,7 @@ spec:
           lifecycle:
             preStop:
               sleep:
-                seconds: 5
+                seconds: 20
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
