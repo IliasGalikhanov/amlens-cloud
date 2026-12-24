@@ -198,6 +198,9 @@ jobs:
             SERVICE=${{ matrix.service }}
             VERSION=${{ github.sha }}
           push: true
+          # Yandex Container Registry rejects the image index that buildx
+          # creates for provenance attestations ("Cannot read manifest data").
+          provenance: false
           tags: |
             ${{ env.REGISTRY }}/${{ matrix.image }}:${{ github.sha }}
             ${{ env.REGISTRY }}/${{ matrix.image }}:latest
