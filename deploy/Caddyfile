@@ -3,6 +3,22 @@
 # Caddy serves the console and proxies /api/v1/* behind the Terraform ALB
 # and in local Compose. See backend/docs/contracts.md for the API routes.
 # Upstreams default to the in-cluster Service names; override them with env.
+
+# During a rollout a pod that is leaving can still be picked for a moment.
+# Reads dial again for up to 5 s instead of answering 502. Writes are sent once:
+# Caddy can lose the body of a repeated POST, and a payment must not run twice.
+(service) {
+	@read method GET HEAD
+	reverse_proxy @read {args[0]} {
+		lb_try_duration 5s
+		lb_try_interval 250ms
+		transport http {
+			dial_timeout 1s
+		}
+	}
+	reverse_proxy {args[0]}
+}
+
 :8080 {
 	encode zstd gzip
 	header {
@@ -16,17 +32,17 @@
 
 	@accounts path /api/v1/auth /api/v1/auth/* /api/v1/users /api/v1/users/* /api/v1/accounts /api/v1/accounts/* /api/v1/monitoring /api/v1/monitoring/*
 	handle @accounts {
-		reverse_proxy {$ACCOUNTS_UPSTREAM:accounts-service:8080}
+		import service {$ACCOUNTS_UPSTREAM:accounts-service:8080}
 	}
 
 	@transactions path /api/v1/transactions /api/v1/transactions/* /api/v1/receipts /api/v1/receipts/* /api/v1/stats /api/v1/stats/*
 	handle @transactions {
-		reverse_proxy {$TRANSACTIONS_UPSTREAM:transactions-service:8080}
+		import service {$TRANSACTIONS_UPSTREAM:transactions-service:8080}
 	}
 
 	@scoring path /api/v1/rules /api/v1/rules/* /api/v1/policy /api/v1/policy/* /api/v1/evaluations /api/v1/evaluations/*
 	handle @scoring {
-		reverse_proxy {$SCORING_UPSTREAM:scoring-service:8080}
+		import service {$SCORING_UPSTREAM:scoring-service:8080}
 	}
 
 	# Unknown API paths must not fall through to index.html.

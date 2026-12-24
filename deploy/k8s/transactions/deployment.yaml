@@ -27,7 +27,7 @@ spec:
         prometheus.io/port: "8080"
         prometheus.io/path: /metrics
     spec:
-      terminationGracePeriodSeconds: 20   # SHUTDOWN_TIMEOUT 10s + preStop 5s + margin
+      terminationGracePeriodSeconds: 30   # preStop 15s + SHUTDOWN_TIMEOUT 10s + margin
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
@@ -103,7 +103,7 @@ spec:
               # Distroless has no shell; the native sleep action (K8s >= 1.30)
               # lets Endpoints drop the pod before SIGTERM arrives.
               sleep:
-                seconds: 5
+                seconds: 15
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

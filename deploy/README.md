@@ -63,7 +63,7 @@ in Kubernetes and in the local stack.
 
 | Object | Settings |
 |---|---|
-| Deployment x3 | RollingUpdate `maxUnavailable: 0`, `maxSurge: 1`; requests 100m/128Mi, limits 500m/256Mi; startup + liveness `GET /healthz`, readiness `GET /readyz`; `preStop` sleep 5 s, `terminationGracePeriodSeconds: 20`; non-root, read-only FS, all capabilities dropped; spread over nodes and zones |
+| Deployment x3 | RollingUpdate `maxUnavailable: 0`, `maxSurge: 1`; requests 100m/128Mi, limits 500m/256Mi; startup + liveness `GET /healthz`, readiness `GET /readyz`; `preStop` sleep 15 s, `terminationGracePeriodSeconds: 30`; non-root, read-only FS, all capabilities dropped; spread over nodes and zones |
 | Service x3 | `ClusterIP` with in-cluster DNS `http://<name>-service:8080` |
 | HPA x3 | 2-5 replicas, CPU 60 % of requests, fast scale-up, 2 min scale-down window |
 | PDB x3 | `minAvailable: 1` |
