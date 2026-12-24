@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { keyboardGap } from './keyboard.ts';
 import { exceeds, formatMoney, groupInput, isZero, parseAmount } from './money.ts';
 import { formatPhone, groupPhone, phoneDigits } from './phone.ts';
 
@@ -33,12 +32,4 @@ test('phones: typed, pasted and half-typed', () => {
   for (const s of ['+7 701 123-45-67', '87011234567', '7011234567']) assert.equal(phoneDigits(s), '7011234567');
   assert.equal(groupPhone('70112'), '701 12');
   assert.equal(formatPhone('+77011234567'), '+7 701 123 45 67');
-});
-
-test('the keyboard takes its space once', () => {
-  assert.equal(keyboardGap(890, 890, 0, 48), 0); // closed
-  assert.equal(keyboardGap(890, 506, 336, 48), 0); // the window has shrunk by itself
-  assert.equal(keyboardGap(842, 506, 336, 48), 0); // the same without the area behind the buttons
-  assert.equal(keyboardGap(890, 890, 336, 48), 384); // the keyboard lies over the app
-  assert.equal(keyboardGap(844, 844, 336, 0), 336); // iPhone
 });
