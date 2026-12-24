@@ -41,7 +41,7 @@ locals {
       id    = "errors_5xx"
       title = "Load balancer: HTTP 5xx, % of requests"
       queries = [
-        "100 * series_sum(\"load_balancer.requests_count_per_second\"{${local.alb}, code=\"5*\"}) / series_sum(\"load_balancer.requests_count_per_second\"{${local.alb}})",
+        "100 * series_sum(\"load_balancer.requests_count_per_second\"{${local.alb}, code=\"5*\"}) / series_sum(\"load_balancer.requests_count_per_second\"{${local.alb}, code=\"total\"})",
       ]
       unit = "UNIT_PERCENT"
       x    = 12

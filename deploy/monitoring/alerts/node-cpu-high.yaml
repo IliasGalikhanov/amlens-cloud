@@ -5,17 +5,18 @@
 name: antifraud-node-cpu-high
 description: CPU of a K8s worker node is above 80 % for 3 minutes
 type: threshold
+# The prefix (kubectl get nodes, for example cl13385tb8p72qcslcts) leaves out other VMs of the folder.
+# series_max takes the busiest node.
 query: |
-  "cpu_usage"{folderId="<FOLDER_ID>", service="compute", resource_type="vm"}
+  series_max("cpu_usage"{folderId="<FOLDER_ID>", service="compute", resource_type="vm", resource_id="<NODE_NAME_PREFIX>*"})
 evaluation:
   window: 3m            # "Evaluation window"
   aggregation: avg      # "Aggregation function": average over the window
-  per_series: true      # one alert state per node (resource_id)
 thresholds:
   warning: "> 70"
   alarm: "> 80"
 no_data: no_data        # node removed -> not an alarm
 notification:
   channel: antifraud-team-email   # Monium notification channel (email of the team)
-  notify_on: [alarm, warning, ok]
-  repeat: 10m
+  notify_on: [alarm, warning, ok, no_data, error]
+  repeat: never

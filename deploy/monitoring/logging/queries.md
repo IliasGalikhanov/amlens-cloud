@@ -17,16 +17,16 @@ two labels, written as `...` in the table:
 | What to show | Query |
 |---|---|
 | Only errors (required screenshot) | `{..., level=ERROR}` |
-| Errors of one service | `{..., level=ERROR, app="transactions-service"}` |
+| Errors of one service | `{..., level=ERROR, meta.app="transactions-service"}` |
 | Warnings and errors | `{..., level >= WARN}` |
-| One request through all services | `{..., request_id="<X-Request-ID from the response>"}` |
-| Server errors on the API | `{..., status >= 500}` |
-| Slow requests | `{..., duration_ms > 1000}` |
+| One request through all services | `{..., meta.request_id="<X-Request-ID from the response>"}` |
+| Server errors on the API | `{..., meta.status >= 500}` |
+| Slow requests | `{..., meta.duration_ms > 1000}` |
 | Failover moment: pod shutdown | `{..., message="shutting down"}`, then `"http server stopped"` |
-| Failed sign-ins | `{..., app="accounts-service", path="/api/v1/auth/login", status=401}` |
+| Failed sign-ins | `{..., meta.app="accounts-service", meta.path="/api/v1/auth/login", meta.status=401}` |
 
-If a field is not found, open one record: it shows whether the field is a label
-(`status`) or sits in `meta` (`meta.status`).
+Everything except `message` and `level` sits in `meta`, so the field name needs
+the prefix: `status=500` finds nothing, `meta.status=500` works.
 
 ## Receipt OCR function (Cloud Functions)
 
@@ -40,7 +40,7 @@ open the function page -> **Логи**. The function is named
 | What to show | Query |
 |---|---|
 | Only function errors (required screenshot) | `{project="folder__<folder id>", service="default", level=ERROR}` |
-| One receipt end to end | add `object_key="<object key in raw-uploads>"` |
+| One receipt end to end | add `meta.object_key="<object key in raw-uploads>"` |
 | Processing failures that will be retried | add `message=*"receipt processing failed, will retry"` |
 | Results rejected by transactions-service | add `message=*"result rejected by transactions-service"` |
 
