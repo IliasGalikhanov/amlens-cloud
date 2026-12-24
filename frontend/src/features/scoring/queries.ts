@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import { scoringApi } from '../../shared/api/scoring.ts';
 import { isApiError } from '../../shared/lib/errors.ts';
 
@@ -14,8 +14,8 @@ export function usePolicy() {
 }
 
 /** An evaluation never changes once stored. null: scoring never saw this transaction. */
-export function useEvaluation(transactionId: string | undefined) {
-  return useQuery({
+export const evaluationQuery = (transactionId: string | undefined) =>
+  queryOptions({
     queryKey: scoringKeys.evaluation(transactionId ?? ''),
     queryFn: () => scoringApi.evaluation(transactionId!).catch((error: unknown) => {
       if (isApiError(error, 'evaluation_not_found')) return null;
@@ -24,4 +24,5 @@ export function useEvaluation(transactionId: string | undefined) {
     enabled: Boolean(transactionId),
     staleTime: Infinity,
   });
-}
+
+export const useEvaluation = (transactionId: string | undefined) => useQuery(evaluationQuery(transactionId));

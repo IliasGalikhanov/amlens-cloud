@@ -4,8 +4,8 @@ import { ApiError } from '../../shared/api/http.ts';
 import { currencies, type Rule, type RuleKind } from '../../shared/api/types.ts';
 import { formatDateTime } from '../../shared/lib/format.ts';
 import { ruleKindLabel } from '../../shared/lib/labels.ts';
+import { useSwissTheme } from '../../shared/lib/useSwissTheme.ts';
 import { ErrorNotice, Loading } from '../../shared/ui/Notice.tsx';
-import { PageHeader } from '../../shared/ui/PageHeader.tsx';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { useRule, useSaveRule } from './queries.ts';
 import { describeCondition, draftFromRule, inputFromDraft, paramFields, validateDraft, withKind, type RuleDraft } from './ruleParams.ts';
@@ -18,21 +18,31 @@ const kinds = Object.keys(paramFields) as RuleKind[];
 
 /** /rules/new and /rules/:ruleId. Analysts see the rule; only admins can change it. */
 export function RuleEditPage() {
+  useSwissTheme();
   const { ruleId } = useParams();
   const creating = !ruleId;
   const rule = useRule(ruleId);
-  const back = <Link to="/rules">Все правила</Link>;
 
   if (!creating && rule.isPending) return <Loading />;
   if (!creating && rule.isError) {
-    return <><PageHeader title="Правило" back={back} /><ErrorNotice error={rule.error} onRetry={() => void rule.refetch()} /></>;
+    return <><RuleHead title="Правило" /><ErrorNotice error={rule.error} onRetry={() => void rule.refetch()} /></>;
   }
   const current = creating ? null : rule.data ?? null;
   return (
     <>
-      <PageHeader title={current ? current.name : 'Новое правило'} back={back} />
+      <RuleHead title={current ? current.name : 'Новое правило'} kind={current ? ruleKindLabel[current.kind] : undefined} />
       <RuleForm key={current?.id ?? 'new'} rule={current} />
     </>
+  );
+}
+
+function RuleHead({ title, kind }: { title: string; kind?: string }) {
+  return (
+    <header className="rule-head">
+      <Link className="rule-head__back" to="/rules">Все правила</Link>
+      <h1>{title}</h1>
+      {kind && <p className="rule-head__kind">{kind}</p>}
+    </header>
   );
 }
 
@@ -72,8 +82,8 @@ function RuleForm({ rule }: { rule: Rule | null }) {
   const backtestInput = Object.keys(errors).length === 0 ? inputFromDraft(draft) : null;
   return (
     <div className={editable ? 'rule-edit' : 'rule-edit rule-edit--single'}>
-    <form className="rule-form panel" onSubmit={submit} noValidate>
-      <fieldset className="panel__body rule-form__body" disabled={!editable || save.isPending}>
+    <form className="rule-form" onSubmit={submit} noValidate>
+      <fieldset className="rule-form__body" disabled={!editable || save.isPending}>
         {!editable && <p className="rules__readonly">Менять правила может администратор.</p>}
 
         <Field label="Название" error={errorFor('name')}>

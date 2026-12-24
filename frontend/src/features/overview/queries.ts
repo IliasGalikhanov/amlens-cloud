@@ -5,7 +5,7 @@ import { windowFor, type Range } from './stats.ts';
 import type { Evaluation, Transaction } from '../../shared/api/types.ts';
 
 /** Runs `work` over the items with at most `limit` requests in flight. */
-async function inBatches<T, R>(items: T[], limit: number, work: (item: T) => Promise<R>): Promise<R[]> {
+export async function inBatches<T, R>(items: T[], limit: number, work: (item: T) => Promise<R>): Promise<R[]> {
   const results: R[] = [];
   let next = 0;
   async function worker() {

@@ -1,45 +1,72 @@
-.rules__policy { max-width: 80ch; margin-bottom: var(--space-4); color: var(--ink-2); font-size: var(--text-sm); }
-.rules__policy strong { color: var(--ink); }
+/* The gates stand like the network of the overview, a little lower, so the list below shows up. */
+.gates { height: clamp(700px, 88vh, 900px); }
+.gates .network__main { font-size: clamp(40px, 4.4vw, 60px); }
+.gates .network__foot { padding-right: 290px; }
+.gates::before { display: none; }
+.gates__new { margin-top: var(--space-4); }
+.gates__label { display: grid; justify-items: center; line-height: 1.25; }
+.gates__score { font-size: 11px; opacity: 0.75; }
+.gates__outcome { padding: 0 6px; color: var(--ink-2); font: 500 13px / 1.2 var(--font-ui); white-space: nowrap; text-shadow: 0 0 3px #FFFFFF, 0 0 5px #FFFFFF; }
+.gates__outcome--review, .gates__outcome--decline { color: var(--decline); }
+.gates__count { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
+.gates__route .pick__who { white-space: normal; }
+.gates__route .pick__sum { font-weight: 600; }
+.gates__caption { font-weight: 600; }
+
+/* The list of rules */
+.rules { display: grid; gap: var(--space-4); }
+.rules > h2 { font-size: 20px; font-weight: 550; }
 .rules__kind { font-size: var(--text-xs); color: var(--ink-3); margin-top: 2px; }
-.rules__off td { color: var(--ink-3); }
-.rules__off a { color: var(--ink-3); }
+.rules__declined { color: var(--decline); font-weight: 600; }
+.rules__off :is(td, a) { color: var(--ink-3); }
+.rules__readonly { padding: var(--space-2) var(--space-3); background: var(--fill); font-size: var(--text-sm); color: var(--ink-2); }
 
-.switch { position: relative; display: inline-flex; align-items: center; gap: var(--space-2); cursor: pointer; }
-.switch input { position: absolute; opacity: 0; width: 36px; height: 20px; margin: 0; cursor: pointer; }
-.switch__track {
-  width: 36px; height: 20px; border-radius: 999px; background: var(--line-strong);
-  position: relative; transition: background var(--motion);
-}
-.switch__track::after {
-  content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
-  background: #fff; box-shadow: 0 1px 2px rgb(16 24 40 / 0.2); transition: transform var(--motion);
-}
-.switch input:checked + .switch__track { background: var(--accent); }
-.switch input:checked + .switch__track::after { transform: translateX(16px); }
-.switch input:focus-visible + .switch__track { outline: 2px solid var(--focus); outline-offset: 2px; }
-.switch input:disabled + .switch__track { opacity: 0.5; }
+.toggle { position: relative; display: inline-flex; align-items: center; gap: var(--space-2); cursor: pointer; }
+.toggle input { position: absolute; opacity: 0; width: 36px; height: 20px; margin: 0; cursor: pointer; }
+.toggle__track { position: relative; width: 36px; height: 20px; border: 1px solid var(--ink); background: #FFFFFF; transition: background var(--motion); }
+.toggle__track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; background: var(--ink); transition: transform var(--motion), background var(--motion); }
+.toggle input:checked + .toggle__track { background: var(--ink); }
+.toggle input:checked + .toggle__track::after { background: #FFFFFF; transform: translateX(16px); }
+.toggle input:focus-visible + .toggle__track { box-shadow: var(--focus-ring); }
+.toggle input:disabled + .toggle__track { opacity: 0.5; }
 
-.rule-edit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: var(--gap); align-items: start; }
-.rule-edit--single { grid-template-columns: minmax(0, 760px); }
-@media (max-width: 1100px) { .rule-edit { grid-template-columns: 1fr; } }
-.rule-form__body { display: grid; gap: var(--space-4); margin: 0; border: 0; min-width: 0; }
-.rule-form__params {
-  display: grid; align-items: start; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--space-4);
-  padding: var(--space-4); background: var(--surface-sunk); border-radius: var(--radius);
+.hits { display: inline-flex; align-items: center; gap: var(--space-3); }
+.hits__value { min-width: 3ch; font-weight: 600; text-align: right; }
+.hits__bar { width: 96px; height: 6px; background: var(--fill); }
+.hits__bar span { display: block; height: 100%; background: var(--ink); }
+.rules__off .hits__bar span { background: var(--line-strong); }
+
+/* The gates are close to each other here: only the names fit, the points are in the panel and in the list */
+@media (max-width: 1100px) { .gates__score { display: none; } }
+@media (max-width: 960px) {
+  .gates { height: auto; }
+  .gates .network__foot { padding-right: 0; }
 }
+@media (max-width: 600px) {
+  .gates .network__label { padding: 2px; font-size: 10px; }
+  .gates__outcome { font-size: 0; }
+  .gates__count { font-size: 13px; }
+}
+
+/* One rule: what it is on top, the form on the left, the check on past operations on the right */
+.rule-head { display: grid; gap: var(--space-2); padding-bottom: var(--space-4); margin-bottom: var(--space-5); border-bottom: 2px solid var(--ink); }
+.rule-head__back { font-size: var(--text-sm); }
+.rule-head h1 { font-size: clamp(30px, 3.4vw, 44px); font-weight: 600; letter-spacing: -0.035em; line-height: 1.1; overflow-wrap: anywhere; }
+.rule-head__kind { color: var(--ink-3); font-size: var(--text-sm); }
+.rule-edit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: clamp(28px, 4vw, 56px); align-items: start; }
+.rule-edit--single { grid-template-columns: minmax(0, 640px); }
+@media (max-width: 1100px) { .rule-edit { grid-template-columns: minmax(0, 1fr); } }
+.rule-form__body { display: grid; gap: var(--space-4); margin: 0; padding: 0; border: 0; min-width: 0; }
+.rule-form :is(.input, .select) { border: 1px solid var(--ink); background: #FFFFFF; }
+.rule-form :is(.input, .select):disabled { border-color: var(--line); background: var(--surface-sunk); }
+.rule-form .select { appearance: auto; }
+.rule-form__params { display: grid; align-items: start; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--space-4); padding: var(--space-4) 0; border-block: 1px solid var(--line); }
 .field--wide { grid-column: 1 / -1; }
-.rule-form__preview { font-size: var(--text-sm); color: var(--ink-2); }
+.rule-form__preview { font-weight: 500; }
 .rule-form__row { display: flex; align-items: flex-start; gap: var(--space-5); flex-wrap: wrap; }
+.rule-form__row .field { max-width: 220px; }
 .rule-form__score { width: 120px; }
 .checkbox { display: inline-flex; align-items: center; gap: var(--space-2); margin-top: 26px; cursor: pointer; }
 .checkbox input { width: 16px; height: 16px; accent-color: var(--accent); }
-.rule-form__saved { color: var(--approve); font-size: var(--text-sm); }
+.rule-form__saved { font-size: var(--text-sm); font-weight: 600; }
 .rule-form__meta { font-size: var(--text-xs); }
-.rules__readonly { padding: var(--space-2) var(--space-3); background: var(--neutral-wash); border-radius: var(--radius); font-size: var(--text-sm); color: var(--ink-2); }
-.select { appearance: auto; }
-
-.hits { display: inline-flex; align-items: center; gap: var(--space-2); }
-.hits__bar { width: 72px; height: 6px; border-radius: 3px; background: var(--fill); overflow: hidden; }
-.hits__bar span { display: block; height: 100%; border-radius: 3px; background: var(--chart-accent); transition: width 600ms cubic-bezier(0.25, 0.1, 0.25, 1); }
-.hits__value { min-width: 2ch; font-size: var(--text-sm); font-weight: 600; }
-.rules__off .hits__bar span { background: var(--line-strong); }

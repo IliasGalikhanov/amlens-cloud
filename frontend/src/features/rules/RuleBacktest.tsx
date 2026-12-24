@@ -13,6 +13,9 @@ import { changeFor, compareReplays, dailyFlagged, decisionWord, outcomeRows, ver
 import '../../shared/ui/charts/charts.css';
 import './backtest.css';
 
+/** Bars of the rules as they are now, beside the black ones with the change. */
+const before = '#B5B5B5';
+
 const periods = [7, 14, 30] as const;
 const dayLabel = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
@@ -43,12 +46,12 @@ export default function RuleBacktest({ rule, input }: Props) {
   });
 
   return (
-    <section className="panel backtest" aria-labelledby="backtest-title">
-      <div className="panel__body backtest__body">
+    <section className="backtest" aria-labelledby="backtest-title">
+      <div className="backtest__body">
         <div className="backtest__head">
           <div>
-            <h2 id="backtest-title" className="panel__title">Проверить на истории</h2>
-            <p className="panel__subtitle">Прогоним прошлые операции через правило как в форме, ничего не сохраняя.</p>
+            <h2 id="backtest-title" className="backtest__title">Проверить на истории</h2>
+            <p className="muted backtest__meta">Прогоним прошлые операции через правило как в форме, ничего не сохраняя.</p>
           </div>
           <div className="backtest__controls">
             <div className="segmented" role="group" aria-label="Период">
@@ -118,7 +121,7 @@ function Result({ sim, days }: { sim: Simulation & { drift: number }; days: numb
         <div className="backtest__chart">
           <div className="chart-card__head">
             <p className="backtest__chart-title">На проверку или в отказ, по дням</p>
-            <ChartLegend items={[{ color: '#B8BDC7', label: 'Сейчас' }, { color: c.accent, label: 'С изменением' }]} />
+            <ChartLegend items={[{ color: before, label: 'Сейчас' }, { color: c.accent, label: 'С изменением' }]} />
           </div>
           <div style={{ height: 200 }}>
             <ResponsiveContainer width="100%" height="100%">
@@ -126,13 +129,13 @@ function Result({ sim, days }: { sim: Simulation & { drift: number }; days: numb
                 <CartesianGrid vertical={false} stroke={c.grid} />
                 <XAxis dataKey="label" tick={axisTick} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={16} />
                 <YAxis tick={axisTick} axisLine={false} tickLine={false} allowDecimals={false} width={40} />
-                <Tooltip cursor={{ fill: 'rgb(0 0 0 / 0.04)', stroke: 'none', radius: 6 }} content={({ active, payload, label }) => {
+                <Tooltip cursor={{ fill: 'rgb(0 0 0 / 0.04)', stroke: 'none' }} content={({ active, payload, label }) => {
                   if (!active || !payload?.length) return null;
                   const d = payload[0].payload as { before: number; after: number };
-                  return <ChartTooltipCard title={label} rows={[{ color: '#B8BDC7', label: 'Сейчас', value: d.before }, { color: c.accent, label: 'С изменением', value: d.after }]} />;
+                  return <ChartTooltipCard title={label} rows={[{ color: before, label: 'Сейчас', value: d.before }, { color: c.accent, label: 'С изменением', value: d.after }]} />;
                 }} />
-                <Bar dataKey="before" fill="#B8BDC7" radius={[4, 4, 0, 0]} maxBarSize={14} />
-                <Bar dataKey="after" fill={c.accent} radius={[4, 4, 0, 0]} maxBarSize={14} />
+                <Bar dataKey="before" fill={before} maxBarSize={14} />
+                <Bar dataKey="after" fill={c.accent} maxBarSize={14} />
               </BarChart>
             </ResponsiveContainer>
           </div>
