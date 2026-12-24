@@ -24,7 +24,7 @@ export function ActivityHeatmap({ cells, days }: { cells: HeatCell[]; days: numb
     const value = valueOf(cell);
     if (value === 0) return 'var(--neutral-wash)';
     const strength = Math.round(14 + 86 * Math.sqrt(value / max));
-    return `color-mix(in oklab, var(--accent) ${strength}%, #EEF2FA)`;
+    return `color-mix(in oklab, var(--accent) ${strength}%, var(--ramp-low))`;
   };
   const shareText = (cell: HeatCell) => (cell.count ? `${Math.round((cell.risky / cell.count) * 100)} %` : '—');
   const maxText = measure === 'count' ? `${max}` : `${Math.round(max * 100)} %`;

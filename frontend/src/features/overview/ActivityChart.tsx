@@ -4,15 +4,18 @@ import { ChartTooltipCard } from '../../shared/ui/charts/ChartTooltip.tsx';
 import type { ComparePoint, Metric, Range } from './stats.ts';
 
 const titles: Record<Metric, string> = { total: 'Операции', review: 'Ушли на проверку', declined: 'Отклонено' };
+const tabs: { value: Metric; label: string }[] = [
+  { value: 'total', label: 'Все' }, { value: 'review', label: 'На проверку' }, { value: 'declined', label: 'Отклонено' },
+];
 const per: Record<Range, string> = { day: 'по часам', week: 'по дням', month: 'по дням' };
 const previousLabel: Record<Range, string> = { day: 'прошлые сутки', week: 'прошлая неделя', month: 'прошлые 30 дней' };
 
 /**
- * The measure picked on the tiles, over the period, with the same stretch just
+ * One measure at a time, over the period, with the same stretch just
  * before drawn as a dashed line underneath.
  */
-export function ActivityChart({ data, metric, range, showPrevious, onShowPrevious }: {
-  data: ComparePoint[]; metric: Metric; range: Range; showPrevious: boolean; onShowPrevious: (show: boolean) => void;
+export function ActivityChart({ data, metric, onMetric, range, showPrevious, onShowPrevious }: {
+  data: ComparePoint[]; metric: Metric; onMetric: (metric: Metric) => void; range: Range; showPrevious: boolean; onShowPrevious: (show: boolean) => void;
 }) {
   const c = chartColors();
   const color = metric === 'total' ? c.accent : metric === 'review' ? c.review : c.declined;
@@ -23,8 +26,14 @@ export function ActivityChart({ data, metric, range, showPrevious, onShowPreviou
       <div className="chart-card__head">
         <div>
           <h2 id="activity-title" className="panel__title">{titles[metric]} {per[range]}</h2>
-          <p className="panel__subtitle">по времени банка, Алматы · выберите показатель на плитках выше</p>
+          <p className="panel__subtitle">по времени банка, Алматы</p>
         </div>
+        <div className="trend__tools">
+          <div className="segmented" role="group" aria-label="Показатель">
+            {tabs.map((tab) => (
+              <button key={tab.value} type="button" className="segmented__item" aria-pressed={metric === tab.value} onClick={() => onMetric(tab.value)}>{tab.label}</button>
+            ))}
+          </div>
         {hasPrevious && (
           <label className="switch">
             <input type="checkbox" checked={showPrevious} onChange={(event) => onShowPrevious(event.target.checked)} />
@@ -32,10 +41,11 @@ export function ActivityChart({ data, metric, range, showPrevious, onShowPreviou
             <span>Прошлый период</span>
           </label>
         )}
+        </div>
       </div>
       <div className="chart-card__plot" style={{ minHeight: 260 }}>
         <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -12 }}>
+          <AreaChart data={data} margin={{ top: 8, right: 24, bottom: 0, left: -12 }}>
             <defs>
               <linearGradient id="trend-fill" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor={color} stopOpacity={0.18} />

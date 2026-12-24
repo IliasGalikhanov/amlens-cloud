@@ -22,7 +22,7 @@ export function chartColors() {
   };
 }
 
-export const axisTick = { fill: '#6E6E73', fontSize: 12 };
+export const axisTick = { fill: 'var(--ink-3)', fontSize: 12 };
 
 /** Clean axis numbers: 950, 1,2 тыс., 3,4 млн. */
 export function compactNumber(value: number) {

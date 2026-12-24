@@ -1,0 +1,73 @@
+/*
+ * The overview is a dark room around the 3D network: neutral black, bone-white
+ * for ordinary things, and amber and red only for what needs attention.
+ * It is on while <html data-theme="night">, see useNightTheme.ts.
+ */
+:root[data-theme="night"] {
+  color-scheme: dark;
+  --ink: #F1EFEA;
+  --ink-2: #C9C5BC;
+  --ink-3: #9F9B93;
+  --canvas: #0C0C0D;
+  --surface: #161617;
+  --surface-sunk: #1C1C1E;
+  --fill: #222224;
+  --fill-strong: #303033;
+  --line: #2A2A2D;
+  --line-strong: #48484C;
+
+  --accent: #EDE7DA;
+  --accent-strong: #FFFFFF;
+  --accent-wash: #29282A;
+  --focus: #EDE7DA;
+  --focus-ring: 0 0 0 2px #0C0C0D, 0 0 0 4px #EDE7DA;
+
+  --approve: #9CCBA6;
+  --approve-wash: #1C2A20;
+  --review: #F3B950;
+  --review-ink: #F3B950;
+  --review-wash: #33270F;
+  --decline: #FF7A69;
+  --decline-wash: #3A1A16;
+  --neutral-wash: #1E1E20;
+
+  --chart-approve: #8F8A7E;
+  --chart-review: #F3B950;
+  --chart-decline: #FF5A47;
+  --chart-accent: #EDE7DA;
+  --chart-grid: #242427;
+  --chart-hover: rgb(255 255 255 / 0.05);
+  --ramp-low: #1E1E20;
+  --net-calm: #D9D5CB;
+
+  --shadow-card: none;
+  --shadow-raised: 0 0 0 1px #35353A, 0 16px 40px rgb(0 0 0 / 0.55);
+}
+
+[data-theme="night"] body::before { display: none; }
+
+[data-theme="night"] .topbar { background: linear-gradient(to bottom, rgb(12 12 13 / 0.85) 20%, rgb(12 12 13 / 0)); }
+[data-theme="night"] .glass-pill {
+  background: rgb(30 30 32 / 0.6); border-color: rgb(255 255 255 / 0.1);
+  box-shadow: 0 10px 30px -14px rgb(0 0 0 / 0.7);
+}
+[data-theme="night"] .topbar__link:hover { background: rgb(255 255 255 / 0.07); }
+[data-theme="night"] .topbar__link.active { background: var(--ink); color: #0C0C0D; box-shadow: none; }
+[data-theme="night"] .topbar__count { color: #1F1603; }
+[data-theme="night"] .user-menu__button:hover { background: rgb(255 255 255 / 0.07); }
+[data-theme="night"] .user-menu__avatar { color: #0C0C0D; }
+[data-theme="night"] .brand-mark { background-image: linear-gradient(#0C0C0D, #0C0C0D), linear-gradient(var(--ink), var(--ink)); }
+[data-theme="night"] .button--primary, [data-theme="night"] .button--primary:hover:not(:disabled) { color: #0C0C0D; }
+[data-theme="night"] .segmented__item[aria-pressed="true"] { background: var(--ink); color: #0C0C0D; box-shadow: none; }
+[data-theme="night"] .chart-tooltip { background: rgb(28 28 30 / 0.94); }
+[data-theme="night"] .switch__track::after { background: #0C0C0D; }
+
+/* Below the network there are no cards: sections stand on the page, parted by a line. */
+[data-theme="night"] .overview__grid { column-gap: 56px; row-gap: 48px; }
+[data-theme="night"] .overview__grid > .panel {
+  padding: 24px 0 0; background: none; border-radius: 0; border-top: 1px solid var(--line-strong);
+}
+[data-theme="night"] .overview__grid > .panel:hover { transform: none; box-shadow: none; }
+[data-theme="night"] .overview__grid > .panel::before, [data-theme="night"] .overview__grid > .panel::after { display: none; }
+[data-theme="night"] .overview__grid .panel__title { font-size: 20px; font-weight: 550; }
+[data-theme="night"] .heat-totals > div { padding: 0; border: 0; background: none; }

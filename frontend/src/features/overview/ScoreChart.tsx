@@ -31,7 +31,7 @@ export function ScoreChart({ bins, policy }: { bins: ScoreBin[]; policy: Policy 
             <XAxis dataKey="label" tick={axisTick} axisLine={false} tickLine={false} />
             <YAxis tick={axisTick} axisLine={false} tickLine={false} allowDecimals={false} width={44} scale="sqrt" />
             <Tooltip
-              cursor={{ fill: 'rgb(0 0 0 / 0.04)', stroke: 'none', radius: 6 }}
+              cursor={{ fill: 'var(--chart-hover)', stroke: 'none', radius: 6 }}
               content={({ active, payload }) => {
                 if (!active || !payload?.length) return null;
                 const bin = payload[0].payload as ScoreBin;

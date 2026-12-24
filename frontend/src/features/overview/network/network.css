@@ -1,0 +1,109 @@
+/* The network takes the whole width of the window and starts under the top bar. */
+[data-theme="night"] .shell { overflow-x: clip; }
+.network {
+  position: relative; width: 100vw; margin: calc(-72px - var(--space-5)) 0 var(--space-7) calc(50% - 50vw);
+  height: clamp(640px, 94vh, 980px); overflow: hidden; background: var(--canvas);
+}
+.network__stage { position: absolute; inset: 0; isolation: isolate; }
+.network__stage canvas { display: block; cursor: grab; }
+.network__stage canvas:active { cursor: grabbing; }
+.network__labels { position: absolute !important; inset: 0; pointer-events: none; }
+.network::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 90px; pointer-events: none;
+  background: linear-gradient(to top, var(--canvas), rgb(12 12 13 / 0));
+}
+.network__label {
+  pointer-events: auto; margin: 0; padding: 2px 7px; border: 0; border-radius: 6px; background: rgb(12 12 13 / 0.66);
+  color: var(--ink-2); font: 500 12px / 1.3 var(--font-ui); white-space: nowrap; cursor: pointer; transition: opacity var(--motion);
+}
+.network__label:hover, .network__label[aria-pressed="true"] { background: var(--ink); color: #0C0C0D; }
+.network__label--dim { opacity: 0.25; }
+.network__loading, .network__failed, .network__empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: var(--space-4); padding: 0 var(--space-6); text-align: center; color: var(--ink-2); }
+.network__failed p, .network__empty p { max-width: 44ch; }
+
+.network__tip {
+  position: absolute; z-index: 3; display: grid; padding: 7px 11px; transform: translate(14px, 14px); pointer-events: none;
+  border-radius: 8px; background: var(--ink); color: #0C0C0D; font-size: var(--text-sm); white-space: nowrap;
+}
+
+/* Text over the picture: only its buttons and links take the pointer. */
+.network__over {
+  position: absolute; inset: 96px 0 24px; z-index: 2; pointer-events: none;
+  width: 100%; max-width: var(--content-width); margin: 0 auto; padding: 0 var(--space-6);
+  display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: 1fr auto; gap: var(--space-4) var(--space-5);
+}
+.network__over :is(a, button) { pointer-events: auto; }
+.network__figures { align-self: start; justify-self: start; }
+.network__caption { color: var(--ink-2); font-size: var(--text-base); font-weight: 450; }
+.network__main { margin-top: 2px; font-size: clamp(44px, 5.4vw, 76px); font-weight: 600; letter-spacing: -0.045em; line-height: 1.02; }
+.network__main .amount-short__unit { font-size: 0.36em; letter-spacing: -0.01em; }
+.network__numbers { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); margin: var(--space-4) 0 0; }
+.network__numbers dt { font-size: var(--text-sm); color: var(--ink-3); }
+.network__numbers dd { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.025em; }
+.network__numbers dd small { font-size: var(--text-sm); font-weight: 450; letter-spacing: 0; color: var(--ink-3); }
+.network__numbers .is-review dd, .network__numbers .is-review a { color: var(--review); }
+.network__numbers .is-declined dd { color: var(--decline); }
+
+.network__foot { grid-column: 1 / -1; display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
+.network__groups { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.network__groups button, .network__camera button {
+  height: 36px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 8px; background: rgb(22 22 23 / 0.86);
+  color: var(--ink); font: 500 var(--text-sm) / 1 var(--font-ui); cursor: pointer; transition: background var(--motion), border-color var(--motion);
+}
+.network__groups button:hover, .network__camera button:hover { background: var(--fill-strong); }
+.network__groups button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #0C0C0D; }
+.network__groups i { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--net-calm); }
+.network__groups i.is-declined { background: var(--chart-decline); }
+.network__groups i.is-review { background: var(--chart-review); }
+.network__legend { width: 100%; display: flex; flex-wrap: wrap; gap: 4px var(--space-5); font-size: var(--text-xs); color: var(--ink-3); }
+.network__camera {
+  position: absolute; z-index: 3; bottom: 58px; right: max(var(--space-6), calc(50vw - var(--content-width) / 2 + var(--space-6)));
+  display: flex; gap: 6px;
+}
+.network__camera button { padding: 0 12px; }
+
+/* The panel beside the network */
+.pick { align-self: start; padding: var(--space-4); border: 1px solid var(--line); border-radius: 12px; background: rgb(18 18 19 / 0.88); font-size: var(--text-sm); pointer-events: auto; }
+.pick__title { display: flex; align-items: center; gap: 9px; font-size: var(--text-md); font-weight: 600; }
+.pick__title--sum { font-size: 24px; }
+.pick__close { float: right; padding: 0; border: 0; background: none; color: var(--ink-2); font: 500 var(--text-sm) / 1.6 var(--font-ui); cursor: pointer; }
+.pick__close:hover, .pick__link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.pick__list { list-style: none; margin: var(--space-2) 0 0; padding: 0; }
+.pick__row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--space-3); width: 100%; padding: 8px 0;
+  border: 0; border-top: 1px solid var(--line); background: none; color: var(--ink); font: 400 var(--text-sm) / 1.45 var(--font-ui); text-align: left; cursor: pointer;
+}
+.pick__list li:first-child .pick__row { border-top: 0; }
+.pick__row:hover { text-decoration: none; }
+.pick__row:hover .pick__who { text-decoration: underline; text-underline-offset: 3px; }
+.pick__who { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick__sum { text-align: right; }
+.pick__what, .pick__when { font-size: var(--text-xs); color: var(--ink-3); }
+.pick__when { text-align: right; }
+.pick__what--review, .pick__status--review { color: var(--review); }
+.pick__what--decline, .pick__status--declined { color: var(--decline); }
+.pick__note { margin-top: var(--space-2); color: var(--ink-3); }
+.pick__facts { margin: var(--space-3) 0; }
+.pick__facts > div { display: flex; justify-content: space-between; gap: var(--space-4); padding: 6px 0; border-top: 1px solid var(--line); }
+.pick__facts dt { color: var(--ink-3); }
+.pick__facts dd { margin: 0; text-align: right; font-weight: 500; overflow-wrap: anywhere; }
+.pick__link { padding: 0; border: 0; background: none; color: var(--ink); font: 500 var(--text-sm) / 1.6 var(--font-ui); text-align: left; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; cursor: pointer; }
+.pick__members { display: flex; flex-wrap: wrap; gap: 2px var(--space-3); margin-top: var(--space-1); }
+.pick__open { width: 100%; margin-top: var(--space-4); font-size: var(--text-sm); }
+
+@media (max-width: 960px) {
+  .network { height: auto; margin-top: calc(-1 * var(--space-4)); overflow: visible; }
+  .network__stage, .network__loading, .network__failed, .network__empty { position: relative; inset: auto; height: 460px; }
+  .network__stage { position: relative; }
+  .network::after { display: none; }
+  .network__over { position: static; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; padding: var(--space-4); }
+  .network__camera { bottom: auto; top: 412px; right: var(--space-4); }
+}
+
+/* Keeps the figures readable when something bright turns up behind them. */
+@media (min-width: 961px) {
+  .network::before {
+    content: ""; position: absolute; z-index: 1; left: 0; top: 0; width: 46%; height: 48%; pointer-events: none;
+    background: radial-gradient(ellipse at 28% 30%, rgb(12 12 13 / 0.86) 25%, rgb(12 12 13 / 0) 70%);
+  }
+}
