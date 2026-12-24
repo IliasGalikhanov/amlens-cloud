@@ -44,6 +44,15 @@ export function Button({ title, onPress, outline, busy, disabled }: { title: str
   );
 }
 
+/** A quiet action under the main ones. */
+export function Link({ title, onPress, disabled }: { title: string; onPress: () => void; disabled?: boolean }) {
+  return (
+    <Pressable accessibilityRole="button" hitSlop={8} disabled={disabled} onPress={onPress} style={s.link}>
+      <Text style={[text.body, { color: color.violetInk }]}>{title}</Text>
+    </Pressable>
+  );
+}
+
 export function Field({ label, prefix, icon, ...input }: TextInputProps & { label?: string; prefix?: string; icon?: IconName }) {
   const [focused, setFocused] = useState(false);
   return (
@@ -200,6 +209,8 @@ const s = StyleSheet.create({
   button: { minHeight: 58, borderRadius: radius.pill, paddingHorizontal: space.x5, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.x3, backgroundColor: '#fff' },
   outline: { backgroundColor: 'transparent', borderWidth: 1, borderColor: color.lineStrong },
   buttonText: { fontFamily: font.medium, fontSize: 16 },
+
+  link: { alignSelf: 'center', minHeight: 44, justifyContent: 'center' },
 
   field: { gap: space.x2 },
   label: { fontFamily: font.medium, fontSize: 13, color: color.ink2, marginLeft: space.x4 },

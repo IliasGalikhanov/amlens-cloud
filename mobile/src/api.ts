@@ -14,17 +14,20 @@ export interface Payment {
 export interface Session { access_token: string; customer: Customer }
 
 /**
- * The bank runs on the same laptop as Expo, so its address is the one the
- * phone already loaded the app from. EXPO_PUBLIC_BANK_URL overrides it.
+ * In Expo Go the bank runs on the laptop the app was loaded from. An installed
+ * app gets the address from scripts/apk.mjs through EXPO_PUBLIC_BANK_URL. The
+ * address typed on AddressScreen replaces both.
  */
-function bankUrl(): string {
+function defaultAddress(): string {
   const configured = process.env.EXPO_PUBLIC_BANK_URL;
   if (configured) return configured.replace(/\/+$/, '');
   if (Platform.OS === 'web') return ''; // same origin, used only to check the screens
   const host = Constants.expoConfig?.hostUri?.split(':')[0];
   return `http://${host ?? 'localhost'}:8090`;
 }
-export const BANK_URL = bankUrl();
+let address = defaultAddress();
+export const bankAddress = () => address;
+export const setBankAddress = (next: string) => { address = next; };
 
 export class ApiError extends Error {
   constructor(readonly status: number, readonly code: string, readonly field?: string) { super(code); }
@@ -37,7 +40,7 @@ async function request<T>(method: 'GET' | 'POST', path: string, options: { token
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const response = await fetch(`${BANK_URL}/api/v1${path}`, {
+    const response = await fetch(`${address}/api/v1${path}`, {
       method,
       signal: controller.signal,
       headers: {
@@ -59,7 +62,21 @@ async function request<T>(method: 'GET' | 'POST', path: string, options: { token
   }
 }
 
+/** Whether a bank is running there. */
+async function answers(at: string): Promise<boolean> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6000);
+  try {
+    return (await fetch(`${at}/readyz`, { signal: controller.signal })).ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export const api = {
+  answers,
   register: (phone: string, full_name: string, pin: string) => request<Session>('POST', '/register', { body: { phone, full_name, pin } }),
   login: (phone: string, pin: string) => request<Session>('POST', '/login', { body: { phone, pin } }),
   me: (token: string) => request<Customer>('GET', '/me', { token }),

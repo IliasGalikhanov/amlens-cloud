@@ -5,9 +5,10 @@ import { useBank } from '../bank';
 import { errorMessage } from '../labels';
 import { groupPhone, phoneDigits, toPhone } from '../lib/phone';
 import { color, font, space, text } from '../theme';
-import { Button, Field, Mark, Notice, Tabs } from '../ui';
+import { Button, Field, Link, Mark, Notice, Tabs } from '../ui';
 import { Screen } from '../ui/Screen';
 import { Text } from '../ui/Text';
+import { AddressScreen } from './AddressScreen';
 
 type Mode = 'login' | 'register';
 
@@ -20,6 +21,7 @@ export function LoginScreen() {
   const [pin, setPin] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [addressing, setAddressing] = useState(false);
 
   const registering = mode === 'register';
   const complete = phone.length === 10 && pin.length >= 4 && (!registering || name.trim().length > 1);
@@ -38,6 +40,7 @@ export function LoginScreen() {
     }
   }
 
+  if (addressing) return <AddressScreen onClose={() => { setAddressing(false); setError(null); }} />;
   return (
     <Screen>
       <View style={s.heading}>
@@ -60,6 +63,7 @@ export function LoginScreen() {
       {error !== null && <Notice tone="decline">{errorMessage(error)}</Notice>}
       <Button title={busy ? 'Подождите…' : registering ? 'Открыть счёт' : 'Войти'} busy={busy} disabled={!complete} onPress={submit} />
       <Text style={[text.caption, s.foot]}>Каждая операция проходит проверку антифрод-системы AERO</Text>
+      <Link title="Адрес банка" disabled={busy} onPress={() => setAddressing(true)} />
     </Screen>
   );
 }

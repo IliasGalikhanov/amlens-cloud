@@ -9,12 +9,12 @@
 
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { createSocket } from 'node:dgram';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseEnv } from 'node:util';
+import { lanAddress } from './lan.mjs';
 
 const backendDir = resolve(dirname(fileURLToPath(import.meta.url)), '../backend');
 const envFile = join(backendDir, 'services/bank/.env');
@@ -30,17 +30,6 @@ function fail(message) {
 function run(command, args, options = {}) {
   const r = spawnSync(command, args, { encoding: 'utf8', ...options });
   return { ok: r.status === 0, out: (r.stdout ?? '').trim(), err: (r.stderr ?? r.error?.message ?? '').trim() };
-}
-
-// The address of the network card that leads outside, not of a Docker or
-// VirtualBox one. Connecting a UDP socket only picks a route, it sends nothing.
-function lanAddress() {
-  return new Promise((done) => {
-    const socket = createSocket('udp4');
-    const finish = (address) => { socket.close(); done(address); };
-    socket.once('error', () => finish(null));
-    socket.connect(53, '192.0.2.1', () => finish(socket.address().address));
-  });
 }
 
 // Real environment variables win over the file.

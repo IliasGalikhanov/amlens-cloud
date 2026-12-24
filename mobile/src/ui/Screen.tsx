@@ -1,3 +1,4 @@
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Keyboard, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -6,6 +7,11 @@ import { color, font, gradient, radius, space } from '../theme';
 import { RoundButton } from '.';
 import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
+
+// Expo Go on Android shrinks the window for the keyboard by itself, without
+// telling the page its new height: space added there would count twice. The
+// installed app and iOS leave the space to the page.
+const avoidsKeyboard = Platform.OS === 'ios' || Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
 
 function useKeyboardOpen() {
   const [open, setOpen] = useState(() => Keyboard.isVisible());
@@ -23,10 +29,8 @@ export function Screen({ title, onBack, onRefresh, footer, bar, children }: {
 }) {
   const insets = useSafeAreaInsets();
   const typing = useKeyboardOpen();
-  // Only for iOS: Android shrinks the window for the keyboard by itself, without
-  // telling the page its new height, so any space added here would count twice.
   return (
-    <KeyboardAvoidingView enabled={Platform.OS === 'ios'} behavior="padding" style={[s.fill, { paddingTop: insets.top }]}>
+    <KeyboardAvoidingView enabled={avoidsKeyboard} behavior="padding" style={[s.fill, { paddingTop: insets.top }]}>
       <ScrollView
         style={s.fill} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
         contentContainerStyle={[s.content, !!bar && { paddingBottom: insets.bottom + 112 }]}
@@ -40,7 +44,7 @@ export function Screen({ title, onBack, onRefresh, footer, bar, children }: {
         )}
         {children}
       </ScrollView>
-      {footer && <View style={[s.footer, { paddingBottom: insets.bottom + space.x4 }]}>{footer}</View>}
+      {footer && <View style={[s.footer, { paddingBottom: avoidsKeyboard && typing ? space.x4 : insets.bottom + space.x4 }]}>{footer}</View>}
       {bar && !typing && (
         <LinearGradient colors={['rgba(6,5,11,0)', color.bg]} locations={[0, 0.45]} style={[s.bar, { paddingBottom: insets.bottom + space.x4 }]}>{bar}</LinearGradient>
       )}

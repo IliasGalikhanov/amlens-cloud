@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { parseAddress } from './address.ts';
 import { exceeds, formatMoney, groupInput, isZero, parseAmount } from './money.ts';
 import { formatPhone, groupPhone, phoneDigits } from './phone.ts';
 
@@ -32,4 +33,11 @@ test('phones: typed, pasted and half-typed', () => {
   for (const s of ['+7 701 123-45-67', '87011234567', '7011234567']) assert.equal(phoneDigits(s), '7011234567');
   assert.equal(groupPhone('70112'), '701 12');
   assert.equal(formatPhone('+77011234567'), '+7 701 123 45 67');
+});
+
+test("the bank's address is completed", () => {
+  assert.equal(parseAddress(' 192.168.1.70 '), 'http://192.168.1.70:8090');
+  assert.equal(parseAddress('10.0.0.5:9000/'), 'http://10.0.0.5:9000');
+  assert.equal(parseAddress('https://Bank.example.kz'), 'https://bank.example.kz');
+  for (const bad of ['', 'http://', '192.168.1.70:99999', 'a b', 'host/path', 'ftp://host']) assert.equal(parseAddress(bad), null);
 });

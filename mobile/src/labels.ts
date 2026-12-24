@@ -1,4 +1,4 @@
-import { ApiError, BANK_URL, type Payment, type PaymentStatus } from './api';
+import { ApiError, bankAddress, type Payment, type PaymentStatus } from './api';
 import type { Tone } from './theme';
 
 /** The same words and colours as the console's status badges. */
@@ -28,7 +28,6 @@ export function statusText(p: Payment): string {
 }
 
 const messages: Record<string, string> = {
-  network_error: `Нет связи с банком (${BANK_URL}). Проверьте, что телефон и ноутбук в одной сети Wi-Fi.`,
   invalid_credentials: 'Неверный номер или PIN.',
   login_locked: 'Слишком много неверных PIN. Попробуйте через 15 минут.',
   phone_taken: 'Этот номер уже зарегистрирован. Введите его PIN.',
@@ -43,6 +42,7 @@ const fields: Record<string, string> = {
 
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) {
+    if (error.code === 'network_error') return `Нет связи с банком (${bankAddress()}). Проверьте, что телефон и ноутбук в одной сети Wi-Fi.`;
     return messages[error.code] ?? fields[error.field ?? ''] ?? 'Ошибка банка. Повторите позже.';
   }
   return 'Что-то пошло не так. Повторите ещё раз.';

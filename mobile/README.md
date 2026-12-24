@@ -2,10 +2,11 @@
 
 A mini-bank for the defense demo: sign-in, balance, transfers, purchases and
 history. Every payment is checked by the AMLens anti-fraud system. The app is
-not published anywhere: it runs on a phone through Expo Go.
+not in any app store: it runs through Expo Go while developing, or as an APK
+that can be sent to other people (Android).
 
 ```
-phone (Expo Go) --Wi-Fi--> bank-service on the laptop :8090 --HTTPS--> AMLens in the cloud
+phone --Wi-Fi--> bank-service on the laptop :8090 --HTTPS--> AMLens in the cloud
 ```
 
 ## Run on a phone
@@ -22,6 +23,21 @@ The app finds the bank by itself: it uses the laptop address it was loaded
 from, port 8090. For another address, start with
 `EXPO_PUBLIC_BANK_URL=http://192.168.1.70:8090`. Tunnel mode
 (`expo start --tunnel`) needs this variable.
+
+## Install without Expo Go (Android)
+
+`node scripts/apk.mjs` from the repository root builds
+`mobile/dist/aero-bank.apk` (JDK 17+ and the Android SDK are needed, the first
+build downloads the NDK). Send the file to a phone and open it; Android asks to
+allow installing from this source. iPhones cannot install it.
+
+The laptop's current address is built in. In another network the address is
+different: change it in the app, "Адрес банка" on the sign-in screen, or build
+again. `node scripts/apk.mjs https://bank.example.kz` builds the app for a bank
+on the internet. The phone and the laptop must be in the same Wi-Fi otherwise.
+
+The app and the laptop talk over plain HTTP, so use the demo PINs only in a
+network you trust.
 
 ## If something fails
 

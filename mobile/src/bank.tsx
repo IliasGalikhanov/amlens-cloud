@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
-import { api, ApiError, type Customer, type Payment, type Session } from './api';
-import { store } from './store';
+import { api, ApiError, setBankAddress, type Customer, type Payment, type Session } from './api';
+import { ADDRESS_KEY, store } from './store';
 
 // Often enough that incoming money appears while the person is looking.
 const REFRESH_MS = 4000;
@@ -11,7 +11,7 @@ export interface Profile { phone: string; name: string; pinLength: number }
 const PROFILE_KEY = 'bank_profile';
 
 interface Bank {
-  /** False until the remembered customer has been read. */
+  /** False until the remembered address and customer have been read. */
   ready: boolean;
   profile: Profile | null;
   token: string | null;
@@ -51,8 +51,11 @@ export function BankProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    store.read(PROFILE_KEY)
-      .then((saved) => { if (saved) setProfile(JSON.parse(saved) as Profile); })
+    Promise.all([store.read(ADDRESS_KEY), store.read(PROFILE_KEY)])
+      .then(([address, saved]) => {
+        if (address) setBankAddress(address);
+        if (saved) setProfile(JSON.parse(saved) as Profile);
+      })
       .catch(() => {})
       .finally(() => setReady(true));
   }, []);
