@@ -32,9 +32,14 @@ spec:
         runAsNonRoot: true
         runAsUser: 70
         seccompProfile: { type: RuntimeDefault }
+      volumes:   # CA of Managed PostgreSQL, the connection strings point to it
+        - name: pg-root
+          configMap: { name: pg-root, optional: true }
       containers:
         - name: psql
           image: postgres:17-alpine
+          volumeMounts:
+            - { name: pg-root, mountPath: /etc/ssl/yandex, readOnly: true }
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
