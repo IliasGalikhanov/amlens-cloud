@@ -1,13 +1,13 @@
 // Money stays a decimal string end to end, as in the console: no floats.
 
-const NARROW_NBSP = '\u202F';
+// Not the console's narrow space: Montserrat has no glyph for it.
 const NBSP = '\u00A0';
 
 /** "1250000.5" → "1 250 000,50 ₸"; whole amounts drop ",00". */
 export function formatMoney(amount: string): string {
   const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(amount.trim());
   if (!match) return amount;
-  const grouped = match[1].replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, NARROW_NBSP);
+  const grouped = match[1].replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, NBSP);
   const cents = (match[2] ?? '').padEnd(2, '0');
   return `${grouped}${cents === '00' ? '' : `,${cents}`}${NBSP}₸`;
 }

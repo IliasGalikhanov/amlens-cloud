@@ -1,51 +1,51 @@
 import { Platform, type TextStyle, type ViewStyle } from 'react-native';
 
-/** The console's design tokens (frontend/src/styles/tokens.css). Change them there first. */
+/** Dark violet look of the app. Amber, green and red are kept for payment decisions, as in the console. */
 export const color = {
-  ink: '#1F2328', ink2: '#4B5563', ink3: '#6B7280',
-  canvas: '#F7F8FA', surface: '#FFFFFF', surfaceSunk: '#F9FAFB',
-  fill: '#F1F2F4', fillStrong: '#E5E7EB', line: '#E4E6EB',
-  accent: '#3B82F6', accentStrong: '#2563EB', accentWash: '#EFF6FF',
-  approve: '#00875A', approveWash: '#E3F6EE',
-  review: '#E07B00', reviewInk: '#9A5200', reviewWash: '#FFF1DE',
-  decline: '#D9363E', declineWash: '#FFE9E9',
-  neutralWash: '#EEF0F4',
-  onHero: '#FFFFFF', onHero2: 'rgba(255,255,255,0.76)',
+  bg: '#06050B', glow: '#46309C',
+  ink: '#FFFFFF', ink2: 'rgba(255,255,255,0.76)', ink3: 'rgba(255,255,255,0.58)',
+  onLight: '#0B0814',
+  surface: '#100D1C', surfaceHigh: '#1E1938', field: 'rgba(12,10,22,0.72)',
+  line: 'rgba(255,255,255,0.08)', lineStrong: 'rgba(176,156,255,0.28)',
+  violet: '#7B4DFF', violetInk: '#C4B5FF',
+  approve: '#5EE0AE', review: '#FFC46B', decline: '#FF8F96',
 } as const;
 
-export const hero = ['#1B2FE8', '#5B2DF2', '#7A2CF5'] as const;
+export const gradient = {
+  violet: ['#9B7BFF', '#5A2FE0'],
+  row: ['#1D1836', '#0D0B15'],
+  nav: ['#251C52', '#100D1E'],
+  seal: { approve: ['#8E6BF0', '#5B3FB0'], review: ['#FFC46B', '#C97A12'], decline: ['#FF7D86', '#B3263A'], neutral: ['#5C5490', '#37305F'] },
+} as const;
 
 export const space = { x1: 4, x2: 8, x3: 12, x4: 16, x5: 24, x6: 32, x7: 48 } as const;
-export const radius = { button: 6, card: 12, field: 16, picture: 28, pill: 999 } as const;
+export const radius = { card: 24, small: 18, pill: 999 } as const;
 
-/** Static Inter files: a phone does not pick a weight out of a variable font. */
+/** Montserrat stands in for Poppins, which has no Cyrillic. */
 export const font = {
-  light: 'Inter_300Light', regular: 'Inter_400Regular', medium: 'Inter_500Medium',
-  semibold: 'Inter_600SemiBold', bold: 'Inter_700Bold',
+  light: 'Montserrat_300Light', regular: 'Montserrat_400Regular', medium: 'Montserrat_500Medium',
+  semibold: 'Montserrat_600SemiBold', bold: 'Montserrat_700Bold',
   id: Platform.select({ ios: 'Menlo', default: 'monospace' }),
 } as const;
 
 export const text = {
   caption: { fontFamily: font.regular, fontSize: 12, lineHeight: 17, color: color.ink3 },
   small: { fontFamily: font.regular, fontSize: 13, lineHeight: 19, color: color.ink2 },
-  body: { fontFamily: font.regular, fontSize: 15, lineHeight: 22, letterSpacing: -0.16, color: color.ink },
-  headline: { fontFamily: font.semibold, fontSize: 17, lineHeight: 22, letterSpacing: -0.25, color: color.ink },
-  title: { fontFamily: font.bold, fontSize: 34, lineHeight: 40, letterSpacing: -0.95, color: color.ink },
+  body: { fontFamily: font.regular, fontSize: 15, lineHeight: 22, color: color.ink },
+  headline: { fontFamily: font.medium, fontSize: 18, lineHeight: 24, color: color.ink },
 } satisfies Record<string, TextStyle>;
 
 export const tabular: TextStyle = { fontVariant: ['tabular-nums'] };
 
-/** A white card: thin grey border and a small shadow. */
 export const card: ViewStyle = {
-  backgroundColor: color.surface, borderRadius: radius.card, borderWidth: 1, borderColor: color.line,
-  boxShadow: '0 1px 3px rgba(0,0,0,0.07)',
+  backgroundColor: color.surface, borderRadius: radius.card, borderWidth: 1, borderColor: color.line, overflow: 'hidden',
 };
 
 export type Tone = 'approve' | 'review' | 'decline' | 'neutral' | 'accent';
 export const tone: Record<Tone, { wash: string; ink: string }> = {
-  approve: { wash: color.approveWash, ink: color.approve },
-  review: { wash: color.reviewWash, ink: color.reviewInk },
-  decline: { wash: color.declineWash, ink: color.decline },
-  neutral: { wash: color.neutralWash, ink: color.ink2 },
-  accent: { wash: color.accentWash, ink: color.accentStrong },
+  approve: { wash: 'rgba(94,224,174,0.14)', ink: color.approve },
+  review: { wash: 'rgba(255,196,107,0.14)', ink: color.review },
+  decline: { wash: 'rgba(255,143,150,0.14)', ink: color.decline },
+  neutral: { wash: 'rgba(176,156,255,0.14)', ink: color.violetInk },
+  accent: { wash: 'rgba(123,77,255,0.18)', ink: color.violetInk },
 };

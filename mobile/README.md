@@ -47,6 +47,7 @@ minutes also trigger rules.
 
 ## Development
 
-`npm run typecheck`, `npm test`. Colours, sizes and icons in `src/theme.ts`
-and `src/ui/Icon.tsx` repeat the console's
-`frontend/src/styles/tokens.css` and `frontend/src/shared/ui/Icon.tsx`.
+`npm run typecheck`, `npm test`. The app has its own dark violet
+look, separate from the console: colours and sizes are in `src/theme.ts`, the
+background, card and seal in `src/ui/art.tsx`, icons in `src/ui/Icon.tsx`. The
+font is Montserrat because Poppins has no Cyrillic.

@@ -1,9 +1,9 @@
 // By file: the package's index would put all eighteen styles into the app.
-import { Inter_300Light } from '@expo-google-fonts/inter/300Light';
-import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
-import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
-import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
-import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
+import { Montserrat_300Light } from '@expo-google-fonts/montserrat/300Light';
+import { Montserrat_400Regular } from '@expo-google-fonts/montserrat/400Regular';
+import { Montserrat_500Medium } from '@expo-google-fonts/montserrat/500Medium';
+import { Montserrat_600SemiBold } from '@expo-google-fonts/montserrat/600SemiBold';
+import { Montserrat_700Bold } from '@expo-google-fonts/montserrat/700Bold';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -17,39 +17,46 @@ import { HomeScreen } from './src/screens/HomeScreen';
 import { LoginScreen } from './src/screens/LoginScreen';
 import { PaymentScreen } from './src/screens/PaymentScreen';
 import { PayScreen } from './src/screens/PayScreen';
+import { ProfileScreen } from './src/screens/ProfileScreen';
 import { color } from './src/theme';
-import { Grid } from './src/ui/Grid';
+import { Backdrop } from './src/ui/art';
+import { NavBar, type Section } from './src/ui/Screen';
 
 void SplashScreen.preventAutoHideAsync();
 
-type Route = { name: 'history' } | { name: 'pay'; kind: Payment['kind'] } | { name: 'payment'; payment: Payment };
+type Tab = 'home' | 'history' | 'profile';
+type Route = { name: 'pay'; kind: Payment['kind'] } | { name: 'payment'; payment: Payment };
 
-/** Screens above the home screen, the last one on top. */
+/** Three tabs, and the payment screens above them, the last one on top. */
 function Screens() {
+  const [tab, setTab] = useState<Tab>('home');
   const [stack, setStack] = useState<Route[]>([]);
   const back = useCallback(() => setStack((routes) => routes.slice(0, -1)), []);
-  const push = (route: Route) => setStack((routes) => [...routes, route]);
-  const open = (payment: Payment) => push({ name: 'payment', payment });
+  const open = (payment: Payment) => setStack([{ name: 'payment', payment }]);
+  const go = (section: Section) => {
+    if (section === 'transfer' || section === 'purchase') setStack([{ name: 'pay', kind: section }]);
+    else setTab(section);
+  };
 
   useEffect(() => {
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (stack.length === 0) return false; // leave the app
-      back();
+      if (stack.length > 0) back();
+      else if (tab !== 'home') setTab('home');
+      else return false; // leave the app
       return true;
     });
     return () => listener.remove();
-  }, [stack.length, back]);
+  }, [stack.length, tab, back]);
 
   const top = stack.at(-1);
-  switch (top?.name) {
-    case 'history': return <HistoryScreen onBack={back} onOpen={open} />;
-    case 'pay': return <PayScreen kind={top.kind} onBack={back} onDone={(payment) => setStack([{ name: 'payment', payment }])} />;
-    case 'payment': return <PaymentScreen key={top.payment.id} initial={top.payment} onClose={back} />;
-    default:
-      return (
-        <HomeScreen onOpen={open} onHistory={() => push({ name: 'history' })}
-          onTransfer={() => push({ name: 'pay', kind: 'transfer' })} onPurchase={() => push({ name: 'pay', kind: 'purchase' })} />
-      );
+  if (top?.name === 'pay') return <PayScreen key={top.kind} kind={top.kind} onBack={back} onDone={open} />;
+  if (top?.name === 'payment') return <PaymentScreen key={top.payment.id} initial={top.payment} onClose={back} />;
+
+  const bar = <NavBar current={tab} onGo={go} />;
+  switch (tab) {
+    case 'history': return <HistoryScreen bar={bar} onOpen={open} />;
+    case 'profile': return <ProfileScreen bar={bar} />;
+    case 'home': return <HomeScreen bar={bar} onGo={go} onOpen={open} />;
   }
 }
 
@@ -59,18 +66,18 @@ function Root({ fontsReady }: { fontsReady: boolean }) {
   useEffect(() => { if (shown) void SplashScreen.hideAsync(); }, [shown]);
   if (!shown) return null;
   return (
-    <View style={{ flex: 1, backgroundColor: color.canvas }}>
-      <Grid color="rgba(25,28,31,0.045)" id="page" />
+    <View style={{ flex: 1, backgroundColor: color.bg }}>
+      <Backdrop />
       {token ? <Screens /> : <LoginScreen />}
     </View>
   );
 }
 
 export default function App() {
-  const [loaded, failed] = useFonts({ Inter_300Light, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
+  const [loaded, failed] = useFonts({ Montserrat_300Light, Montserrat_400Regular, Montserrat_500Medium, Montserrat_600SemiBold, Montserrat_700Bold });
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
       <BankProvider><Root fontsReady={loaded || failed !== null} /></BankProvider>
     </SafeAreaProvider>
   );
