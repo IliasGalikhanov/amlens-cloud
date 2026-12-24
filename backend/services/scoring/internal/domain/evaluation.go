@@ -67,6 +67,8 @@ type Evaluation struct {
 
 // Evaluate runs the enabled rules on the facts: the scores of the rules
 // that fire are added up, capped at 100, and the policy picks the decision.
+// The model sees the same signs as the fixed rules, so its points would count
+// them twice: they can lift a transaction to review but never to decline.
 func Evaluate(rules []*Rule, f Facts, p Policy, now time.Time) Evaluation {
 	ev := Evaluation{
 		TransactionID:  f.TransactionID,
@@ -79,6 +81,7 @@ func Evaluate(rules []*Rule, f Facts, p Policy, now time.Time) Evaluation {
 		Hits:           []Hit{},
 		CreatedAt:      normaliseTime(now),
 	}
+	fixed := 0 // score without the model
 	for _, r := range rules {
 		if !r.Enabled() {
 			continue
@@ -86,11 +89,17 @@ func Evaluate(rules []*Rule, f Facts, p Policy, now time.Time) Evaluation {
 		if fired, detail := r.Condition().Check(f); fired {
 			ev.Hits = append(ev.Hits, Hit{RuleID: r.ID(), RuleName: r.Name(), Kind: r.Kind(), Score: r.Score(), Detail: detail})
 			ev.Score += r.Score()
+			if r.Kind() != KindModel {
+				fixed += r.Score()
+			}
 		}
 	}
 	// Strongest reasons first, so the explanation reads top-down.
 	sort.SliceStable(ev.Hits, func(i, j int) bool { return ev.Hits[i].Score > ev.Hits[j].Score })
 	ev.Score = min(ev.Score, MaxScore)
+	if fixed < p.DeclineAt {
+		ev.Score = min(ev.Score, p.DeclineAt-1)
+	}
 	ev.Decision = p.Decide(ev.Score)
 	return ev
 }
@@ -128,6 +137,9 @@ type EvaluationRepository interface {
 	// CountRecent counts the account's evaluated transactions with
 	// OccurredAt in [since, until), excluding excludeTransactionID.
 	CountRecent(ctx context.Context, accountID string, since, until time.Time, excludeTransactionID string) (int, error)
+	// History sums up the account's evaluated transactions before `before`,
+	// excluding excludeTransactionID. counterpartyID may be empty.
+	History(ctx context.Context, accountID, counterpartyID string, before time.Time, excludeTransactionID string) (AccountHistory, error)
 	// TransferNeighbourhood returns transfers with OccurredAt in
 	// [since, until) between accounts at most hops transfers away from the
 	// seeds, in either direction, aggregated per direction. At most limit

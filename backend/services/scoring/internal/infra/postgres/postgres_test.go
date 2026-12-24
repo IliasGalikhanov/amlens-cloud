@@ -42,7 +42,7 @@ func newRepos(t *testing.T) (*postgres.Rules, *postgres.Evaluations) {
 func TestSeededRulesLoad(t *testing.T) {
 	rules, _ := newRepos(t)
 	list, err := rules.List(context.Background())
-	if err != nil || len(list) != 6 {
+	if err != nil || len(list) != 7 {
 		t.Fatalf("seeded rules: %v %d", err, len(list))
 	}
 	for _, r := range list {
@@ -99,7 +99,7 @@ func TestEvaluateWithSeededRules(t *testing.T) {
 		t.Fatalf("clean: %v %+v", err, clean)
 	}
 	casinoBig, _ := s.Evaluate(ctx, in("600000", "Royal Casino", noon.Add(time.Minute)))
-	if casinoBig.Decision != domain.DecisionDecline || casinoBig.Score != 100 || len(casinoBig.Hits) != 2 {
+	if casinoBig.Decision != domain.DecisionDecline || casinoBig.Score != 100 || len(casinoBig.Hits) != 3 { // merchant, amount and the model
 		t.Fatalf("casino: %+v", casinoBig)
 	}
 	stored, err := evals.Get(ctx, casinoBig.TransactionID)
@@ -132,8 +132,8 @@ func TestTransferGraphRulesOnPostgres(t *testing.T) {
 	s := app.NewService(rules, evals, policy, time.UTC)
 	at := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
 
-	if list, _ := rules.List(ctx); len(list) != 6 {
-		t.Fatalf("seeded rules: %d, want 6", len(list))
+	if list, _ := rules.List(ctx); len(list) != 7 {
+		t.Fatalf("seeded rules: %d, want 7", len(list))
 	}
 
 	m := []string{uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()}
@@ -272,5 +272,44 @@ func TestReplayMatchesLiveScoring(t *testing.T) {
 	page, err := evals.InWindow(ctx, domain.Window{From: at, To: at.Add(24 * time.Hour)}, 5)
 	if err != nil || len(page) != 5 || !page[0].OccurredAt.Before(page[4].OccurredAt) || page[0].CounterpartyID != m[1] {
 		t.Fatalf("in window: %v %+v", err, page)
+	}
+}
+
+func TestHistorySummary(t *testing.T) {
+	rules, evals := newRepos(t)
+	ctx := context.Background()
+	policy, _ := domain.NewPolicy(40, 80)
+	s := app.NewService(rules, evals, policy, time.UTC)
+	at := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
+	acc, friend := uuid.NewString(), uuid.NewString()
+
+	add := func(amount, to string, before time.Duration) string {
+		t.Helper()
+		in := app.EvaluateInput{TransactionID: uuid.NewString(), AccountID: acc, Kind: "purchase", MerchantName: "Magnum",
+			Amount: amount, Currency: "KZT", OccurredAt: at.Add(-before)}
+		if to != "" {
+			in.Kind, in.MerchantName, in.CounterpartyAccountID = "transfer", "", to
+		}
+		if _, err := s.Evaluate(ctx, in); err != nil {
+			t.Fatal(err)
+		}
+		return in.TransactionID
+	}
+	add("9999", "", 31*24*time.Hour) // too old
+	add("100", friend, 48*time.Hour)
+	add("200", "", 3*time.Hour)
+	add("400", "", 10*time.Minute) // the window includes its start
+	add("1000", "", 5*time.Minute)
+	self := add("5000", "", 0)
+
+	h, err := evals.History(ctx, acc, friend, at, self)
+	if want := (domain.AccountHistory{Count30d: 4, MedianMinor: 300_00, Count24h: 3, Count10m: 2, KnownRecipient: true}); err != nil || h != want {
+		t.Fatalf("got %+v %v, want %+v", h, err, want)
+	}
+	if h, err = evals.History(ctx, acc, uuid.NewString(), at, self); err != nil || h.KnownRecipient {
+		t.Fatalf("stranger: %+v %v", h, err)
+	}
+	if h, err = evals.History(ctx, uuid.NewString(), "", at, self); err != nil || h != (domain.AccountHistory{}) {
+		t.Fatalf("new account: %+v %v", h, err)
 	}
 }

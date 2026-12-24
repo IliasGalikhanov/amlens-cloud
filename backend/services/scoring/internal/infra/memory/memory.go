@@ -113,6 +113,37 @@ func (e *Evaluations) CountRecent(_ context.Context, accountID string, since, un
 	return n, nil
 }
 
+func (e *Evaluations) History(_ context.Context, accountID, counterpartyID string, before time.Time, exclude string) (domain.AccountHistory, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	var (
+		h       domain.AccountHistory
+		amounts []float64
+	)
+	for _, ev := range e.evals {
+		if ev.AccountID != accountID || ev.TransactionID == exclude ||
+			ev.OccurredAt.Before(before.Add(-domain.ModelUsualWindow)) || !ev.OccurredAt.Before(before) {
+			continue
+		}
+		amounts = append(amounts, float64(ev.Amount.Minor()))
+		if !ev.OccurredAt.Before(before.Add(-domain.ModelDayWindow)) {
+			h.Count24h++
+		}
+		if !ev.OccurredAt.Before(before.Add(-domain.ModelBurstWindow)) {
+			h.Count10m++
+		}
+		if ev.Kind == "transfer" && counterpartyID != "" && ev.CounterpartyID == counterpartyID {
+			h.KnownRecipient = true
+		}
+	}
+	if n := len(amounts); n > 0 {
+		sort.Float64s(amounts)
+		h.Count30d = n
+		h.MedianMinor = (amounts[(n-1)/2] + amounts[n/2]) / 2
+	}
+	return h, nil
+}
+
 func (e *Evaluations) TransferNeighbourhood(_ context.Context, seeds []string, hops int, since, until time.Time, limit int) ([]domain.Transfer, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()

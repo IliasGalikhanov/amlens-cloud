@@ -45,3 +45,11 @@ test('conditions read as one line', () => {
   assert.equal(describeCondition('night_time', { from_hour: 22, to_hour: 6 }), 'с 22:00 до 06:00 по времени банка');
   assert.equal(describeCondition('merchant_keywords', { keywords: ['casino', 'bet'] }), 'продавец содержит: casino, bet');
 });
+
+test('the model rule asks only for the risk limit', () => {
+  const draft = { ...withKind(draftFromRule(null), 'ml_model'), name: 'Модель' };
+  assert.deepEqual(validateDraft(draft), {});
+  assert.deepEqual(inputFromDraft(draft).params, { min_risk: 10 });
+  assert.ok(validateDraft({ ...draft, params: { min_risk: '100' } })['params.min_risk']);
+  assert.equal(describeCondition('ml_model', { min_risk: 10 }), 'модель оценивает риск от 10%');
+});

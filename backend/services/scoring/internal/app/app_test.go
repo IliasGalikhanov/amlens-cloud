@@ -201,3 +201,32 @@ func TestRuleStatsCountHitsInWindow(t *testing.T) {
 		t.Fatalf("bad to: %v", err)
 	}
 }
+
+func TestModelRuleUsesAccountHistory(t *testing.T) {
+	ctx := context.Background()
+	s := newService(t)
+	addRule(t, s, "model", "ml_model", `{"min_risk":10}`, 40)
+	acc := uuid.NewString()
+	start := time.Date(2026, 12, 1, 8, 0, 0, 0, time.UTC) // 13:00 in Almaty
+
+	for day := range 6 {
+		ev, err := s.Evaluate(ctx, tx(acc, "10000", start.AddDate(0, 0, day)))
+		if err != nil || ev.Decision != domain.DecisionApprove {
+			t.Fatalf("ordinary day %d: %v %+v", day, err, ev)
+		}
+	}
+	// The account is drained to strangers late in the evening.
+	var last domain.Evaluation
+	for i := range 3 {
+		var err error
+		last, err = s.Evaluate(ctx, app.EvaluateInput{TransactionID: uuid.NewString(), AccountID: acc, Kind: "transfer",
+			Amount: "450000", Currency: "KZT", CounterpartyAccountID: uuid.NewString(),
+			OccurredAt: start.AddDate(0, 0, 6).Add(10*time.Hour + time.Duration(i)*time.Minute)})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if last.Decision != domain.DecisionReview || len(last.Hits) != 1 || last.Hits[0].Kind != domain.KindModel {
+		t.Fatalf("drain: %+v", last)
+	}
+}

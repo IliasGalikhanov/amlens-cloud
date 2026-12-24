@@ -1,5 +1,5 @@
 import type { EvaluationHit, Policy } from '../api/types.ts';
-import { segmentsFor, zoneFor } from '../lib/risk.ts';
+import { segmentsFor, stoppedBeforeDecline, zoneFor } from '../lib/risk.ts';
 import './RiskScale.css';
 
 /**
@@ -8,7 +8,7 @@ import './RiskScale.css';
  */
 export function RiskScale({ score, hits, policy }: { score: number; hits: EvaluationHit[]; policy: Policy }) {
   const zone = zoneFor(score, policy);
-  const segments = segmentsFor(hits, policy.max_score);
+  const segments = segmentsFor(hits, policy.max_score, score);
   const at = (value: number) => `${(value / policy.max_score) * 100}%`;
 
   return (
@@ -30,6 +30,9 @@ export function RiskScale({ score, hits, policy }: { score: number; hits: Evalua
         <span style={{ left: at(policy.review_at) }}>проверка {policy.review_at}</span>
         <span style={{ left: at(policy.decline_at) }}>отказ {policy.decline_at}</span>
       </div>
+      {stoppedBeforeDecline(score, hits, policy) && (
+        <figcaption className="muted">Модель не отклоняет операции сама, поэтому балл остановлен перед порогом отказа.</figcaption>
+      )}
     </figure>
   );
 }

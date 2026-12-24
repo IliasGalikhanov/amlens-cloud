@@ -70,4 +70,5 @@ export const ruleKindLabel: Record<RuleKind, string> = {
   merchant_keywords: 'Продавец по ключевым словам',
   transfer_cycle: 'Деньги возвращаются отправителю',
   fraud_ring: 'Группа связанных счетов',
+  ml_model: 'Обученная модель',
 };

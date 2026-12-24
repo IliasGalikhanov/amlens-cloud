@@ -114,6 +114,25 @@ func scanEvaluation(row pgx.CollectableRow) (domain.Evaluation, error) {
 	return ev, nil
 }
 
+// History reads the account's last 30 days in one indexed query.
+func (e *Evaluations) History(ctx context.Context, accountID, counterpartyID string, before time.Time, exclude string) (domain.AccountHistory, error) {
+	var h domain.AccountHistory
+	err := e.pool.QueryRow(ctx, `SELECT count(*),
+			coalesce(percentile_cont(0.5) WITHIN GROUP (ORDER BY amount_minor), 0),
+			count(*) FILTER (WHERE occurred_at >= $4),
+			count(*) FILTER (WHERE occurred_at >= $5),
+			coalesce(bool_or(kind = 'transfer' AND counterparty_account_id = NULLIF($6, '')::uuid), false)
+		FROM scoring.evaluations
+		WHERE account_id = $1 AND occurred_at >= $3 AND occurred_at < $2 AND transaction_id <> $7`,
+		accountID, before, before.Add(-domain.ModelUsualWindow), before.Add(-domain.ModelDayWindow),
+		before.Add(-domain.ModelBurstWindow), counterpartyID, exclude).
+		Scan(&h.Count30d, &h.MedianMinor, &h.Count24h, &h.Count10m, &h.KnownRecipient)
+	if err != nil {
+		return domain.AccountHistory{}, fmt.Errorf("load account history: %w", err)
+	}
+	return h, nil
+}
+
 // TransferNeighbourhood expands from the seeds one hop at a time along
 // transfers in either direction, then loads the edges among the accounts it
 // reached. Each step is one indexed query; growth stops at limit accounts.

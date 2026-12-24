@@ -20,4 +20,6 @@ type Facts struct {
 	// Graphs holds, per window a graph rule asked for, the transfers around
 	// the sender and receiver, including this transfer.
 	Graphs map[time.Duration][]Transfer
+	// History is loaded only when a model rule is enabled.
+	History *AccountHistory
 }

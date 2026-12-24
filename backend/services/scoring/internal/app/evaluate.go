@@ -48,8 +48,8 @@ func (s *Service) Evaluate(ctx context.Context, in EvaluateInput) (domain.Evalua
 }
 
 // loadHistory fills what the enabled rules need to know about the
-// account's past: recent counts for velocity rules and the transfer
-// neighbourhood for graph rules. Only history before f.OccurredAt counts.
+// account's past: recent counts for velocity rules, the summary for
+// the model and the transfer neighbourhood for graph rules. Only history before f.OccurredAt counts.
 // Live scoring and the replay of past evaluations share it, so both see
 // the same facts.
 func (s *Service) loadHistory(ctx context.Context, rules []*domain.Rule, f *domain.Facts) error {
@@ -60,6 +60,14 @@ func (s *Service) loadHistory(ctx context.Context, rules []*domain.Rule, f *doma
 			return err
 		}
 		f.RecentCounts[w] = n
+	}
+
+	if domain.NeedsAccountHistory(rules) {
+		h, err := s.evals.History(ctx, f.AccountID, f.CounterpartyID, f.OccurredAt, f.TransactionID)
+		if err != nil {
+			return err
+		}
+		f.History = &h
 	}
 
 	if f.Kind == "transfer" && f.CounterpartyID != "" {

@@ -129,7 +129,7 @@ export interface ReceiptUpload {
 // scoring-service
 
 export type RuleKind =
-  | 'amount_above' | 'velocity' | 'night_time' | 'merchant_keywords' | 'transfer_cycle' | 'fraud_ring';
+  | 'amount_above' | 'velocity' | 'night_time' | 'merchant_keywords' | 'transfer_cycle' | 'fraud_ring' | 'ml_model';
 
 export interface RuleParamsByKind {
   amount_above: { min_amount: string; currency: Currency };
@@ -138,6 +138,7 @@ export interface RuleParamsByKind {
   merchant_keywords: { keywords: string[] };
   transfer_cycle: { max_length: number; window_hours: number };
   fraud_ring: { min_members: number; min_transfers: number; window_hours: number };
+  ml_model: { min_risk: number };
 }
 
 export interface Rule {

@@ -274,7 +274,7 @@ components:
   schemas:
     RuleKind:
       type: string
-      enum: [amount_above, velocity, night_time, merchant_keywords, transfer_cycle, fraud_ring]
+      enum: [amount_above, velocity, night_time, merchant_keywords, transfer_cycle, fraud_ring, ml_model]
       description: |
         Parameters per kind:
         amount_above {min_amount, currency};
@@ -282,7 +282,8 @@ components:
         night_time {from_hour, to_hour};
         merchant_keywords {keywords};
         transfer_cycle {max_length 2-6, window_hours};
-        fraud_ring {min_members, min_transfers, window_hours}.
+        fraud_ring {min_members, min_transfers, window_hours};
+        ml_model {min_risk 1-99, percent}.
     Rule:
       type: object
       properties:
